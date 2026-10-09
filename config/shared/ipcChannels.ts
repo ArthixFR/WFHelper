@@ -19,6 +19,7 @@ export const DB_GET_RELIC_DATA_INFO = "get-relic-data-info";
 export const ICON_SOURCE_GET = "icon-source:get";
 export const RELIC_DB_UPDATED = "relic-db-updated";
 export const DB_GET_WFM_ITEMS = "get-wfm-items";
+export const DB_GET_SYNDICATE_NAMES = "get-syndicate-names";
 export const DB_GET_MASTERY = "get-mastery-progress";
 export const PERSONAL_PROFILE_GET = "personal-profile:get";
 export const PROFILE_ACCOUNT_CHANGED = "profile-account-changed";
