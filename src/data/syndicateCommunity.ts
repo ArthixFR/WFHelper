@@ -13,8 +13,8 @@ const FORNAX = "/Lotus/Types/Gameplay/TauFornax/Resources/";
  *  2026-12-11). Item ids are DE's live ExportResources entries for those names.
  *  The wiki labels the credit cost "Bits" and links that label to its Credits
  *  page, which is why ranks 1-4 ship it as `credits`. Rank 5 carries no cost
- *  until the wiki or DE confirms it (the wiki marks those figures as
- *  placeholders). The daily pool field follows
+ *  and is flagged `costUnknown` until the wiki or DE confirms it (the wiki marks
+ *  those figures as placeholders). The daily pool field follows
  *  DE's DailyAffiliation<Name> pattern and is unconfirmed; an absent field reads
  *  as "not reported", never as a wrong number. */
 const COMMUNITY_SYNDICATES: readonly SyndicateMeta[] = [
@@ -87,6 +87,7 @@ const COMMUNITY_SYNDICATES: readonly SyndicateMeta[] = [
         name: "Blockbuster",
         minStanding: 99000,
         maxStanding: 132000,
+        costUnknown: true,
       },
     ],
   },

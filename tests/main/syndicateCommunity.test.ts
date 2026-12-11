@@ -67,16 +67,23 @@ describe("community syndicates", () => {
     expect(step?.items.map((entry) => entry.name)).toContain("Fornax Alliance Queen Card");
   });
 
-  it("ships no cost for the placeholder Blockbuster rank", () => {
+  it("flags the placeholder Blockbuster rank", () => {
     const blockbuster = fornax().titles.find((title) => title.level === 5);
     expect(blockbuster).toMatchObject({ name: "Blockbuster", minStanding: 99000 });
     expect(blockbuster?.sacrifice).toBeUndefined();
+    expect(blockbuster?.costUnknown).toBe(true);
 
     const inventory = {
       Affiliations: [{ Tag: FORNAX_TAG, Title: 4, Standing: 80000 }],
     } as unknown as RawInventoryData;
     const steps = planSteps(inventory, fornax(), 5);
     expect(steps).toHaveLength(1);
-    expect(steps[0]).toMatchObject({ level: 5, title: "Blockbuster", credits: 0, items: [] });
+    expect(steps[0]).toMatchObject({
+      level: 5,
+      title: "Blockbuster",
+      credits: 0,
+      items: [],
+      costUnknown: true,
+    });
   });
 });
