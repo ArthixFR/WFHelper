@@ -11,7 +11,10 @@ const FORNAX = "/Lotus/Types/Gameplay/TauFornax/Resources/";
 
 /** Source: https://wiki.warframe.com/w/Fornax_Alliance (revision 2829744, edited
  *  2026-12-11). Item ids are DE's live ExportResources entries for those names.
- *  The wiki labels the credit cost "Bits" and marks the rank 5 costs as placeholders. The daily pool field follows
+ *  The wiki labels the credit cost "Bits" and links that label to its Credits
+ *  page, which is why ranks 1-4 ship it as `credits`. Rank 5 carries no cost
+ *  until the wiki or DE confirms it (the wiki marks those figures as
+ *  placeholders). The daily pool field follows
  *  DE's DailyAffiliation<Name> pattern and is unconfirmed; an absent field reads
  *  as "not reported", never as a wrong number. */
 const COMMUNITY_SYNDICATES: readonly SyndicateMeta[] = [
@@ -84,14 +87,6 @@ const COMMUNITY_SYNDICATES: readonly SyndicateMeta[] = [
         name: "Blockbuster",
         minStanding: 99000,
         maxStanding: 132000,
-        sacrifice: {
-          credits: 200000,
-          items: [
-            item(`${FORNAX}TauFornaxDogTagAce`, 5, "Fornax Alliance Ace Card"),
-            item(`${FORNAX}TauFornaxResourceChimericDistillate`, 100, "Chimeric Distillate"),
-            item(`${FORNAX}TauFornaxResourceChips`, 50000, "Chips"),
-          ],
-        },
       },
     ],
   },
