@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CREDITS_ICON_URL } from "../lib/assetUrls.js";
-  import { formatNumber } from "../lib/format.js";
+  import { formatNumber, formatOwnedNeeded } from "../lib/format.js";
   import { locale, tr, type MessageKey } from "../lib/i18n.js";
   import { send } from "../lib/ipc.js";
   import { buildWikiUrl } from "../lib/wikiUrl.js";
@@ -247,11 +247,13 @@
                               tileKey={currency.tileKey}
                               imageUrl={currencyIcon(currency.iconItemType)}
                               label={$tr(currency.labelKey)}
-                              count={$tr("syndicates.ownedOfNeeded", {
-                                owned: formatNumber(totals.credits.owned, $locale),
-                                needed: formatNumber(step.credits, $locale),
-                              })}
-                              enough={totals.credits.owned >= step.credits}
+                              count={totals.credits.known
+                                ? $tr(
+                                    "syndicates.ownedOfNeeded",
+                                    formatOwnedNeeded(totals.credits.owned, step.credits, $locale),
+                                  )
+                                : formatNumber(step.credits, $locale)}
+                              enough={!totals.credits.known || totals.credits.owned >= step.credits}
                             />
                           {/if}
                           {#each step.items as item (item.itemType)}
@@ -262,10 +264,10 @@
                               imageUrl={db[item.itemType]?.imageUrl ?? null}
                               {label}
                               auditKey={item.name}
-                              count={$tr("syndicates.ownedOfNeeded", {
-                                owned: formatNumber(have, $locale),
-                                needed: formatNumber(item.count, $locale),
-                              })}
+                              count={$tr(
+                                "syndicates.ownedOfNeeded",
+                                formatOwnedNeeded(have, item.count, $locale),
+                              )}
                               enough={have >= item.count}
                               missingKey={have < item.count ? item.itemType : null}
                               onOpen={db[item.itemType]
@@ -315,7 +317,7 @@
               />
               <span class="text-text-secondary">{formatNumber(totals.credits.needed, $locale)}</span
               >
-              {#if totals.credits.missing > 0}
+              {#if totals.credits.known && totals.credits.missing > 0}
                 <span class="text-danger">
                   {$tr("syndicates.missingAmount", {
                     amount: formatNumber(totals.credits.missing, $locale),
@@ -351,10 +353,10 @@
                     </span>
                     <span class="flex-1 truncate text-text-secondary" title={label}>{label}</span>
                     <span class={item.missing > 0 ? "text-danger" : "text-success"}>
-                      {$tr("syndicates.ownedOfNeeded", {
-                        owned: formatNumber(item.owned, $locale),
-                        needed: formatNumber(item.needed, $locale),
-                      })}
+                      {$tr(
+                        "syndicates.ownedOfNeeded",
+                        formatOwnedNeeded(item.owned, item.needed, $locale),
+                      )}
                     </span>
                   </li>
                 {/each}

@@ -788,6 +788,7 @@ describe("mastery planner credits row", () => {
       needed: 20_000,
       owned: 12_000,
       missing: 8000,
+      known: true,
     });
   });
 
@@ -796,11 +797,13 @@ describe("mastery planner credits row", () => {
       needed: 70_000,
       owned: 0,
       missing: 70_000,
+      known: false,
     });
     expect(creditsRow(70_000, {})).toEqual({
       needed: 70_000,
       owned: 0,
       missing: 70_000,
+      known: false,
     });
     expect(creditsRow(70_000, { RegularCredits: "nope" }).owned).toBe(0);
   });
@@ -810,6 +813,7 @@ describe("mastery planner credits row", () => {
       needed: 70_000,
       owned: 90_000,
       missing: 0,
+      known: true,
     });
   });
 });
