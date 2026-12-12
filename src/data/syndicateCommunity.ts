@@ -7,6 +7,10 @@ function item(itemType: string, count: number, name: string): SyndicateSacrifice
   return { itemType, count, name };
 }
 
+/** Hand-entered rows must say what the game calls their credit cost: a new
+ *  region can rename it (Fornax says Bits), and nothing generated catches that. */
+type CommunitySyndicate = SyndicateMeta & Required<Pick<SyndicateMeta, "costCurrency">>;
+
 const FORNAX = "/Lotus/Types/Gameplay/TauFornax/Resources/";
 
 /** Source: https://wiki.warframe.com/w/Fornax_Alliance (revision 2829744, edited
@@ -19,7 +23,7 @@ const FORNAX = "/Lotus/Types/Gameplay/TauFornax/Resources/";
  *  those figures as placeholders). The daily pool field follows
  *  DE's DailyAffiliation<Name> pattern and is unconfirmed; an absent field reads
  *  as "not reported", never as a wrong number. */
-const COMMUNITY_SYNDICATES: readonly SyndicateMeta[] = [
+const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
   {
     tag: "TauFornaxSyndicate",
     name: "Fornax Alliance",
