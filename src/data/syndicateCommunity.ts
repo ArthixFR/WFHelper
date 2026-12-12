@@ -11,8 +11,10 @@ const FORNAX = "/Lotus/Types/Gameplay/TauFornax/Resources/";
 
 /** Source: https://wiki.warframe.com/w/Fornax_Alliance (revision 2829744, edited
  *  2026-12-11). Item ids are DE's live ExportResources entries for those names.
- *  The wiki labels the credit cost "Bits" and links that label to its Credits
- *  page, which is why ranks 1-4 ship it as `credits`. Rank 5 carries no cost
+ *  The game and the wiki both label the credit cost "Bits", and the wiki links
+ *  that label to its Credits page; DE's export calls Bits "currency on Fornax".
+ *  Ranks 1-4 therefore ship it as `credits`, and `costCurrency` makes the
+ *  planner show it the way the game does. Rank 5 carries no cost
  *  and is flagged `costUnknown` until the wiki or DE confirms it (the wiki marks
  *  those figures as placeholders). The daily pool field follows
  *  DE's DailyAffiliation<Name> pattern and is unconfirmed; an absent field reads
@@ -25,6 +27,7 @@ const COMMUNITY_SYNDICATES: readonly SyndicateMeta[] = [
     kind: "openWorld",
     dailyBin: "TAUFORNAX",
     dailyField: "DailyAffiliationTauFornax",
+    costCurrency: "bits",
     titles: [
       {
         level: 1,

@@ -14,6 +14,7 @@
     type SyndicateGoalPlan,
     type SyndicateStatus,
   } from "../lib/syndicates/rankup.js";
+  import { costCurrency } from "../lib/syndicates/currency.js";
   import { localizeSyndicates } from "../lib/syndicates/names.js";
   import { SYNDICATE_RANKS } from "../data/syndicateRanks.js";
   import { componentOwnership, inventoryData, itemDb, syndicateNames } from "../stores/data.js";
@@ -91,6 +92,17 @@
   const totals = $derived(aggregateNeeds(plans, inv, owned));
   const conflicts = $derived(alignmentConflicts(plans.map((plan) => plan.meta)));
   const hasGoals = $derived(Object.keys($syndicateGoals).length > 0);
+  // Bits come out of the same credit balance, so the total folds them in and says so.
+  const totalsIncludeBits = $derived(
+    plans.some(
+      (plan) =>
+        costCurrency(plan.meta).tileKey === "bits" && plan.steps.some((step) => step.credits > 0),
+    ),
+  );
+
+  function currencyIcon(iconItemType: string | null): string | null {
+    return iconItemType === null ? CREDITS_ICON_URL : (db[iconItemType]?.imageUrl ?? null);
+  }
 
   function openItem(itemType: string): void {
     const entry = db[itemType];
@@ -230,11 +242,15 @@
                               {$tr("syndicates.costUnknown")}
                             </span>
                           {:else if step.credits > 0}
+                            {@const currency = costCurrency(card.meta)}
                             <ItemTile
-                              tileKey="credits"
-                              imageUrl={CREDITS_ICON_URL}
-                              label={$tr("common.credits")}
-                              count={formatNumber(step.credits, $locale)}
+                              tileKey={currency.tileKey}
+                              imageUrl={currencyIcon(currency.iconItemType)}
+                              label={$tr(currency.labelKey)}
+                              count={$tr("syndicates.ownedOfNeeded", {
+                                owned: formatNumber(totals.credits.owned, $locale),
+                                needed: formatNumber(step.credits, $locale),
+                              })}
                               enough={totals.credits.owned >= step.credits}
                             />
                           {/if}
@@ -307,6 +323,12 @@
                 </span>
               {/if}
             </div>
+
+            {#if totalsIncludeBits}
+              <p class="m-0 text-xs text-text-muted" data-totals-includes-bits>
+                {$tr("syndicates.totalsIncludesBits")}
+              </p>
+            {/if}
 
             {#if totals.unknownCosts.length > 0}
               <p class="m-0 text-xs text-text-muted" data-totals-cost-unknown>

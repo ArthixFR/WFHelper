@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { withCommunitySyndicates } from "../../src/data/syndicateCommunity.js";
 import { SYNDICATE_RANKS } from "../../src/data/syndicateRanks.js";
+import { costCurrency, FORNAX_BIT_ITEM } from "../../src/lib/syndicates/currency.js";
 import { planSteps, syndicateStatus } from "../../src/lib/syndicates/rankup.js";
 import type { SyndicateMeta } from "../../config/shared/syndicateTypes.js";
 import type { RawInventoryData } from "../../src/types/inventory.js";
@@ -85,5 +86,23 @@ describe("community syndicates", () => {
       items: [],
       costUnknown: true,
     });
+  });
+
+  it("labels the Fornax credit cost as Bits with the Bit coin", () => {
+    expect(costCurrency(fornax())).toEqual({
+      tileKey: "bits",
+      labelKey: "syndicates.bits",
+      iconItemType: FORNAX_BIT_ITEM,
+    });
+  });
+
+  it("keeps plain credits for every generated syndicate", () => {
+    for (const meta of SYNDICATE_RANKS.filter((entry) => entry.tag !== FORNAX_TAG)) {
+      expect(costCurrency(meta)).toEqual({
+        tileKey: "credits",
+        labelKey: "common.credits",
+        iconItemType: null,
+      });
+    }
   });
 });
