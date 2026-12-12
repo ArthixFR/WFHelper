@@ -20,9 +20,12 @@ const FORNAX = "/Lotus/Types/Gameplay/TauFornax/Resources/";
  *  Ranks 1-4 therefore ship it as `credits`, and `costCurrency` makes the
  *  planner show it the way the game does. Rank 5 carries no cost
  *  and is flagged `costUnknown` until the wiki or DE confirms it (the wiki marks
- *  those figures as placeholders). The daily pool field follows
- *  DE's DailyAffiliation<Name> pattern and is unconfirmed; an absent field reads
- *  as "not reported", never as a wrong number. */
+ *  those figures as placeholders).
+ *  The wiki lists standing within each rank ("0 to 44,000"); the inventory
+ *  counts it cumulatively, so the thresholds below are those widths stacked on
+ *  the 5,000 Neutral band. They land on the same ladder as every open-world
+ *  syndicate in DE's export. The daily pool field is spelled as the live
+ *  inventory spells it (lower-case f). */
 const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
   {
     tag: "TauFornaxSyndicate",
@@ -30,14 +33,14 @@ const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
     wikiPage: "Fornax Alliance",
     kind: "openWorld",
     dailyBin: "TAUFORNAX",
-    dailyField: "DailyAffiliationTauFornax",
+    dailyField: "DailyAffiliationTaufornax",
     costCurrency: "bits",
     titles: [
       {
         level: 1,
         name: "Curiosity",
         minStanding: 5000,
-        maxStanding: 22000,
+        maxStanding: 27000,
         sacrifice: {
           credits: 10000,
           items: [
@@ -50,8 +53,8 @@ const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
       {
         level: 2,
         name: "Feature",
-        minStanding: 22000,
-        maxStanding: 44000,
+        minStanding: 27000,
+        maxStanding: 71000,
         sacrifice: {
           credits: 25000,
           items: [
@@ -64,8 +67,8 @@ const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
       {
         level: 3,
         name: "Headliner",
-        minStanding: 44000,
-        maxStanding: 70000,
+        minStanding: 71000,
+        maxStanding: 141000,
         sacrifice: {
           credits: 50000,
           items: [
@@ -78,8 +81,8 @@ const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
       {
         level: 4,
         name: "Celebrity",
-        minStanding: 70000,
-        maxStanding: 99000,
+        minStanding: 141000,
+        maxStanding: 240000,
         sacrifice: {
           credits: 100000,
           items: [
@@ -92,8 +95,8 @@ const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
       {
         level: 5,
         name: "Blockbuster",
-        minStanding: 99000,
-        maxStanding: 132000,
+        minStanding: 240000,
+        maxStanding: 372000,
         costUnknown: true,
       },
     ],
