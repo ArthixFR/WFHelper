@@ -12,7 +12,7 @@
     offeringTypeCounts,
   } from "../../lib/syndicates/detail.js";
   import type { SyndicateCard } from "../../lib/syndicates/overview.js";
-  import { inventoryData } from "../../stores/data.js";
+  import { usableInventory } from "../../stores/data.js";
   import SearchBox from "../SearchBox.svelte";
   import OfferingRow from "./OfferingRow.svelte";
 
@@ -41,8 +41,8 @@
       query,
       rank,
       type,
-      hideOwned: hideOwned && !!$inventoryData,
-      isOwned: (item) => isOwned($inventoryData, item),
+      hideOwned: hideOwned && !!$usableInventory,
+      isOwned: (item) => isOwned($usableInventory, item),
     }),
   );
   const groups = $derived(groupOfferingsByRank(filtered, entry.ranks, playerRank, $locale));
@@ -88,7 +88,7 @@
         {/each}
       </div>
     {/if}
-    {#if $inventoryData}
+    {#if $usableInventory}
       <label class="flex cursor-pointer items-center gap-2 text-sm text-text-secondary">
         <input
           type="checkbox"

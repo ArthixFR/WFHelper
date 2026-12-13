@@ -88,6 +88,7 @@ function categoryFor(category: string | undefined, path: string): SyndicateOffer
     return "arcanes";
   if (
     category === "Cosmetic" ||
+    path.startsWith("/Lotus/Types/Items/MiscItems/PhotoboothTile") ||
     /\/(ShipDecos|Skins|Titles|Dyes)\/|SyndicateArmorPack|\/Colou?r(Picker|Palette)/.test(path)
   )
     return "cosmetics";

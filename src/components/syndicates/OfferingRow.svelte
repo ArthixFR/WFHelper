@@ -9,14 +9,14 @@
   import { buildWikiUrl } from "../../lib/wikiUrl.js";
   import { buildParsedItemFromDb } from "../../lib/parsedItemFromDb.js";
   import { isOwned, OFFERING_CATEGORY_LABELS } from "../../lib/syndicates/detail.js";
-  import { componentOwnership, inventoryData, itemDb } from "../../stores/data.js";
+  import { componentOwnership, itemDb, usableInventory } from "../../stores/data.js";
   import { activeItem } from "../../stores/modals.js";
   import ItemImage from "../ItemImage.svelte";
 
   let { item }: { item: SyndicateOffering | SyndicateVendorItem } = $props();
   const path = $derived(storeItemPath(item.itemType || item.storeItem));
   const entry = $derived($itemDb[path]);
-  const owned = $derived(isOwned($inventoryData, item));
+  const owned = $derived(isOwned($usableInventory, item));
   const standing = $derived(item.standingCost ?? 0);
   const credits = $derived("creditsCost" in item ? item.creditsCost : 0);
   const glyphs = {

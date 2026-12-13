@@ -9,7 +9,7 @@
   } from "../../lib/syndicates/detail.js";
   import type { SyndicateCard } from "../../lib/syndicates/overview.js";
   import { simarisStatus } from "../../lib/syndicates/simaris.js";
-  import { inventoryData } from "../../stores/data.js";
+  import { usableInventory } from "../../stores/data.js";
   import ItemImage from "../ItemImage.svelte";
   import ThemedPanel from "../ThemedPanel.svelte";
 
@@ -25,7 +25,7 @@
     resetIn: string;
   } = $props();
 
-  const rows = $derived(tradeInRows(entry.tradeIns, $inventoryData));
+  const rows = $derived(tradeInRows(entry.tradeIns, $usableInventory));
   const total = $derived(tradeInTotal(rows));
   const reward = $derived(card.kind === "rankless" ? card.target?.rewardStanding : null);
   const cap = $derived(simarisStatus(null).cap.toLocaleString($locale));
@@ -100,7 +100,7 @@
             <tr>
               <th scope="col" class="text-left">{$translate("common.item")}</th>
               <th scope="col">{$translate("syndicates.each")}</th>
-              {#if $inventoryData}
+              {#if $usableInventory}
                 <th scope="col">{$translate("common.owned")}</th>
                 <th scope="col">{$translate("syndicates.worth")}</th>
               {/if}
