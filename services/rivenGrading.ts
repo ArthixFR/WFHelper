@@ -31,6 +31,8 @@ export interface RivenGradeResult {
   overallGrade: string;
   /** Attribute-based riven quality: "Great" | "Good" | "OK" | "Bad" */
   attributeGrade: string;
+  /** Buffs and curses the values were graded as; more than scanned means the scan read short. */
+  statCount: { buffs: number; curses: number };
 }
 
 /** Rivens are rank 8 (lvl 0..8). */
@@ -679,5 +681,10 @@ export function gradeRiven(
 
   const attributeGrade = computeAttributeGrade(stats, weaponName);
 
-  return { stats: gradedStats, overallGrade, attributeGrade };
+  return {
+    stats: gradedStats,
+    overallGrade,
+    attributeGrade,
+    statCount: { buffs: assumedBuffs, curses: assumedCurses },
+  };
 }

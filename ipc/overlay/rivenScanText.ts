@@ -763,8 +763,27 @@ export function looksLikeStaleCardRead(scanned: RivenStat[], knownCards: RivenSt
   return knownCards.some((card) => card.length > 0 && countExactValueMatches(scanned, card) >= 2);
 }
 
-export function rollRescanReason(scanned: RivenStat[], knownCards: RivenStat[][]): string | null {
+/** A riven carries at most 3 buffs and 1 curse. */
+export const MAX_RIVEN_CARD_STATS = 4;
+
+export function rollRescanReason(
+  scanned: RivenStat[],
+  knownCards: RivenStat[][],
+  gradedStatCount?: number,
+): string | null {
   if (scanned.length === 0) return "read nothing";
   if (looksLikeStaleCardRead(scanned, knownCards)) return "matches a pre-roll card";
+  // The reveal animation writes the lines in one by one; values that only fit a
+  // larger card mean the scan caught it mid-reveal.
+  if (gradedStatCount != null && gradedStatCount > scanned.length) {
+    return `reads ${scanned.length} stat(s) but its values fit ${gradedStatCount}`;
+  }
   return null;
+}
+
+/** A later read of the same roll that adds lines the reveal had not written yet. */
+export function isLaterRevealOf(later: RivenStat[], earlier: RivenStat[]): boolean {
+  if (later.length <= earlier.length || later.length > MAX_RIVEN_CARD_STATS) return false;
+  const laterNames = new Set(later.map((stat) => stat.name.toLowerCase()));
+  return earlier.every((stat) => laterNames.has(stat.name.toLowerCase()));
 }

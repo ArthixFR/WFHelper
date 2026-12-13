@@ -470,6 +470,21 @@ describe("gradeRiven", () => {
     expect(gradeRiven("Rubico Prime", [])).toBeNull();
   });
 
+  // Field log: a roll scan caught the Mausolon reveal before its first line
+  // (+116.7% Critical Chance) was written; the values only fit 3 buffs / 1 curse.
+  it("reports the card size the values fit when the scan read it short", () => {
+    const short = [
+      { name: "Impact", positive: true, value: 109.8 },
+      { name: "Ammo Maximum", positive: true, value: 108.2 },
+      { name: "Multishot", positive: false, value: 55.5 },
+    ];
+    expect(gradeRiven("Mausolon", short)!.statCount).toEqual({ buffs: 3, curses: 1 });
+    expect(
+      gradeRiven("Mausolon", [{ name: "Critical Chance", positive: true, value: 116.7 }, ...short])!
+        .statCount,
+    ).toEqual({ buffs: 3, curses: 1 });
+  });
+
   it("returns null for unknown weapon", () => {
     expect(
       gradeRiven("Made Up Weapon", [{ name: "Critical Chance", positive: true, value: 100 }]),

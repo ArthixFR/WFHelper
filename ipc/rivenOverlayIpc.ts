@@ -23,7 +23,12 @@ import {
   shouldApplyLabelWeapon,
   type RivenWeaponSource,
 } from "./overlay/rivenWeaponLabel";
-import { looksLikeStaleCardRead, rollRescanReason } from "./overlay/rivenScanText";
+import {
+  MAX_RIVEN_CARD_STATS,
+  isLaterRevealOf,
+  looksLikeStaleCardRead,
+  rollRescanReason,
+} from "./overlay/rivenScanText";
 import { captureScreenFast, type CaptureResult } from "../services/screenCapture";
 import type { WeaponLabelMatch } from "../services/rivenData";
 import { sleep } from "../services/sleep";
@@ -351,6 +356,8 @@ const CHOICE_RESCAN_DELAY_MS = 1200;
 // The reveal animation can outlast ROLL_SCAN_DELAY_MS on a slow machine.
 const ROLL_STALE_RESCAN_DELAY_MS = 1100;
 const MAX_ROLL_STALE_RESCANS = 2;
+// Long names and 4-stat cards finish revealing up to ~1.2s after the roll scan fires.
+const ROLL_REVEAL_VERIFY_DELAY_MS = 900;
 
 let _rivenInitialStats: rivenScan.RivenStat[] = [];
 let _rivenNewRollStats: rivenScan.RivenStat[] = [];
@@ -597,6 +604,46 @@ function triggerInitialScan(layout: rivenScan.InitialCardLayout = "reroll"): voi
   }, INITIAL_SCAN_DELAY_MS);
 }
 
+/** Stats the roll's values were graded as, which exceeds the read when the scan caught the reveal early. */
+function gradedStatCount(stats: rivenScan.RivenStat[]): number | undefined {
+  const count = tryGradeStats(stats)?.statCount;
+  return count ? count.buffs + count.curses : undefined;
+}
+
+function sendRollGrades(left: rivenScan.RivenStat[], right: rivenScan.RivenStat[]): void {
+  const leftGraded = tryGradeStats(left);
+  const rightGraded = tryGradeStats(right);
+  if (leftGraded || rightGraded) {
+    sendToRivenWindows(RIVEN_GRADING_ROLL, { left: leftGraded, right: rightGraded });
+  }
+}
+
+/** A card read short of 4 stats may still be mid-reveal: read it once more and
+ *  replace the panel when the later read only adds lines. */
+async function verifyRollReveal(
+  serial: number,
+  leftStats: rivenScan.RivenStat[],
+  rightStats: rivenScan.RivenStat[],
+  knownCards: rivenScan.RivenStat[][],
+): Promise<void> {
+  if (rightStats.length >= MAX_RIVEN_CARD_STATS) return;
+  try {
+    await sleep(ROLL_REVEAL_VERIFY_DELAY_MS);
+    if (!rollScanGeneration.isCurrent(serial)) return;
+    const later = (await rivenScan.scanNewRoll()).right;
+    if (!rollScanGeneration.isCurrent(serial)) return;
+    if (!isLaterRevealOf(later, rightStats) || looksLikeStaleCardRead(later, knownCards)) return;
+    log.info(
+      `[RivenScan] roll reveal was still running - ${rightStats.length} -> ${later.length} stats`,
+    );
+    _rivenNewRollStats = later;
+    rivenSession.onRollCorrected(getRivenWindows(), { left: leftStats, right: later });
+    sendRollGrades(leftStats, later);
+  } catch (err) {
+    log.warn("[RivenScan] roll reveal check failed:", String(err));
+  }
+}
+
 function triggerRollScan(delayMs = ROLL_SCAN_DELAY_MS): void {
   if (_rivenRollScanTimer) clearTimeout(_rivenRollScanTimer);
   const mySerial = rollScanGeneration.begin();
@@ -613,7 +660,7 @@ function triggerRollScan(delayMs = ROLL_SCAN_DELAY_MS): void {
       let panels = await rivenScan.scanNewRoll();
       if (!rollScanGeneration.isCurrent(mySerial)) return;
       for (let rescan = 0; rescan < MAX_ROLL_STALE_RESCANS; rescan++) {
-        const reason = rollRescanReason(panels.right, knownCards);
+        const reason = rollRescanReason(panels.right, knownCards, gradedStatCount(panels.right));
         if (!reason) break;
         log.warn(
           `[RivenScan] roll result ${reason} (rescan ${rescan + 1}/${MAX_ROLL_STALE_RESCANS}) - waiting ${ROLL_STALE_RESCAN_DELAY_MS}ms`,
@@ -644,11 +691,9 @@ function triggerRollScan(delayMs = ROLL_SCAN_DELAY_MS): void {
         left: leftStats,
         right: rightStats,
       });
-      const leftGraded = tryGradeStats(leftStats);
-      const rightGraded = tryGradeStats(rightStats);
-      if (leftGraded || rightGraded) {
-        sendToRivenWindows(RIVEN_GRADING_ROLL, { left: leftGraded, right: rightGraded });
-      }
+      sendRollGrades(leftStats, rightStats);
+
+      await verifyRollReveal(mySerial, leftStats, rightStats, knownCards);
     } catch (err) {
       log.warn("[RivenScan] roll scan failed:", String(err));
       if (rollScanGeneration.isCurrent(mySerial)) {

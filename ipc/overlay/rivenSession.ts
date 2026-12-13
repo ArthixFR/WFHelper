@@ -90,6 +90,16 @@ export function onRollResult(wins: WindowRef[], panels: RollPanelResult): void {
   });
 }
 
+/** Replaces the roll on screen with a fuller read of the same roll, without counting a new one. */
+export function onRollCorrected(wins: WindowRef[], panels: RollPanelResult): void {
+  sendToWindows(wins, RIVEN_ROLL_RESULT, {
+    rollCount: sessionState.rollCount,
+    totalKuvaSpent: sessionState.totalKuvaSpent,
+    left: panels.left,
+    right: panels.right,
+  });
+}
+
 export function onRollFailed(wins: WindowRef[], left: RivenStat[]): void {
   onRollResult(wins, { left, right: [] });
 }

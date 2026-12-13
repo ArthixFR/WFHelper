@@ -10,6 +10,7 @@ import {
   setRivenCallbacks,
 } from "../../services/rivenLogStateMachine";
 import {
+  isLaterRevealOf,
   looksLikeStaleCardRead,
   looksLikeWholeStatLine,
   parseRivenStats,
@@ -1745,5 +1746,49 @@ describe("rollRescanReason", () => {
       { name: "Toxin", positive: true, value: 151.5 },
     ];
     expect(rollRescanReason(rolled, [currentCard])).toBeNull();
+  });
+
+  it("rescans a read whose values fit a larger card (reveal still running)", () => {
+    const rolled: RivenStat[] = [
+      { name: "Impact", positive: true, value: 109.8 },
+      { name: "Ammo Maximum", positive: true, value: 108.2 },
+      { name: "Multishot", positive: false, value: 55.5 },
+    ];
+    expect(rollRescanReason(rolled, [currentCard], 4)).toBe(
+      "reads 3 stat(s) but its values fit 4",
+    );
+    expect(rollRescanReason(rolled, [currentCard], 3)).toBeNull();
+  });
+});
+
+describe("isLaterRevealOf", () => {
+  const early: RivenStat[] = [
+    { name: "Impact", positive: true, value: 109.8 },
+    { name: "Ammo Maximum", positive: true, value: 108.2 },
+    { name: "Multishot", positive: false, value: 55.5 },
+  ];
+
+  it("takes a later read that adds the line the reveal had not written", () => {
+    const full: RivenStat[] = [{ name: "Critical Chance", positive: true, value: 116.7 }, ...early];
+    expect(isLaterRevealOf(full, early)).toBe(true);
+  });
+
+  it("keeps the first read when the later one drops or swaps a stat", () => {
+    expect(isLaterRevealOf(early, early)).toBe(false);
+    const swapped: RivenStat[] = [
+      { name: "Critical Chance", positive: true, value: 116.7 },
+      { name: "Heat", positive: true, value: 90 },
+      ...early.slice(1),
+    ];
+    expect(isLaterRevealOf(swapped, early)).toBe(false);
+  });
+
+  it("never takes more lines than a riven can carry", () => {
+    const tooMany: RivenStat[] = [
+      ...early,
+      { name: "Critical Chance", positive: true, value: 116.7 },
+      { name: "Heat", positive: true, value: 90 },
+    ];
+    expect(isLaterRevealOf(tooMany, early)).toBe(false);
   });
 });
