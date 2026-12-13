@@ -10,6 +10,7 @@ import {
   cadenceLabel,
   dailyCapInfo,
   detailSections,
+  earningKey,
   filterOfferings,
   groupOfferingsByRank,
   isOwned,
@@ -76,6 +77,17 @@ const vendor: SyndicateVendor = {
   groups: [],
 };
 const vendors = [vendor, { ...vendor, id: "b", syndicateTag: null }, { ...vendor, id: "c" }];
+
+it("uses sourced earning instructions and falls back to the syndicate kind", () => {
+  expect(earningKey(library)).toBe("syndicates.earn.LibrarySyndicate");
+  expect(earningKey(kahl)).toBe("syndicates.earn.KahlSyndicate");
+  expect(earningKey({ tag: "HighMoonSyndicate", kind: "openWorld" })).toBe(
+    "syndicates.earn.kind.openWorld",
+  );
+  expect(earningKey({ tag: "RedVeilSyndicate", kind: "aligned" })).toBe(
+    "syndicates.earn.kind.aligned",
+  );
+});
 
 it("keeps the rankless explainer, hides empty offerings and matches only linked manifests", () => {
   expect(detailSections(library, vendors)).toEqual(["overview", "ranks", "offerings"]);

@@ -13,9 +13,15 @@ import type {
 } from "../../../config/shared/syndicateWikiTypes.js";
 import type { RawInventoryData, RawInventoryEntry } from "../../types/inventory.js";
 import { nextDailyResetUtc } from "../format.js";
+import { en, type MessageKey } from "../../i18n/en.js";
 import { alignedPoolStrip, buildSyndicateCard, displayRankTitle } from "./overview.js";
 
 export type DetailSection = "overview" | "ranks" | "offerings" | "vendor";
+
+export function earningKey(entry: Pick<SyndicateWikiEntry, "tag" | "kind">): MessageKey {
+  const key = `syndicates.earn.${entry.tag}`;
+  return key in en ? (key as MessageKey) : `syndicates.earn.kind.${entry.kind}`;
+}
 
 export function detailSections(
   entry: SyndicateWikiEntry,
