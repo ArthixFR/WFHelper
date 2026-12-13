@@ -280,6 +280,22 @@ function setServedRows(upstream: DropRow[]): void {
   rows = [...upstream, ...loadDojoRows(), ...supplementary];
 }
 
+const RELIC_ITEM = /^(Lith|Meso|Neo|Axi|Requiem) \S+ Relic$/;
+
+/** Rewards of relics that some mission, bounty or other table still drops: what
+ *  @wfcd/items calls vaulted until it catches up with an unvault or a new relic. */
+export function obtainableRelicRewardNames(): Set<string> {
+  const obtainableRelics = new Set<string>();
+  for (const row of rows) {
+    if (row.kind !== "relic" && RELIC_ITEM.test(row.item)) obtainableRelics.add(row.item);
+  }
+  const names = new Set<string>();
+  for (const row of rows) {
+    if (row.kind === "relic" && obtainableRelics.has(row.place)) names.add(row.item);
+  }
+  return names;
+}
+
 export function loadFromDisk(): boolean {
   if (loadedHash) return true;
   const cached = cache.read();

@@ -18,6 +18,7 @@ vi.mock("../../services/bundledGameData", async (importOriginal) => {
 });
 
 vi.mock("../../services/itemDatabase", () => ({
+  isObtainableRelicReward: () => false,
   localizedNameFields: () => ({}),
   lookupItem: () => null,
   lookupItemByNameOrSlug: () => null,

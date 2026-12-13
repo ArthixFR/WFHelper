@@ -488,6 +488,8 @@ function loadWfcdItems(): number {
               isBuildComponent: componentLooksLikePart,
               componentOf: item.uniqueName,
               ducats: compDucats,
+              // A standalone item (Orokin Cell, Bronco Prime) has its own vault status.
+              vaulted: compIsStandaloneItem ? false : wfcdEntry.vaulted,
             };
 
             wfcdItemsByUniqueName[comp.uniqueName] = componentEntry;
@@ -867,6 +869,36 @@ function inheritCompanionFrameVaulting(): void {
   }
 }
 
+let obtainableRelicRewards: ReadonlySet<string> = new Set();
+
+/** Relic rewards the official drop tables still drop (see dropData); the next
+ *  buildDatabase applies them. */
+export function setObtainableRelicRewards(names: ReadonlySet<string>): void {
+  obtainableRelicRewards = names;
+}
+
+export function isObtainableRelicReward(name: string): boolean {
+  return obtainableRelicRewards.has(name);
+}
+
+// @wfcd/items lags behind unvaults and new relics (Redeemer Prime's Lith O8, Neo R7,
+// Axi F6 after Tau); a part still dropping unvaults it and the item it builds.
+function applyObtainableRelicRewards(): void {
+  let unvaulted = 0;
+  const unvault = (entry: ItemEntry | null | undefined): void => {
+    if (!entry?.vaulted) return;
+    entry.vaulted = false;
+    unvaulted++;
+  };
+  for (const name of obtainableRelicRewards) {
+    const part = lookupItemByNameOrSlug(name, null)?.item;
+    if (!part) continue;
+    unvault(part);
+    if (part.componentOf) unvault(itemsByUniqueName[part.componentOf]);
+  }
+  if (unvaulted > 0) log.info(`[ItemDB] Unvaulted ${unvaulted} items still dropping from relics`);
+}
+
 // WFCD inherits false resource tradability for crafted mech parts.
 function applyMechPartTradability(): void {
   let fixed = 0;
@@ -904,6 +936,8 @@ export function buildDatabase(): void {
   inheritBlueprintDisplayFromResults();
   applyAcquisitionSources();
   resolveAllImages();
+  // Last: it finds parts by name, which needs the blueprint renames above.
+  applyObtainableRelicRewards();
 
   log.info(`[ItemDB] Total: ${Object.keys(itemsByUniqueName).length} items`);
   log.timeEnd("[ItemDB] Total build time");

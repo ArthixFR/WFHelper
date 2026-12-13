@@ -598,6 +598,9 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
 function initDataSources(profileStage: ProfileStage): void {
   const itemDbStart = Date.now();
   publicExportSource.loadOverlayFromDisk();
+  // Cached drop tables first: they unvault what @wfcd/items still calls vaulted.
+  dropData.loadFromDisk();
+  itemDb.setObtainableRelicRewards(dropData.obtainableRelicRewardNames());
   itemDb.buildDatabase();
   profileStage("item-db:build", itemDbStart);
 
@@ -613,10 +616,16 @@ function initDataSources(profileStage: ProfileStage): void {
     })
     .catch((err: Error) => log.error("[ItemDB] DE public export refresh failed:", err));
 
-  // Drop tables for the wiki tab: disk cache first, then refresh in background.
-  dropData.loadFromDisk();
+  // Drop tables (loaded from disk above): refresh in background.
   void dropData
     .refreshFromUpstream()
+    .then(({ changed }) => {
+      if (!changed) return;
+      itemDb.setObtainableRelicRewards(dropData.obtainableRelicRewardNames());
+      itemDb.buildDatabase();
+      popoutIpc.broadcastToRenderers(ITEM_DB_UPDATED);
+      onRelicDataUpdated();
+    })
     .catch((err: Error) => log.error("[Drops] refresh failed:", err));
 
   const catalogStart = Date.now();

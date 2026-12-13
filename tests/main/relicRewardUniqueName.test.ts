@@ -6,6 +6,7 @@ const FIXTURE_PREFIX = "/Fixture/";
 // Every name resolves, so a reward left without a uniqueName means the service
 // never asked the item database for it.
 vi.mock("../../services/itemDatabase", () => ({
+  isObtainableRelicReward: () => false,
   localizedNameFields: () => ({}),
   lookupItem: () => null,
   lookupItemByNameOrSlug: (name: string | null, slug: string | null) => {

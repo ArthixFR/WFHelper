@@ -6,6 +6,7 @@ import { normalizeWfmSlug } from "../config/shared/wfm";
 import type { RelicDataInfo } from "../config/shared/relicDataInfo";
 import { relicRewardRarity } from "./relicRarity";
 import {
+  isObtainableRelicReward,
   localizedNameFields,
   lookupItem,
   lookupItemByNameOrSlug,
@@ -118,6 +119,10 @@ export function getRelicRewardItems(): RelicRewardItem[] {
         });
       }
     }
+  }
+  // A relic @wfcd/items has not listed yet can still drop it.
+  for (const item of seen.values()) {
+    if (item.vaulted && isObtainableRelicReward(item.name)) item.vaulted = false;
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

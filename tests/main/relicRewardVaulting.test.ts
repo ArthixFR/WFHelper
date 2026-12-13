@@ -26,7 +26,10 @@ const relics = vi.hoisted(() => {
 
 vi.mock("../../services/bundledGameData", () => ({ readWfcdItems: () => relics }));
 
+const obtainable = vi.hoisted(() => new Set<string>());
+
 vi.mock("../../services/itemDatabase", () => ({
+  isObtainableRelicReward: (name: string) => obtainable.has(name),
   localizedNameFields: () => ({}),
   lookupItem: () => null,
   lookupItemByNameOrSlug: () => null,
@@ -42,5 +45,15 @@ describe("relic reward vaulting", () => {
       { name: "Forma Blueprint", vaulted: false },
       { name: "Shared Prime Barrel", vaulted: false },
     ]);
+  });
+
+  it("a reward the drop tables still drop from a relic @wfcd/items lacks is not vaulted", () => {
+    obtainable.add("Alpha Prime Blueprint");
+    try {
+      const alpha = getRelicRewardItems().find((item) => item.name === "Alpha Prime Blueprint");
+      expect(alpha?.vaulted).toBe(false);
+    } finally {
+      obtainable.clear();
+    }
   });
 });
