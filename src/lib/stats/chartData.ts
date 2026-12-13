@@ -44,7 +44,27 @@ export const BAR_H_EXPAND = 300;
 const BAR_GAP = 2;
 export const SVG_W = 800;
 
-export const TIMEFRAME_OPTIONS = [7, 14, 30, 90, 180, 365] as const;
+/** Timeframe sentinel: span the whole recorded history. */
+export const ALL_TIME = 0;
+export const TIMEFRAME_OPTIONS = [7, 14, 30, 90, 180, 365, ALL_TIME] as const;
+
+/** Day span a timeframe covers; "all time" reaches back to the oldest entry,
+ *  and never shrinks below the shortest preset so a new history still reads. */
+export function resolveTimeframeDays(
+  days: number,
+  hist: readonly DailyStatEntry[],
+  now: Date = new Date(),
+): number {
+  if (days !== ALL_TIME) return days;
+  let oldest: string | null = null;
+  for (const entry of hist) if (!oldest || entry.date < oldest) oldest = entry.date;
+  const floor = TIMEFRAME_OPTIONS[0];
+  if (!oldest) return floor;
+  const start = new Date(`${oldest}T00:00:00`);
+  if (Number.isNaN(start.getTime())) return floor;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(floor, Math.round((today.getTime() - start.getTime()) / 86_400_000));
+}
 
 /** Map chart keys to the stored absolute value field on DailyStatEntry. */
 const ABS_FIELD_MAP: Partial<Record<ChartKey, keyof DailyStatEntry>> = {
@@ -243,7 +263,8 @@ export function barsForKey(
   const n = calendarDays.length;
   // Dense timeframes must fit their bars and gaps inside the canvas.
   const gap = n > 120 ? 0 : BAR_GAP;
-  const bw = Math.max(2, (SVG_W - gap * (n - 1)) / n);
+  // No width floor: an all-time span of several years must still fit the canvas.
+  const bw = (SVG_W - gap * (n - 1)) / n;
   const xAt = (index: number): number => index * (bw + gap);
 
   const absSamples = rawAbs.map((value) => value !== undefined);
@@ -312,7 +333,9 @@ export function labelStep(days: number): number {
   if (days <= 30) return 5;
   if (days <= 90) return 10;
   if (days <= 180) return 20;
-  return 30;
+  if (days <= 365) return 30;
+  // Multi-year spans keep about a dozen date labels.
+  return Math.ceil(days / 12);
 }
 
 /** Divergent bar geometry for the analysis flow panels. The month and the day

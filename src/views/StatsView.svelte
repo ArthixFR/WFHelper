@@ -67,6 +67,8 @@
     BAR_H_EXPAND,
     SVG_W,
     TIMEFRAME_OPTIONS,
+    ALL_TIME,
+    resolveTimeframeDays,
     formatDelta,
     formatters,
     formatAbsolute,
@@ -320,6 +322,7 @@
   }
 
   let chartDays = 30;
+  $: chartSpanDays = resolveTimeframeDays(chartDays, history);
   let showResourcePicker = false;
 
   /** Projects a resource onto the plat slot so barsForKey can chart any id.
@@ -415,7 +418,7 @@
     (r): ChartSection => ({ key: r.id, labelKey: statResourceLabelKey(r.id) }),
   );
   $: chartSections = [...displayedResources, ...NON_RESOURCE_SECTIONS];
-  $: chartDataMap = computeChartDataMap(chartSections, history, chartDays, $locale, {
+  $: chartDataMap = computeChartDataMap(chartSections, history, chartSpanDays, $locale, {
     showValue,
     showChange,
   });
@@ -429,7 +432,7 @@
 
   // Expanded modal chart data - recomputes when expandedKey or chartDays changes
   $: expandedChartData = expandedKey
-    ? chartDataFor(expandedKey, history, chartDays, BAR_H_EXPAND, $locale, {
+    ? chartDataFor(expandedKey, history, chartSpanDays, BAR_H_EXPAND, $locale, {
         showValue,
         showChange,
       })
@@ -514,7 +517,7 @@
 {#if expandedKey !== null && expandedChartData}
   {@const exBars = expandedChartData.bars}
   {@const exBw = expandedChartData.bw}
-  {@const step = labelStep(chartDays)}
+  {@const step = labelStep(chartSpanDays)}
   {@const exYTicks = expandedChartData.yTicks}
   {@const exIcon = iconMap[expandedKey]}
   <ModalShell
@@ -603,7 +606,7 @@
                 />
               {/each}
               {#each exBars as bar, i}
-                {#if i > 0 && i % labelStep(chartDays) === 0}
+                {#if i > 0 && i % labelStep(chartSpanDays) === 0}
                   <line
                     x1={bar.x}
                     y1="0"
@@ -747,7 +750,7 @@
         {$tr("stats.timeframe")}:
         <ThemedSelect bind:value={chartDays}>
           {#each TIMEFRAME_OPTIONS as days}
-            <option value={days}>{days}d</option>
+            <option value={days}>{days === ALL_TIME ? $tr("analysis.range.all") : `${days}d`}</option>
           {/each}
         </ThemedSelect>
       </label>
@@ -862,7 +865,7 @@
                                 />
                               {/each}
                               {#each cd.bars as bar, i}
-                                {#if i > 0 && i % labelStep(chartDays) === 0}
+                                {#if i > 0 && i % labelStep(chartSpanDays) === 0}
                                   <line
                                     x1={bar.x}
                                     y1="0"
@@ -958,7 +961,7 @@
                           </div>
                         </div>
                         {#if cd.bars.length > 0}
-                          {@const dateStep = labelStep(chartDays)}
+                          {@const dateStep = labelStep(chartSpanDays)}
                           <div
                             class="flex text-xs text-text-muted mt-0.5 overflow-visible shrink-0 h-[18px]"
                             style={cd.yTicks.length > 0 ? "margin-left:55px" : ""}

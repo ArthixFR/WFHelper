@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ALL_TIME,
   barsForKey,
+  resolveTimeframeDays,
   formatAbsolute,
   formatters,
   labelStep,
@@ -131,7 +133,7 @@ describe("stats formatting", () => {
 
 describe("long timeframes", () => {
   it("offers a year and keeps every bar inside the canvas without a gap", () => {
-    expect(TIMEFRAME_OPTIONS).toEqual([7, 14, 30, 90, 180, 365]);
+    expect(TIMEFRAME_OPTIONS).toEqual([7, 14, 30, 90, 180, 365, ALL_TIME]);
     const res = barsForKey("ducatsDelta", [entry(dayStr(0), 10)], 365);
     // The window is the day count plus today.
     expect(res.bars).toHaveLength(366);
@@ -144,5 +146,27 @@ describe("long timeframes", () => {
     expect(labelStep(90)).toBe(10);
     expect(labelStep(180)).toBe(20);
     expect(labelStep(365)).toBe(30);
+    expect(labelStep(1200)).toBe(100);
+  });
+});
+
+describe("all time timeframe", () => {
+  const now = new Date(2026, 10, 22, 15, 0, 0);
+
+  it("reaches back to the oldest recorded day", () => {
+    const hist = [entry("2026-01-10"), entry("2024-11-22"), entry("2026-11-20")];
+    expect(resolveTimeframeDays(ALL_TIME, hist, now)).toBe(730);
+  });
+
+  it("keeps a preset as is and floors a short or empty history", () => {
+    expect(resolveTimeframeDays(90, [entry("2020-01-01")], now)).toBe(90);
+    expect(resolveTimeframeDays(ALL_TIME, [entry("2026-11-21")], now)).toBe(7);
+    expect(resolveTimeframeDays(ALL_TIME, [], now)).toBe(7);
+  });
+
+  it("fits a multi-year window inside the canvas", () => {
+    const res = barsForKey("ducatsDelta", [entry(dayStr(-1500), 10)], 1500);
+    const last = res.bars[res.bars.length - 1];
+    expect(last.x + res.bw).toBeLessThanOrEqual(800.0001);
   });
 });
