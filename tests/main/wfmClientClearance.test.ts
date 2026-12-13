@@ -34,7 +34,7 @@ vi.mock("node:https", () => {
   return { default: { request }, request };
 });
 
-import { request, __test__ } from "../../services/wfmClient";
+import { request, WFM_API_USER_AGENT, __test__ } from "../../services/wfmClient";
 
 function freshSolver() {
   return vi.fn(async () => {
@@ -70,6 +70,20 @@ describe("stale Cloudflare clearance recovery", () => {
     expect(state.requests[1]["Cookie"]).toContain("cf_clearance=fresh");
     expect(state.requests[1]["Cookie"]).not.toContain("stale");
     expect(state.requests[1]["User-Agent"]).toBe("UA-new");
+  });
+
+  // WFM empties auction searches for a browser UA (issue #82).
+  it("sends the API User-Agent unless a clearance cookie needs its own", async () => {
+    state.scripted.push({ status: 200, body: '{"ok":true}' }, { status: 200, body: '{"ok":true}' });
+
+    await request("GET", "/auctions/search?type=riven");
+    __test__.setClearanceForTest(null, "Mozilla/5.0 Chrome");
+    await request("GET", "/auctions/search?type=riven");
+
+    expect(state.requests.map((headers) => headers["User-Agent"])).toEqual([
+      WFM_API_USER_AGENT,
+      WFM_API_USER_AGENT,
+    ]);
   });
 
   it("solves at most once per cooldown window", async () => {

@@ -43,12 +43,17 @@ const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 /** Applied when a 429 carries no Retry-After of its own. */
 const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 30_000;
 
+// Measured 2026-11-22: /v1/auctions/search answers 200 with an empty list to a
+// browser User-Agent, which is what Chromium's net sends by default (issue #82).
+export const WFM_API_USER_AGENT = "WFHelper (+https://github.com/WFHelper/WFHelper)";
+
 // Keep auth and CSRF at call sites because core and raw requests use different tokens.
 const WFM_BASE_HEADERS: Readonly<Record<string, string>> = {
   Accept: "application/json",
   "Content-Type": "application/json",
   Platform: "pc",
   Language: "en",
+  "User-Agent": WFM_API_USER_AGENT,
 };
 
 /** Only GET/HEAD may be replayed: a 5xx or a dropped socket on a mutation can
@@ -371,8 +376,9 @@ async function _request(
   // Prevent retries from retaining stale auth.
   headers = { ...headers };
   // Ride the earned clearance: the cookie only passes with the UA it was
-  // earned under, so both travel together on every request.
-  if (_clearanceUa) headers["User-Agent"] = _clearanceUa;
+  // earned under, so both travel together. Without a cookie the browser UA buys
+  // nothing and empties auction searches, so the API UA stays.
+  if (_clearanceUa && _clearanceCookie) headers["User-Agent"] = _clearanceUa;
   if (_clearanceCookie) {
     headers["Cookie"] = headers["Cookie"]
       ? `${headers["Cookie"]}; ${_clearanceCookie}`
