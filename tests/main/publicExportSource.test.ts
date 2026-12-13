@@ -21,6 +21,9 @@ const NEW_MOD_TEXTURE = "/Lotus/Interface/Cards/Images/Nightwave/TestOnlyAugment
 const BUNDLED_MOD = "/Lotus/Upgrades/Mods/Warframe/AvatarSlideBoostMod";
 const NEW_RELIC = "/Lotus/Types/Game/Projections/TestVoidProjectionA";
 const NEW_ARCANE = "/Lotus/Upgrades/CosmeticEnhancers/Test/TestArcane";
+// Bundled at a 0.95 disposition that DE has since re-balanced.
+const BUNDLED_WEAPON = "/Lotus/Weapons/Grineer/Pistols/HeatGun/GrnHeatGun";
+const SHOTGUN_RIVEN = "/Lotus/Upgrades/Mods/Randomized/LotusShotgunRandomModRare";
 
 const indexText = [
   "ExportWarframes_en.json!00_wf",
@@ -56,7 +59,9 @@ const fetchMock = vi.fn(async (url: string) => {
       ExportWarframes: [{ uniqueName: SUIT, name: "Test Suit", masteryReq: 0 }],
     });
   if (url === `${MANIFEST_BASE}ExportWeapons_en.json!00_wp`)
-    return jsonResponse({ ExportWeapons: [] });
+    return jsonResponse({
+      ExportWeapons: [{ uniqueName: BUNDLED_WEAPON, name: "Atomos", omegaAttenuation: 1.2 }],
+    });
   if (url === `${MANIFEST_BASE}ExportSentinels_en.json!00_se`)
     return jsonResponse({ ExportSentinels: [] });
   if (url === `${MANIFEST_BASE}ExportUpgrades_en.json!00_up`)
@@ -69,6 +74,18 @@ const fetchMock = vi.fn(async (url: string) => {
           levelStats: [{ stats: ["a"] }, { stats: ["b"] }],
         },
         { uniqueName: BUNDLED_MOD, name: "Bundled Already" },
+        {
+          uniqueName: SHOTGUN_RIVEN,
+          name: "Shotgun Riven Mod",
+          upgradeEntries: [
+            {
+              tag: "WeaponAmmoEfficiency",
+              prefixTag: "parci",
+              suffixTag: "pia",
+              upgradeValues: [{ value: -0.005, locTag: "|val|% Ammo Efficiency" }],
+            },
+          ],
+        },
       ],
     });
   if (url === `${MANIFEST_BASE}ExportRelicArcane_en.json!00_ra`)
@@ -205,6 +222,70 @@ describe("publicExportSource", () => {
 
     expect(callsTo(`${MANIFEST_BASE}ExportWarframes_en.json!00_wf`)).toBe(1);
     expect(service.getOverlay()?.exports.ExportWarframes?.[SUIT]?.name).toBe("Test Suit");
+  });
+
+  it("keeps DE's live disposition of a weapon the bundled package already carries", async () => {
+    const service = await importService();
+    expect(service.getLiveDisposition(BUNDLED_WEAPON)).toBeNull();
+    await service.refreshOverlayFromDE();
+
+    expect(service.getLiveDisposition(BUNDLED_WEAPON)).toBe(1.2);
+    expect(service.getOverlay()?.exports.ExportWeapons?.[BUNDLED_WEAPON]).toBeUndefined();
+
+    // an offline start reads it back from the cache
+    const offline = await importService();
+    offline.loadOverlayFromDisk();
+    expect(offline.getLiveDisposition(BUNDLED_WEAPON)).toBe(1.2);
+  });
+
+  it("refetches unchanged weapons once when the cache predates dispositions", async () => {
+    const first = await importService();
+    await first.refreshOverlayFromDE();
+    const cached = JSON.parse(fs.readFileSync(cachePath, "utf8"));
+    delete cached.dispositions;
+    fs.writeFileSync(cachePath, JSON.stringify(cached), "utf8");
+
+    const second = await importService();
+    await second.refreshOverlayFromDE();
+
+    expect(callsTo(`${MANIFEST_BASE}ExportWeapons_en.json!00_wp`)).toBe(2);
+    expect(callsTo(`${MANIFEST_BASE}ExportWarframes_en.json!00_wf`)).toBe(1);
+    expect(second.getLiveDisposition(BUNDLED_WEAPON)).toBe(1.2);
+  });
+
+  it("keeps DE's live riven stat table, which the bundled package lags behind", async () => {
+    const service = await importService();
+    expect(service.getLiveRivenStats()).toBeNull();
+    await service.refreshOverlayFromDE();
+
+    expect(service.getLiveRivenStats()?.[SHOTGUN_RIVEN]).toEqual([
+      {
+        tag: "WeaponAmmoEfficiency",
+        baseValue: -0.005,
+        label: "|val|% Ammo Efficiency",
+        prefix: "parci",
+        suffix: "pia",
+      },
+    ]);
+
+    const offline = await importService();
+    offline.loadOverlayFromDisk();
+    expect(offline.getLiveRivenStats()?.[SHOTGUN_RIVEN]?.[0]?.tag).toBe("WeaponAmmoEfficiency");
+  });
+
+  it("refetches unchanged upgrades once when the cache predates riven stat tables", async () => {
+    const first = await importService();
+    await first.refreshOverlayFromDE();
+    const cached = JSON.parse(fs.readFileSync(cachePath, "utf8"));
+    delete cached.rivenStats;
+    fs.writeFileSync(cachePath, JSON.stringify(cached), "utf8");
+
+    const second = await importService();
+    await second.refreshOverlayFromDE();
+
+    expect(callsTo(`${MANIFEST_BASE}ExportUpgrades_en.json!00_up`)).toBe(2);
+    expect(callsTo(`${MANIFEST_BASE}ExportWeapons_en.json!00_wp`)).toBe(1);
+    expect(second.getLiveRivenStats()?.[SHOTGUN_RIVEN]).toHaveLength(1);
   });
 
   it("keeps the cached overlay when the index lists none of DE's manifests", async () => {

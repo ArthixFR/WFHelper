@@ -1,4 +1,5 @@
 import { readPepDict, readPepExport } from "./bundledGameData";
+import { getLiveDisposition, getLiveRivenStats } from "./publicExportSource";
 import { withScope } from "./logger";
 import { levenshteinDistance } from "./rewardScannerUtils";
 import { TAG_TO_WFM_URL_NAME } from "../config/shared/wfmRivenVocabulary";
@@ -8,8 +9,9 @@ const log = withScope("rivenData");
 
 interface UpgradeEntry {
   tag: string;
-  canBeBuff: boolean;
-  canBeCurse: boolean;
+  /** Absent when the export leaves the direction out: the roll may then go either way. */
+  canBeBuff?: boolean;
+  canBeCurse?: boolean;
   baseValue: number;
   /** Resolved English display name (e.g. "Critical Chance") */
   displayName: string;
@@ -196,6 +198,12 @@ function cleanLocTag(raw: string): string {
   return cleaned;
 }
 
+// A syllable is a dict key, or already the syllable itself in newer exports.
+function resolveSyllable(value: unknown, dict: Readonly<Record<string, string>>): string {
+  if (typeof value !== "string") return "";
+  return value.startsWith("/") ? dict[value] || "" : value;
+}
+
 // Mod class comes from the inherited archetype, not holsterCategory: Drakgoon holsters WIDE_RIFLE.
 function hasShotgunAncestor(
   uniqueName: string,
@@ -213,6 +221,41 @@ function hasShotgunAncestor(
 }
 
 function ensureBuilt(): void {
+  buildBundled();
+  mergeLiveRivenStats();
+}
+
+let _liveStatsMerged: unknown = null;
+
+// DE's export carries no buff/curse flags, so a roll only it lists may be either.
+function mergeLiveRivenStats(): void {
+  const live = getLiveRivenStats();
+  if (!live || live === _liveStatsMerged) return;
+  _liveStatsMerged = live;
+  let added = 0;
+  for (const [key, stats] of Object.entries(live)) {
+    const info = _rivenModByKey.get(key);
+    if (!info) continue;
+    for (const stat of stats) {
+      if (info.entries.some((entry) => entry.tag === stat.tag)) continue;
+      const displayName = cleanLocTag(stat.label) || TAG_TO_DISPLAY[stat.tag] || stat.tag;
+      info.entries.push({
+        tag: stat.tag,
+        canBeBuff: true,
+        canBeCurse: true,
+        baseValue: stat.baseValue,
+        displayName,
+        prefix: stat.prefix,
+        suffix: stat.suffix,
+      });
+      if (!_tagToDisplayName.has(stat.tag)) _tagToDisplayName.set(stat.tag, displayName);
+      added++;
+    }
+  }
+  if (added > 0) log.info(`[RivenData] Added ${added} riven rolls from DE's live export`);
+}
+
+function buildBundled(): void {
   if (_built) return;
   _built = true;
 
@@ -222,6 +265,12 @@ function ensureBuilt(): void {
     const weapons = (readPepExport("ExportWeapons") || {}) as Record<string, Record<string, any>>;
     const upgrades = (readPepExport("ExportUpgrades") || {}) as Record<string, Record<string, any>>;
     /* eslint-enable @typescript-eslint/no-explicit-any */
+    // DE's own ExportUpgrades is a list of records; the package keys them by uniqueName.
+    const upgradeRecords = Array.isArray(upgrades.ExportUpgrades)
+      ? upgrades.ExportUpgrades.filter((mod) => typeof mod?.uniqueName === "string").map(
+          (mod) => [mod.uniqueName, mod] as const,
+        )
+      : Object.entries(upgrades);
 
     let weaponCount = 0;
     for (const [uniqueName, w] of Object.entries(weapons)) {
@@ -256,7 +305,7 @@ function ensureBuilt(): void {
       weaponCount++;
     }
 
-    for (const [key, mod] of Object.entries(upgrades)) {
+    for (const [key, mod] of upgradeRecords) {
       if (
         !mod.upgradeEntries ||
         !Array.isArray(mod.upgradeEntries) ||
@@ -275,12 +324,12 @@ function ensureBuilt(): void {
 
         entries.push({
           tag: ue.tag,
-          canBeBuff: !!ue.canBeBuff,
-          canBeCurse: !!ue.canBeCurse,
+          canBeBuff: typeof ue.canBeBuff === "boolean" ? ue.canBeBuff : undefined,
+          canBeCurse: typeof ue.canBeCurse === "boolean" ? ue.canBeCurse : undefined,
           baseValue,
           displayName,
-          prefix: (ue.prefixTag && dict[ue.prefixTag]) || "",
-          suffix: (ue.suffixTag && dict[ue.suffixTag]) || "",
+          prefix: resolveSyllable(ue.prefixTag, dict),
+          suffix: resolveSyllable(ue.suffixTag, dict),
         });
 
         // Populate tag -> display name from resolved locTags
@@ -316,7 +365,13 @@ export function getWeaponNameByUniqueName(uniqueName: string): string | null {
 export function getWeaponDisposition(weaponName: string): number | null {
   ensureBuilt();
   const info = _weaponByNameLc.get(weaponName.toLowerCase());
-  return info ? info.omegaAttenuation : null;
+  return info ? dispositionOf(info) : null;
+}
+
+// A game update re-balances dispositions long before the bundled package catches up,
+// and every roll on a stale one clamps to an edge of its range.
+function dispositionOf(info: WeaponInfo): number {
+  return getLiveDisposition(info.uniqueName) ?? info.omegaAttenuation;
 }
 
 /** True when the card reads "Melee Damage" and "Attack Speed" for this weapon.
@@ -640,7 +695,7 @@ export function getFamilyVariants(
   for (const name of _weaponDisplayNames.values()) {
     if (getRivenFamilySlug(name) !== slug) continue;
     const info = _weaponByNameLc.get(name.toLowerCase());
-    if (info) out.push({ name, disposition: info.omegaAttenuation });
+    if (info) out.push({ name, disposition: dispositionOf(info) });
   }
   return out;
 }

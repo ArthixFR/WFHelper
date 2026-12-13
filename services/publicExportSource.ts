@@ -15,6 +15,10 @@ const MANIFEST_BASE = "https://content.warframe.com/PublicExport/Manifest/";
 // DE's item exports omit icon paths; this manifest maps uniqueName -> texture.
 const IMAGE_MANIFEST = "ExportManifest.json";
 
+// DE re-balances riven dispositions in game updates; the bundled package lags behind.
+const WEAPONS_MANIFEST = "ExportWeapons_en.json";
+const UPGRADES_MANIFEST = "ExportUpgrades_en.json";
+
 // Per request, covering the body: the image manifest is several MB.
 const FETCH_TIMEOUT_MS = 60_000;
 
@@ -122,6 +126,20 @@ interface PublicExportOverlay {
   exports: Partial<Record<OverlayKey, KeyedExport>>;
   /** uniqueName -> "path!contentHash" from DE's image manifest (icon mirror fallbacks). */
   images: Record<string, string> | null;
+  /** Weapon uniqueName -> live riven disposition (omegaAttenuation), every weapon. */
+  dispositions?: Record<string, number> | null;
+  /** Riven mod uniqueName -> DE's live stat table, every riven type. */
+  rivenStats?: Record<string, LiveRivenStat[]> | null;
+}
+
+/** One roll of a riven type as DE's live export lists it. */
+export interface LiveRivenStat {
+  tag: string;
+  baseValue: number;
+  /** English label template ("|val|% Ammo Efficiency"); the export is not localized. */
+  label: string;
+  prefix: string;
+  suffix: string;
 }
 
 interface CachePayload {
@@ -130,6 +148,8 @@ interface CachePayload {
   exports: Partial<Record<OverlayKey, KeyedExport>>;
   imagesIndex?: string;
   images?: Record<string, string>;
+  dispositions?: Record<string, number>;
+  rivenStats?: Record<string, LiveRivenStat[]>;
 }
 
 let overlay: PublicExportOverlay | null = null;
@@ -150,8 +170,97 @@ const cache = createJsonCache<CachePayload>("public-export-cache.json", (raw) =>
     exports: parsed.exports,
     imagesIndex: typeof parsed.imagesIndex === "string" ? parsed.imagesIndex : undefined,
     images: parsed.images && typeof parsed.images === "object" ? parsed.images : undefined,
+    dispositions: readDispositions(parsed.dispositions),
+    rivenStats: readRivenStats(parsed.rivenStats),
   };
 });
+
+function toLiveRivenStat(raw: unknown): LiveRivenStat | null {
+  if (!raw || typeof raw !== "object") return null;
+  const entry = raw as Record<string, unknown>;
+  const { tag, baseValue } = entry;
+  if (typeof tag !== "string" || !tag) return null;
+  if (typeof baseValue !== "number" || !Number.isFinite(baseValue) || baseValue === 0) return null;
+  const text = (value: unknown): string => (typeof value === "string" ? value : "");
+  return {
+    tag,
+    baseValue,
+    label: text(entry.label),
+    prefix: text(entry.prefix),
+    suffix: text(entry.suffix),
+  };
+}
+
+function readRivenStats(raw: unknown): Record<string, LiveRivenStat[]> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, LiveRivenStat[]> = {};
+  for (const [uniqueName, list] of Object.entries(raw)) {
+    if (!Array.isArray(list)) continue;
+    out[uniqueName] = list.map(toLiveRivenStat).filter((s): s is LiveRivenStat => !!s);
+  }
+  return out;
+}
+
+// Update 44 added rolls (Ammo Efficiency, Weak Point Damage...) the bundled package lacks.
+function collectRivenStats(manifest: Record<string, unknown>): Record<string, LiveRivenStat[]> {
+  const out: Record<string, LiveRivenStat[]> = {};
+  const arr = manifest.ExportUpgrades;
+  if (!Array.isArray(arr)) return out;
+  for (const raw of arr as DeItem[]) {
+    if (!raw?.uniqueName?.includes("/Randomized/") || !Array.isArray(raw.upgradeEntries)) continue;
+    const stats: LiveRivenStat[] = [];
+    for (const ue of raw.upgradeEntries as Record<string, unknown>[]) {
+      const value = Array.isArray(ue?.upgradeValues)
+        ? (ue.upgradeValues[0] as Record<string, unknown> | undefined)
+        : undefined;
+      const stat = toLiveRivenStat({
+        tag: ue?.tag,
+        baseValue: value?.value,
+        label: value?.locTag,
+        prefix: ue?.prefixTag,
+        suffix: ue?.suffixTag,
+      });
+      if (stat) stats.push(stat);
+    }
+    if (stats.length > 0) out[raw.uniqueName] = stats;
+  }
+  return out;
+}
+
+function isDisposition(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function readDispositions(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [uniqueName, value] of Object.entries(raw)) {
+    if (isDisposition(value)) out[uniqueName] = value;
+  }
+  return out;
+}
+
+// Kept for bundled weapons too: trimEntry drops the field and bundled entries are skipped.
+function collectDispositions(manifest: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = {};
+  const arr = manifest.ExportWeapons;
+  if (!Array.isArray(arr)) return out;
+  for (const raw of arr as DeItem[]) {
+    if (raw?.uniqueName && isDisposition(raw.omegaAttenuation)) {
+      out[raw.uniqueName] = raw.omegaAttenuation;
+    }
+  }
+  return out;
+}
+
+function overlayFrom(payload: CachePayload): PublicExportOverlay {
+  return {
+    exports: payload.exports,
+    images: payload.images || null,
+    dispositions: payload.dispositions || null,
+    rivenStats: payload.rivenStats || null,
+  };
+}
 
 function lzmaDecompress(buffer: Buffer): Promise<string> {
   // lzma-js handles DE's LZMA-alone (.lzma) stream as-is.
@@ -259,12 +368,22 @@ export function loadOverlayFromDisk(): PublicExportOverlay | null {
   if (overlay) return overlay;
   const cached = cache.read();
   if (!cached) return null;
-  overlay = { exports: cached.exports, images: cached.images || null };
+  overlay = overlayFrom(cached);
   return overlay;
 }
 
 export function getOverlay(): PublicExportOverlay | null {
   return overlay;
+}
+
+/** DE's current riven disposition for a weapon uniqueName, or null before any load. */
+export function getLiveDisposition(uniqueName: string): number | null {
+  return overlay?.dispositions?.[uniqueName] ?? null;
+}
+
+/** DE's current riven stat tables by riven mod uniqueName, or null before any load. */
+export function getLiveRivenStats(): Readonly<Record<string, LiveRivenStat[]>> | null {
+  return overlay?.rivenStats ?? null;
 }
 
 export async function refreshOverlayFromDE(): Promise<{ changed: boolean }> {
@@ -277,6 +396,8 @@ export async function refreshOverlayFromDE(): Promise<{ changed: boolean }> {
       const bundled = bundledExports();
       const nextIndex: Record<string, string> = {};
       const nextExports: Partial<Record<OverlayKey, KeyedExport>> = {};
+      let nextDispositions = previous?.dispositions;
+      let nextRivenStats = previous?.rivenStats;
       let changed = false;
 
       const files = [...new Set(MANIFESTS.map((spec) => spec.file))];
@@ -289,7 +410,11 @@ export async function refreshOverlayFromDE(): Promise<{ changed: boolean }> {
         nextIndex[file] = hashedName;
         const specs = MANIFESTS.filter((spec) => spec.file === file);
 
-        if (previous?.index?.[file] === hashedName) {
+        // A cache written before the riven fields were kept refetches their manifest once.
+        const missingRivenData =
+          (file === WEAPONS_MANIFEST && !previous?.dispositions) ||
+          (file === UPGRADES_MANIFEST && !previous?.rivenStats);
+        if (previous?.index?.[file] === hashedName && !missingRivenData) {
           for (const key of specs.flatMap((spec) => spec.keys)) {
             const kept = previous.exports?.[key];
             if (kept) nextExports[key] = kept;
@@ -298,6 +423,8 @@ export async function refreshOverlayFromDE(): Promise<{ changed: boolean }> {
         }
 
         const manifest = await fetchManifest(hashedName, file);
+        if (file === WEAPONS_MANIFEST) nextDispositions = collectDispositions(manifest);
+        if (file === UPGRADES_MANIFEST) nextRivenStats = collectRivenStats(manifest);
         for (const spec of specs) {
           const arr = manifest[spec.arrayKey];
           if (!Array.isArray(arr)) continue;
@@ -329,7 +456,12 @@ export async function refreshOverlayFromDE(): Promise<{ changed: boolean }> {
       }
       enrichIconsFromImages(nextExports, nextImages);
 
-      overlay = { exports: nextExports, images: nextImages || null };
+      overlay = {
+        exports: nextExports,
+        images: nextImages || null,
+        dispositions: nextDispositions || null,
+        rivenStats: nextRivenStats || null,
+      };
       // A manifest DE stops listing changes the cache without setting `changed`.
       const listed = new Set(Object.keys(nextIndex));
       const dropped = Object.keys(previous?.index ?? {}).some((file) => !listed.has(file));
@@ -340,6 +472,8 @@ export async function refreshOverlayFromDE(): Promise<{ changed: boolean }> {
           exports: nextExports,
           imagesIndex: nextImagesIndex,
           images: nextImages,
+          dispositions: nextDispositions,
+          rivenStats: nextRivenStats,
         });
       }
 
@@ -352,7 +486,7 @@ export async function refreshOverlayFromDE(): Promise<{ changed: boolean }> {
       return { changed };
     } catch (err) {
       if (previous) {
-        overlay = { exports: previous.exports, images: previous.images || null };
+        overlay = overlayFrom(previous);
         log.warn("DE public export fetch failed - using cached overlay", err);
       } else {
         log.warn("DE public export fetch failed - no cache, using bundled package", err);
