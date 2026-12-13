@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const recognizeMock = vi.fn();
 vi.mock("../../services/rewardOcrOnnx", () => ({
@@ -11,7 +11,8 @@ vi.mock("../../services/rivenOcrOnnx", () => ({
   recognizePaddleCrops: (crops: unknown) => paddleMock(crops),
 }));
 
-import { findWeaponByLabelLine } from "../../services/rivenData";
+import { setGameLocale } from "../../services/gameLocale";
+import { findWeaponByLabelLine, findWeaponInText } from "../../services/rivenData";
 import {
   readFitsInWeapon,
   readFitsInWeaponSmallUi,
@@ -300,5 +301,36 @@ describe("readFitsInWeaponSmallUi fixed caption band", () => {
     expect(band.x).toBeLessThan(190);
     expect(band.y).toBeGreaterThan(175);
     expect(band.y).toBeLessThan(200);
+  });
+});
+
+describe("weapon names of a localized client", () => {
+  afterEach(() => {
+    setGameLocale("en");
+  });
+
+  it("resolves the client's own weapon name to the English one", () => {
+    setGameLocale("fr");
+    expect(findWeaponByLabelLine(["Doubles Keres Prime"])).toEqual({
+      name: "Dual Keres Prime",
+      exact: true,
+    });
+    expect(findWeaponByLabelLine(["EPITAPHE PRIME"])?.name).toBe("Epitaph Prime");
+    expect(findWeaponInText("Épitaphe Prime Critacron\n+120,5% de Dégâts")).toBe("Epitaph Prime");
+  });
+
+  it("reads a long name the card and the plate wrap onto two lines", () => {
+    setGameLocale("fr");
+    // Both from a field log of a Deth Machine Rifle riven on a French client.
+    expect(
+      findWeaponInText("Fusil Machine De\nMort Feva-toxiata\n+56,9% de Vitesse de\nRecharge"),
+    ).toBe("Deth Machine Rifle");
+    expect(
+      findWeaponByLabelLine(["S'EQUIPE SUR", "Fusil Machine De", "Mort Prime"]),
+    ).toEqual({ name: "Deth Machine Rifle Prime", exact: true });
+  });
+
+  it("knows no localized names while the game language is English", () => {
+    expect(findWeaponByLabelLine(["Doubles Keres Prime"])?.name).not.toBe("Dual Keres Prime");
   });
 });

@@ -1,9 +1,11 @@
 import { readPepDict, readPepExport } from "./bundledGameData";
 import { getLiveDisposition, getLiveRivenStats } from "./publicExportSource";
+import { getGameLocale, localizeName } from "./gameLocale";
 import { withScope } from "./logger";
 import { levenshteinDistance } from "./rewardScannerUtils";
 import { TAG_TO_WFM_URL_NAME } from "../config/shared/wfmRivenVocabulary";
 import { VARIANT_PREFIXES, VARIANT_SUFFIXES } from "../config/shared/weaponVariants";
+import { foldDiacritics } from "../config/shared/textNormalize";
 
 const log = withScope("rivenData");
 
@@ -46,6 +48,9 @@ const _weaponDisplayNames = new Map<string, string>();
 
 /** Normalized weapon name -> display-cased name */
 const _weaponDisplayNamesNormalized = new Map<string, string>();
+
+/** DE name key -> English display name, for the client-language index */
+const _weaponNameKeys = new Map<string, string>();
 
 /** Weapon uniqueName -> display name (reverse lookup for fingerprint compat) */
 const _weaponByUniqueName = new Map<string, string>();
@@ -194,11 +199,19 @@ function weaponNameRank(productCategory: string): number {
 }
 
 function normalizeWeaponOcrText(text: string): string {
-  return String(text || "")
+  return foldDiacritics(text)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// A long localized name wraps on the card and the plate ("Fusil Machine De" /
+// "Mort Prime"), so each line is also tried joined to the one below it.
+function withWrappedLines(lines: readonly string[]): string[] {
+  const out = [...lines];
+  for (let i = 0; i + 1 < lines.length; i += 1) out.push(`${lines[i]} ${lines[i + 1]}`);
+  return out;
 }
 
 const WEAPON_OCR_ALIASES: Readonly<Record<string, string>> = Object.freeze({
@@ -295,11 +308,13 @@ function buildBundled(): void {
     for (const [uniqueName, w] of Object.entries(weapons)) {
       if (!uniqueName || uniqueName === "default") continue;
       let name = w.name;
-      if (typeof name === "string" && name.startsWith("/")) {
-        name = dict[name] || null;
+      const nameKey = typeof name === "string" && name.startsWith("/") ? name : null;
+      if (nameKey) {
+        name = dict[nameKey] || null;
       }
       if (!name || typeof name !== "string") continue;
       if (typeof w.omegaAttenuation !== "number") continue;
+      if (nameKey && !_weaponNameKeys.has(nameKey)) _weaponNameKeys.set(nameKey, name);
 
       const nameLc = name.toLowerCase();
       const productCategory: string = w.productCategory || "";
@@ -372,6 +387,29 @@ function buildBundled(): void {
   } catch (err) {
     log.error("[RivenData] Failed to build indexes:", err);
   }
+}
+
+// A localized client prints its own weapon names ("Doubles Keres Prime" for Dual
+// Keres Prime); each resolves to the English name every riven lookup is keyed by.
+let _localizedWeapons: { locale: string; byNormalized: Map<string, string> } | null = null;
+
+function localizedWeaponNames(): ReadonlyMap<string, string> {
+  const locale = getGameLocale();
+  if (_localizedWeapons?.locale === locale) return _localizedWeapons.byNormalized;
+  const byNormalized = new Map<string, string>();
+  for (const [key, english] of _weaponNameKeys) {
+    const normalized = normalizeWeaponOcrText(localizeName(key, ""));
+    if (!normalized || normalized === normalizeWeaponOcrText(english)) continue;
+    // An English weapon of that spelling keeps it; the first localized one wins ties.
+    if (_weaponDisplayNamesNormalized.has(normalized) || byNormalized.has(normalized)) continue;
+    byNormalized.set(normalized, english);
+  }
+  _localizedWeapons = { locale, byNormalized };
+  return byNormalized;
+}
+
+function weaponNameEntries(): Array<[string, string]> {
+  return [..._weaponDisplayNamesNormalized, ...localizedWeaponNames()];
 }
 
 /** Resolves a riven fingerprint compat path to a weapon display name. */
@@ -543,10 +581,12 @@ export function generateRivenSuffix(
  * short weapon names and graded the wrong gun when the real one was unknown. */
 export function findWeaponInText(text: string): string | null {
   ensureBuilt();
-  const lineStarts = String(text || "")
-    .split(/\r?\n/)
-    .map((line) => line.trim().toLowerCase())
-    .filter(Boolean);
+  const lineStarts = withWrappedLines(
+    String(text || "")
+      .split(/\r?\n/)
+      .map((line) => line.trim().toLowerCase())
+      .filter(Boolean),
+  );
 
   let bestExact: string | null = null;
   let bestExactLen = 0;
@@ -564,11 +604,25 @@ export function findWeaponInText(text: string): string | null {
     }
   }
 
-  const lines = String(text || "")
-    .split(/\r?\n/)
-    .map((line) => normalizeWeaponOcrText(line))
-    .filter((line) => line.length >= 4)
-    .slice(0, 4);
+  const normalizedStarts = lineStarts.map((line) => normalizeWeaponOcrText(line));
+  for (const [normalized, english] of localizedWeaponNames()) {
+    if (normalized.length <= bestExactLen || normalized.length < 3) continue;
+    const anchored = normalizedStarts.some(
+      (line) => line.startsWith(normalized) && !/[a-z0-9]/.test(line.charAt(normalized.length)),
+    );
+    if (anchored) {
+      bestExact = english;
+      bestExactLen = normalized.length;
+    }
+  }
+
+  const lines = withWrappedLines(
+    String(text || "")
+      .split(/\r?\n/)
+      .map((line) => normalizeWeaponOcrText(line))
+      .filter((line) => line.length >= 4)
+      .slice(0, 4),
+  );
 
   for (const line of lines) {
     const alias = WEAPON_OCR_ALIASES[line];
@@ -576,6 +630,7 @@ export function findWeaponInText(text: string): string | null {
   }
 
   let bestCandidate: { name: string; distance: number; tokenCount: number } | null = null;
+  const weaponEntries = weaponNameEntries();
 
   for (const line of lines) {
     const words = line.split(" ").filter((word) => word.length >= 2);
@@ -589,7 +644,7 @@ export function findWeaponInText(text: string): string | null {
       const directAlias = WEAPON_OCR_ALIASES[phrase];
       if (directAlias) return directAlias;
 
-      for (const [normalizedWeapon, displayName] of _weaponDisplayNamesNormalized) {
+      for (const [normalizedWeapon, displayName] of weaponEntries) {
         if (!normalizedWeapon) continue;
 
         const phraseWords = phrase.split(" ");
@@ -649,11 +704,12 @@ function normalizeWeaponLabelLine(text: string): string {
 export function findWeaponByLabelLine(lines: string[]): WeaponLabelMatch | null {
   ensureBuilt();
   let best: { name: string; exact: boolean; len: number; distance: number } | null = null;
-  for (const raw of lines) {
+  const weaponEntries = weaponNameEntries();
+  for (const raw of withWrappedLines(lines)) {
     const norm = normalizeWeaponLabelLine(raw);
     if (norm.length < 3) continue;
 
-    const exactName = _weaponDisplayNamesNormalized.get(norm);
+    const exactName = _weaponDisplayNamesNormalized.get(norm) ?? localizedWeaponNames().get(norm);
     if (exactName) {
       if (!best || !best.exact || norm.length > best.len) {
         best = { name: exactName, exact: true, len: norm.length, distance: 0 };
@@ -665,7 +721,7 @@ export function findWeaponByLabelLine(lines: string[]): WeaponLabelMatch | null 
     const maxDistance = norm.length >= 14 ? 2 : 1;
     let lineBest: { name: string; distance: number } | null = null;
     let ambiguous = false;
-    for (const [normalizedWeapon, displayName] of _weaponDisplayNamesNormalized) {
+    for (const [normalizedWeapon, displayName] of weaponEntries) {
       if (Math.abs(normalizedWeapon.length - norm.length) > maxDistance) continue;
       const distance = levenshteinDistance(norm, normalizedWeapon);
       if (distance > maxDistance) continue;

@@ -27,7 +27,14 @@ vi.mock("../../ipc/overlay/rivenScanImage", () => {
   };
 });
 
-import { isIncompleteRivenRead, recognizeRivenCardStats } from "../../ipc/overlay/rivenScanOcr";
+import {
+  hasGarbledLeadLine,
+  isIncompleteRivenRead,
+  mergeOverlappingReads,
+  recognizeRivenCardStats,
+  reconcileCurseSigns,
+} from "../../ipc/overlay/rivenScanOcr";
+import { setGameLocale } from "../../services/gameLocale";
 
 describe("recognizeRivenCardStats", () => {
   // A test that pins its own confidence rule or queues reads with Once must not
@@ -61,6 +68,59 @@ describe("recognizeRivenCardStats", () => {
 
     expect(result.stats).toEqual([]);
     expect(result.lowConfidence).toBe(true);
+  });
+
+  // Live read, French Cedo card at 90%: the stat band cut the first stat line
+  // ("+101,2% de Chances de") into a sign-less fragment that passed as a title.
+  it("retries the wider crop when the first line is a garbled fragment", async () => {
+    const sharp = (await import("sharp")).default;
+    holder.png = await sharp({
+      create: { width: 64, height: 48, channels: 3, background: { r: 10, g: 10, b: 18 } },
+    })
+      .png()
+      .toBuffer();
+    setGameLocale("fr");
+    const read = (lines: Array<[string, number]>) => ({
+      lines: lines.map(([text, confidence]) => ({ text, confidence })),
+      text: lines.map(([text]) => text).join("\n"),
+      minConfidence: Math.min(...lines.map(([, confidence]) => confidence)),
+      yoloBoxCount: lines.length,
+    });
+    const tail: Array<[string, number]> = [
+      ["+106% de Durée de", 0.964],
+      ["Statut", 0.948],
+      ["-101,1% de Recul de", 0.955],
+      ["I'Arme", 0.852],
+      ["-85,1% de Cadence de Tir", 0.91],
+      ["(x2 pour les Arcs)", 0.951],
+    ];
+    recognizeStatAreaMock
+      .mockResolvedValueOnce(read([["To,Z% ue clalices ue", 0.728], ["Critique", 0.958], ...tail]))
+      .mockResolvedValue(
+        read([
+          ["Cedo Crita-zetides", 0.969],
+          ["+101,2% de Chances de", 0.944],
+          ["Critiquere", 0.839],
+          ...tail,
+        ]),
+      );
+
+    try {
+      const result = await recognizeRivenCardStats(
+        {} as never,
+        { x: 0, y: 0, width: 1, height: 1 },
+        { generation: 1, isStale: () => false, label: "test" },
+      );
+      expect(recognizeStatAreaMock).toHaveBeenCalledTimes(2);
+      expect(result.stats.map((stat) => [stat.name, stat.positive, stat.value])).toEqual([
+        ["Critical Chance", true, 101.2],
+        ["Status Duration", true, 106],
+        ["Weapon Recoil", true, 101.1],
+        ["Fire Rate", false, 85.1],
+      ]);
+    } finally {
+      setGameLocale("en");
+    }
   });
 
   it("takes a retry that ties on stat count but reads with more confidence", async () => {
@@ -135,6 +195,17 @@ describe("isIncompleteRivenRead", () => {
       isIncompleteRivenRead([
         { name: "Reload Speed", positive: true, value: 72.5 },
         { name: "Damage to Corpus", positive: false, value: 0.75, multiplier: true },
+      ]),
+    ).toBe(true);
+  });
+
+  it("rejects two curses, which no riven rolls", () => {
+    expect(
+      isIncompleteRivenRead([
+        stat("Critical Chance", true),
+        stat("Status Duration", false),
+        stat("Weapon Recoil", true),
+        stat("Fire Rate", false),
       ]),
     ).toBe(true);
   });
@@ -286,6 +357,53 @@ describe("recognizeRivenCardStats completeness gate", () => {
     expect((await recognize()).stats).toHaveLength(4);
   });
 
+  // Live roll of a French Sancti Magistar card, four stats on three lines each:
+  // the band lost the top stat and the text-bounds retry the bottom curse.
+  it("joins a band read that lost the top stat with a retry that lost the bottom one", async () => {
+    setGameLocale("fr");
+    recognizeStatAreaMock
+      .mockResolvedValueOnce(
+        read(
+          "Additionnels",
+          "+214,6% de Chances de",
+          "Critique (x2 pour les",
+          "Attaques Lourdes)",
+          "+126,5% de Chances de",
+          "Critique pour I'Attaque",
+          "Glissée",
+          "-67,7% d'Efficacité des",
+          "Attaques Lourdes",
+        ),
+      )
+      .mockResolvedValueOnce(
+        read(
+          "Magistar Laci-",
+          "critanent",
+          "+72,1% de Chances de",
+          "Points de Combo",
+          "Additionnels",
+          "+214,6% de Chances de",
+          "Critique (x2 pour les",
+          "Attaques Lourdes)",
+          "+126,5% de Chances de",
+          "Critique pour l'Attacue.",
+        ),
+      );
+
+    try {
+      const result = await recognize(true);
+      expect(result.lowConfidence).toBe(false);
+      expect(result.stats.map((stat) => [stat.name, stat.positive, stat.value])).toEqual([
+        ["Additional Combo Count Chance", true, 72.1],
+        ["Critical Chance", true, 214.6],
+        ["Critical Chance for Slide Attack", true, 126.5],
+        ["Heavy Attack Efficiency", false, 67.7],
+      ]);
+    } finally {
+      setGameLocale("en");
+    }
+  });
+
   it("retries two buffs when the unread line carried a stat name too", async () => {
     recognizeStatAreaMock.mockResolvedValue({
       lines: [
@@ -306,5 +424,86 @@ describe("recognizeRivenCardStats completeness gate", () => {
 
     expect(result.stats).toEqual([]);
     expect(result.lowConfidence).toBe(true);
+  });
+});
+
+describe("mergeOverlappingReads", () => {
+  const stat = (name: string, value: number, positive = true) => ({ name, value, positive });
+  const combo = stat("Additional Combo Count Chance", 72.1);
+  const crit = stat("Critical Chance", 214.6);
+  const slide = stat("Critical Chance for Slide Attack", 126.5);
+  const curse = stat("Heavy Attack Efficiency", 67.7, false);
+
+  it("joins two ends of a card on the stats both read, in either order", () => {
+    const whole = [combo, crit, slide, curse];
+    expect(mergeOverlappingReads([crit, slide, curse], [combo, crit, slide])).toEqual(whole);
+    expect(mergeOverlappingReads([combo, crit, slide], [crit, slide, curse])).toEqual(whole);
+  });
+
+  it("leaves reads that add nothing to each other or disagree on a value", () => {
+    expect(mergeOverlappingReads([combo, crit, slide], [combo, crit, slide])).toBeNull();
+    expect(mergeOverlappingReads([combo, crit], [crit])).toBeNull();
+    expect(
+      mergeOverlappingReads([combo, crit], [stat("Critical Chance", 214.7), slide]),
+    ).toBeNull();
+  });
+
+  it("refuses a join no riven could roll", () => {
+    // Five stats.
+    expect(
+      mergeOverlappingReads(
+        [stat("Damage", 100), combo, crit],
+        [combo, crit, slide, stat("Multishot", 90)],
+      ),
+    ).toBeNull();
+    // Two curses.
+    expect(mergeOverlappingReads([stat("Zoom", 30, false), crit], [crit, curse])).toBeNull();
+  });
+});
+
+describe("reconcileCurseSigns", () => {
+  const read = (name: string, value: number, positive: boolean) => ({ name, value, positive });
+
+  // Field read, French Cedo card: the retry crop read "+106%" as "-106%".
+  it("takes a buff another attempt read at the same value", () => {
+    const earlier = new Map([["Status Duration|106", read("Status Duration", 106, true)]]);
+    const stats = [
+      read("Critical Chance", 101.2, true),
+      read("Status Duration", 106, false),
+      read("Fire Rate", 85.1, false),
+    ];
+    expect(reconcileCurseSigns(stats, earlier).map((stat) => stat.positive)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it("leaves a single curse alone whatever other attempts read", () => {
+    const earlier = new Map([["Fire Rate|85.1", read("Fire Rate", 85.1, true)]]);
+    const stats = [read("Critical Chance", 101.2, true), read("Fire Rate", 85.1, false)];
+    expect(reconcileCurseSigns(stats, earlier)).toBe(stats);
+  });
+
+  it("flips nothing no other attempt read as a buff", () => {
+    const stats = [read("Damage", 90, true), read("Zoom", 40, false), read("Toxin", 60, false)];
+    expect(reconcileCurseSigns(stats, new Map())).toEqual(stats);
+  });
+});
+
+describe("hasGarbledLeadLine", () => {
+  const lines = (...entries: Array<[string, number]>) =>
+    entries.map(([text, confidence]) => ({ text, confidence }));
+
+  it("flags a low-confidence first line that opens no stat", () => {
+    expect(hasGarbledLeadLine(lines(["To,Z% ue clalices ue", 0.728], ["Critique", 0.96]))).toBe(
+      true,
+    );
+  });
+
+  it("leaves a clean title or a stat line alone", () => {
+    expect(hasGarbledLeadLine(lines(["Cedo Crita-zetides", 0.969]))).toBe(false);
+    expect(hasGarbledLeadLine(lines(["+101,2% de Chances de", 0.7]))).toBe(false);
+    expect(hasGarbledLeadLine([])).toBe(false);
   });
 });

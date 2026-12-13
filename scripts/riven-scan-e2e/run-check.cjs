@@ -46,6 +46,60 @@ const CARD_FIXTURES = [
     crop: "singleCard",
     expected: EXPECTED_STATS,
   },
+  // French client at 90% interface scale: every label wraps onto two lines.
+  {
+    name: "initial-cedo-fr",
+    file: "initial-card-cedo-fr.png",
+    frame: { width: 1919, height: 1079 },
+    crop: "singleCard",
+    gameLocale: "fr",
+    expected: [
+      { name: "Critical Chance", value: 101.2, positive: true, displayPositive: true },
+      { name: "Status Duration", value: 106, positive: true, displayPositive: true },
+      { name: "Weapon Recoil", value: 101.1, positive: true, displayPositive: false },
+      { name: "Fire Rate", value: 85.1, positive: false, displayPositive: false },
+    ],
+  },
+  // "+139,6% de Degats" / "Critiques": the short label must not claim the line.
+  {
+    name: "initial-glaxion-fr",
+    file: "initial-card-glaxion-fr.png",
+    frame: { width: 1919, height: 1079 },
+    crop: "singleCard",
+    gameLocale: "fr",
+    expected: [
+      { name: "Critical Damage", value: 139.6, positive: true, displayPositive: true },
+      { name: "Critical Chance", value: 179.9, positive: true, displayPositive: true },
+      { name: "Damage to Corpus", value: 1.48, positive: true, displayPositive: true },
+      { name: "Zoom", value: 56, positive: false, displayPositive: false },
+    ],
+  },
+  // A spliced trait (Update 44.1): "de Degats" / "d'Effet de Statut" is Status Damage.
+  {
+    name: "initial-felarx-splice-fr",
+    file: "initial-card-felarx-splice-fr.png",
+    frame: { width: 1919, height: 1079 },
+    crop: "singleCard",
+    gameLocale: "fr",
+    expected: [
+      { name: "Cold", value: 101.9, positive: true, displayPositive: true },
+      { name: "Status Damage", value: 101.6, positive: true, displayPositive: true },
+      { name: "Status Chance", value: 102.3, positive: true, displayPositive: true },
+      { name: "Critical Chance", value: 86.2, positive: false, displayPositive: false },
+    ],
+  },
+  {
+    name: "roll-cedo-fr",
+    file: "roll-card-cedo-fr.png",
+    frame: { width: 1919, height: 1079 },
+    crop: "rollCard",
+    gameLocale: "fr",
+    expected: [
+      { name: "Fire Rate", value: 131.7, positive: true, displayPositive: true },
+      { name: "Reload Speed", value: 74.9, positive: true, displayPositive: true },
+      { name: "Status Chance", value: 54.9, positive: false, displayPositive: false },
+    ],
+  },
 ];
 
 async function main() {
@@ -87,6 +141,7 @@ async function main() {
         const { recognizeRivenCardStats } = load("ipc/overlay/rivenScanOcr");
         const { RIVEN_SCAN_CROPS } = load("ipc/overlay/rivenScanImage");
         const { readFitsInWeapon } = load("ipc/overlay/rivenWeaponLabel");
+        const { setGameLocale } = load("services/gameLocale");
         const image = nativeImage.createFromPath(frame);
         if (image.isEmpty()) throw new Error("Full-frame Riven fixture failed to decode");
         const options = { generation: 1, isStale: () => false, sourceType: "window" };
@@ -110,6 +165,8 @@ async function main() {
         output.blankWeapon = await readFitsInWeapon(blank, "window");
         output.fixtures = {};
         for (const fixture of cardFixtures) {
+          // The client language decides which stat labels the card prints.
+          setGameLocale(fixture.gameLocale || "en");
           const card = nativeImage.createFromPath(`${root}/tests/fixtures/riven/${fixture.file}`);
           const { width: cardW, height: cardH } = card.getSize();
           const { width, height } = fixture.frame;

@@ -1,4 +1,5 @@
 import { levenshteinDistance } from "../../services/rewardScannerUtils";
+import { isLocalizedLabelWord, localizeRivenStatText } from "./rivenStatLocale";
 
 const RIVEN_STAT_ALIAS_REPLACEMENTS: ReadonlyArray<[RegExp, string]> = Object.freeze([
   [/Dannage/gi, "Damage"],
@@ -104,6 +105,22 @@ const KNOWN_RIVEN_STATS: ReadonlyArray<string> = Object.freeze([
   "Zoom",
 ]);
 
+// OCR wraps a long stat name at any word; every split of a known name rejoins.
+const WRAPPED_STAT_NAME_PATTERNS = Object.freeze(
+  KNOWN_RIVEN_STATS.flatMap((stat) => {
+    const words = stat.split(" ");
+    const escape = (part: string) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return words.slice(1).map((_, index) => {
+      const prefix = words.slice(0, index + 1).join(" ");
+      const suffix = words.slice(index + 1).join(" ");
+      return {
+        pattern: new RegExp(`\\b${escape(prefix)}\\s*\\n+\\s*${escape(suffix)}\\b`, "gi"),
+        replacement: `${prefix} ${suffix}`,
+      };
+    });
+  }),
+);
+
 export interface RivenStat {
   name: string;
   positive: boolean;
@@ -176,6 +193,9 @@ function preprocessOcrText(raw: string): string {
     /\bto\s*\n+\s*(?=(?:Grineer|Corpus|Infested|Orokin|Techrot|Scaldra)\b)/gi,
     "to ",
   );
+  for (const { pattern, replacement } of WRAPPED_STAT_NAME_PATTERNS) {
+    text = text.replace(pattern, replacement);
+  }
   text = text.replace(/0\/0/g, "%");
   text = text.replace(/O\/O/gi, "%");
   text = text.replace(/o\/o/g, "%");
@@ -339,7 +359,10 @@ function hasTitleAboveStats(cleaned: string): boolean {
   for (const line of cleaned.split(/\r?\n/)) {
     if (looksStatLike(line)) return false;
     const words = line.toLowerCase().match(/[a-z]{4,}/g) ?? [];
-    if (words.some((word) => !STAT_NAME_WORDS.has(word))) return true;
+    // A localized label's wrapped tail ("Additionnels") is a stat the crop cut.
+    if (words.some((word) => !STAT_NAME_WORDS.has(word) && !isLocalizedLabelWord(word))) {
+      return true;
+    }
   }
   return false;
 }
@@ -347,7 +370,8 @@ function hasTitleAboveStats(cleaned: string): boolean {
 export function parseRivenStats(text: string, diagnostics?: RivenParseDiagnostics): RivenStat[] {
   if (!text) return [];
 
-  const cleaned = preprocessOcrText(text);
+  // A localized client names its stats in its own words; every repair below is English.
+  const cleaned = preprocessOcrText(localizeRivenStatText(text));
   if (diagnostics) diagnostics.titleSeen = hasTitleAboveStats(cleaned);
   const lineDropped: string[] = [];
   const lineResults = parseStatsFromLines(cleaned, lineDropped);

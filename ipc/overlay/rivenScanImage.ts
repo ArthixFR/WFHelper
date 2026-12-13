@@ -37,39 +37,115 @@ const RIVEN_CARD_CROP_TUNING = {
   statBottom: 0.84,
   statLeft: 0.08,
   statRight: 0.92,
+  // Furthest a band edge moves to clear a text line: about one line and a half.
+  maxEdgeShift: 0.08,
+  // Ink is measured on the band's middle half only: the opaque card sits there,
+  // while the sides show the bright reroll backdrop around it.
+  edgeInkColumns: 0.5,
+  // A row whose text-like pixels reach this share of those columns is ink.
+  edgeInkFraction: 0.01,
   minCropWidth: 30,
   minCropHeight: 30,
 } as const;
+
+// Same light, low-saturation test the text metrics use for card glyphs.
+function isTextLikePixel(bitmap: Buffer, index: number): boolean {
+  const blue = bitmap[index];
+  const green = bitmap[index + 1];
+  const red = bitmap[index + 2];
+  const maxC = Math.max(red, green, blue);
+  const minC = Math.min(red, green, blue);
+  const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
+  return maxC >= 146 && sat <= 0.42;
+}
+
+/** Walks a band edge (step -1 up, +1 down) to the first row free of text, within
+ *  reach; an edge with no gap in reach stays where it was. */
+function snapEdgeOffText(
+  bitmap: Buffer,
+  width: number,
+  height: number,
+  edge: number,
+  step: -1 | 1,
+  x0: number,
+  x1: number,
+  reach: number,
+): number {
+  const minInk = Math.max(2, Math.floor((x1 - x0) * RIVEN_CARD_CROP_TUNING.edgeInkFraction));
+  if (bitmap.length < width * height * 4) return edge;
+  for (let moved = 0, y = edge; moved <= reach && y >= 0 && y < height; moved += 1, y += step) {
+    let ink = 0;
+    for (let x = x0; x < x1 && ink < minInk; x += 1) {
+      if (isTextLikePixel(bitmap, (y * width + x) * 4)) ink += 1;
+    }
+    if (ink < minInk) return y;
+  }
+  return edge;
+}
+
+/** The columns of a rough crop that hold the card: a card's width (with margin)
+ *  around it, or the whole crop when it is no wider than a card. Centered on the
+ *  detected text because letterbox trimming can move the card off center, and a
+ *  geometric window can then cut the start of every stat line. */
+function cardWindow(roughCrop: NativeImage): { left: number; width: number } {
+  const { width: w, height: h } = roughCrop.getSize();
+  const expectedW = Math.floor(h * RIVEN_CARD_CROP_TUNING.cardAspectRatio);
+  if (w <= expectedW * RIVEN_CARD_CROP_TUNING.maxAspectOverflow) return { left: 0, width: w };
+  const keepW = Math.min(w, Math.floor(expectedW * RIVEN_CARD_CROP_TUNING.trimWidthMargin));
+  let centerX = w / 2;
+  const bounds = analyzeRivenTextMetrics(roughCrop).bounds;
+  if (bounds && bounds.width <= keepW) {
+    const boundsCenter = bounds.left + bounds.width / 2;
+    if (Math.abs(boundsCenter - w / 2) <= w * RIVEN_CARD_CROP_TUNING.maxCenterShift) {
+      centerX = boundsCenter;
+    }
+  }
+  const left = Math.min(Math.max(0, Math.round(centerX - keepW / 2)), Math.max(0, w - keepW));
+  return { left, width: keepW };
+}
 
 function cropRivenStatArea(roughCrop: NativeImage): NativeImage {
   const { width: w, height: h } = roughCrop.getSize();
   if (w < 50 || h < 50) return roughCrop;
 
-  // Center on detected text because letterbox trimming can move the card off center.
-  // A geometric crop can then cut the start of every stat line.
-  const expectedW = Math.floor(h * RIVEN_CARD_CROP_TUNING.cardAspectRatio);
-  let trimmed = roughCrop;
-  let tw = w;
+  const cardCols = cardWindow(roughCrop);
+  const trimmed =
+    cardCols.width < w
+      ? roughCrop.crop({ x: cardCols.left, y: 0, width: cardCols.width, height: h })
+      : roughCrop;
+  const tw = cardCols.width;
   const th = h;
-  if (w > expectedW * RIVEN_CARD_CROP_TUNING.maxAspectOverflow) {
-    const keepW = Math.min(w, Math.floor(expectedW * RIVEN_CARD_CROP_TUNING.trimWidthMargin));
-    let centerX = w / 2;
-    const bounds = analyzeRivenTextMetrics(roughCrop).bounds;
-    if (bounds && bounds.width <= keepW) {
-      const boundsCenter = bounds.left + bounds.width / 2;
-      if (Math.abs(boundsCenter - w / 2) <= w * RIVEN_CARD_CROP_TUNING.maxCenterShift) {
-        centerX = boundsCenter;
-      }
-    }
-    const x1 = Math.min(Math.max(0, Math.round(centerX - keepW / 2)), Math.max(0, w - keepW));
-    tw = keepW;
-    trimmed = roughCrop.crop({ x: x1, y: 0, width: keepW, height: h });
-  }
 
-  const sy0 = Math.floor(th * RIVEN_CARD_CROP_TUNING.statTop);
-  const sy1 = Math.floor(th * RIVEN_CARD_CROP_TUNING.statBottom);
   const sx0 = Math.floor(tw * RIVEN_CARD_CROP_TUNING.statLeft);
   const sx1 = Math.floor(tw * RIVEN_CARD_CROP_TUNING.statRight);
+  // The card centers its text, so a tall block (every label wrapped, as on a
+  // French card) reaches above the fixed band. An edge that lands on a text
+  // line moves out to the gap beside it rather than cut the line in half.
+  const bitmap = trimmed.toBitmap();
+  const reach = Math.round(th * RIVEN_CARD_CROP_TUNING.maxEdgeShift);
+  const side = Math.floor(((sx1 - sx0) * (1 - RIVEN_CARD_CROP_TUNING.edgeInkColumns)) / 2);
+  const inkX0 = sx0 + side;
+  const inkX1 = sx1 - side;
+  const sy0 = snapEdgeOffText(
+    bitmap,
+    tw,
+    th,
+    Math.floor(th * RIVEN_CARD_CROP_TUNING.statTop),
+    -1,
+    inkX0,
+    inkX1,
+    reach,
+  );
+  const sy1 = snapEdgeOffText(
+    bitmap,
+    tw,
+    th,
+    Math.floor(th * RIVEN_CARD_CROP_TUNING.statBottom),
+    1,
+    inkX0,
+    inkX1,
+    reach,
+  );
   const cropW = sx1 - sx0;
   const cropH = sy1 - sy0;
 
@@ -116,9 +192,13 @@ export function cropRivenStatAreaFallback(cardCrop: NativeImage): RivenFallbackC
 
   const padX = Math.round(bounds.width * FALLBACK_PAD_FRACTION);
   const padY = Math.round(bounds.height * FALLBACK_PAD_FRACTION);
-  const x = Math.max(0, bounds.left - padX);
+  // The reroll backdrop around the card is as light as its text, so bounds can
+  // span it (925px for a 300px card). Keep at most a card's width around the
+  // card, the same window the stat band uses.
+  const cardCols = cardWindow(cardCrop);
+  const x = Math.max(cardCols.left, bounds.left - padX);
   const y = Math.max(0, bounds.top - padY);
-  const width = Math.min(w - x, bounds.width + padX * 2);
+  const width = Math.min(cardCols.left + cardCols.width - x, bounds.left + bounds.width + padX - x);
   const height = Math.min(h - y, bounds.height + padY * 2);
   if (
     width < RIVEN_CARD_CROP_TUNING.minCropWidth ||

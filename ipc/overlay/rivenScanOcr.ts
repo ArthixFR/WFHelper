@@ -30,6 +30,8 @@ export const MIN_ACCEPTABLE_RIVEN_STATS = 2;
 // Every riven rolls at least two buffs, with or without a curse.
 const MIN_ACCEPTABLE_RIVEN_BUFFS = 2;
 const MAX_RIVEN_STATS = 4;
+// A riven rolls one curse at most; a read with two flipped a sign somewhere.
+const MAX_RIVEN_CURSES = 1;
 
 export function isIncompleteRivenRead(
   stats: readonly RivenStat[],
@@ -39,6 +41,7 @@ export function isIncompleteRivenRead(
   if (stats.length === 0) return false;
   if (stats.length < MIN_ACCEPTABLE_RIVEN_STATS) return true;
   if (stats.filter((stat) => stat.positive).length < MIN_ACCEPTABLE_RIVEN_BUFFS) return true;
+  if (stats.filter((stat) => !stat.positive).length > MAX_RIVEN_CURSES) return true;
   // A crop that spans both roll cards reads both (2560x1440, Legacy menu scale: 5 stats).
   if (stats.length > MAX_RIVEN_STATS) return true;
   if (stats.length === MAX_RIVEN_STATS) return false;
@@ -47,6 +50,67 @@ export function isIncompleteRivenRead(
   // rolls, so a full card needs no title.
   return droppedWholeStatLine || !titleSeen;
 }
+/** The first read line is an unreadable fragment rather than a stat or a title.
+ *  The fixed stat band cuts through the first stat line of a tall card (a
+ *  localized one wraps every label), and the cut line loses its sign. */
+export function hasGarbledLeadLine(
+  lines: ReadonlyArray<{ text: string; confidence: number }>,
+): boolean {
+  const lead = lines.find((line) => line.text.trim());
+  if (!lead) return false;
+  return !/^[+\-–x×]\s*\d/i.test(lead.text.trim()) && lead.confidence < LOW_CONFIDENCE_THRESHOLD;
+}
+
+function statReadingKey(stat: RivenStat): string {
+  return `${stat.name}|${stat.value}`;
+}
+
+/** A read with more curses than a riven rolls misread a sign (a "+" read as "-").
+ *  A curse another attempt read at the same value as a buff takes that reading. */
+export function reconcileCurseSigns(
+  stats: RivenStat[],
+  buffReadings: ReadonlyMap<string, RivenStat>,
+): RivenStat[] {
+  if (stats.filter((stat) => !stat.positive).length <= MAX_RIVEN_CURSES) return stats;
+  return stats.map((stat) =>
+    stat.positive ? stat : (buffReadings.get(statReadingKey(stat)) ?? stat),
+  );
+}
+
+function sameStatReading(a: RivenStat, b: RivenStat): boolean {
+  return (
+    a.value !== null &&
+    a.value === b.value &&
+    a.positive === b.positive &&
+    !!a.multiplier === !!b.multiplier &&
+    a.name.toLowerCase() === b.name.toLowerCase()
+  );
+}
+
+/** `top` followed by what `bottom` reads past the stats both end and begin with. */
+function joinOnOverlap(top: RivenStat[], bottom: RivenStat[]): RivenStat[] | null {
+  // Each read must add a stat the other lacks, so the overlap is shorter than both.
+  for (let overlap = Math.min(top.length, bottom.length) - 1; overlap >= 1; overlap -= 1) {
+    const tail = top.slice(top.length - overlap);
+    if (!tail.every((stat, index) => sameStatReading(stat, bottom[index]))) continue;
+    const merged = [...top, ...bottom.slice(overlap)];
+    const names = new Set(merged.map((stat) => stat.name.toLowerCase()));
+    if (names.size !== merged.length) return null;
+    if (merged.length > MAX_RIVEN_STATS) return null;
+    if (merged.filter((stat) => !stat.positive).length > MAX_RIVEN_CURSES) return null;
+    return merged;
+  }
+  return null;
+}
+
+/** A card whose every label wraps is taller than either crop of it: the stat band
+ *  loses its top stat and the text-bounds crop its bottom one (French Magistar,
+ *  four three-line stats). Two reads of one frame that overlap on the same stats
+ *  at the same values are the two ends of that card. */
+export function mergeOverlappingReads(a: RivenStat[], b: RivenStat[]): RivenStat[] | null {
+  return joinOnOverlap(a, b) ?? joinOnOverlap(b, a);
+}
+
 // Retries reread the same frame through the text-bounds crop, so one is enough.
 const MAX_LOW_CONFIDENCE_RETRIES = 1;
 
@@ -168,6 +232,9 @@ export async function recognizeRivenCardStats(
   let bestIncomplete = false;
   let bestBlocking = false;
   let bestDroppedWholeLine = false;
+  const buffReadings = new Map<string, RivenStat>();
+  const earlierReads: Array<{ stats: RivenStat[]; titleSeen: boolean; droppedWholeLine: boolean }> =
+    [];
 
   for (let attempt = 0; attempt <= MAX_LOW_CONFIDENCE_RETRIES; attempt += 1) {
     if (options.isStale(options.generation)) {
@@ -215,8 +282,37 @@ export async function recognizeRivenCardStats(
 
       const parseStart = Date.now();
       const diagnostics: RivenParseDiagnostics = { droppedLines: [] };
-      const stats = parseRivenStats(ocrResult.text, diagnostics);
+      const parsed = parseRivenStats(ocrResult.text, diagnostics);
+      const ownStats = reconcileCurseSigns(parsed, buffReadings);
+      for (const stat of parsed) if (stat.positive) buffReadings.set(statReadingKey(stat), stat);
       parseMs += Date.now() - parseStart;
+
+      const ownTitleSeen = diagnostics.titleSeen !== false;
+      const ownDroppedWholeLine = diagnostics.droppedLines.some(looksLikeWholeStatLine);
+      let stats = ownStats;
+      let titleSeen = ownTitleSeen;
+      let droppedWholeLine = ownDroppedWholeLine;
+      for (const earlier of earlierReads) {
+        const merged = mergeOverlappingReads(earlier.stats, ownStats);
+        if (!merged) continue;
+        stats = merged;
+        // The read holding the top of the card saw the title; a line only one read
+        // dropped can be one the other read.
+        titleSeen = ownTitleSeen || earlier.titleSeen;
+        droppedWholeLine = ownDroppedWholeLine && earlier.droppedWholeLine;
+        if (options.label) {
+          log.info(
+            `[RivenScan] ${options.label} attempt=${attempt}: joined with an earlier crop ` +
+              `that read the other end of the card - ${merged.map(formatStatForLog).join(", ")}`,
+          );
+        }
+        break;
+      }
+      earlierReads.push({
+        stats: ownStats,
+        titleSeen: ownTitleSeen,
+        droppedWholeLine: ownDroppedWholeLine,
+      });
 
       // Loud drops: a signed line that parsed to nothing is the signal that
       // turns a user's "misread" report into an actionable log.
@@ -237,12 +333,13 @@ export async function recognizeRivenCardStats(
         }
       }
 
-      const droppedWholeLine = diagnostics.droppedLines.some(looksLikeWholeStatLine);
-      const titleSeen = diagnostics.titleSeen !== false;
+      // Under four stats a garbled first line may be a cut stat: the wider retry
+      // crop gets a look, but the card does not fail on it.
+      const clippedLead = stats.length < MAX_RIVEN_STATS && hasGarbledLeadLine(ocrResult.lines);
       // A missing title earns a still card one more crop of the same frame (the
       // small-UI Sobek card reads its fourth stat there), but only a roll capture,
       // which can be mid-reveal, fails on it.
-      const incomplete = isIncompleteRivenRead(stats, droppedWholeLine, titleSeen);
+      const incomplete = isIncompleteRivenRead(stats, droppedWholeLine, titleSeen) || clippedLead;
       const blocking = isIncompleteRivenRead(
         stats,
         droppedWholeLine,

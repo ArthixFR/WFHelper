@@ -29,6 +29,15 @@ the size they were cropped from and scanned with the same crop:
 - `roll-card-boar-argi.png` (1811x1019 window): all three stats.
 - `initial-card-sobek-small-ui.png` (1808x1017, small interface scale): all
   four stats, which needs the text-bounds retry crop.
+- `initial-card-cedo-fr.png` (1919x1079, French client, 90% interface scale):
+  all four stats, read with the game language set to French. Every label wraps
+  onto two lines, and the retry crop misreads one "+" as "-".
+- `initial-card-glaxion-fr.png` (same French frame size): all four stats, where
+  "de Dégâts" / "Critiques" must read as Critical Damage, not Damage.
+- `initial-card-felarx-splice-fr.png` (same French frame size): a spliced trait
+  from Update 44.1, "Dégâts d'Effet de Statut", read as Status Damage.
+- `roll-card-cedo-fr.png` (same French frame size, new-roll card): all three
+  stats, including "Cadence de" / "Tir (x2 pour les Arcs)" split across lines.
 
 Chat-linked cards and choice screens still need full-frame fixtures. Live
 capture and event timing need separate tests.
