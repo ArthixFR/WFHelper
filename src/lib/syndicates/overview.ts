@@ -96,6 +96,8 @@ export type SyndicateCard = CardBase &
         standing: number;
         tierStart: number;
         tierEnd: number;
+        shown: number;
+        shownCap: number | null;
         fraction: number;
         maxRank: boolean;
         nextLevel: number | null;
@@ -164,29 +166,31 @@ export function buildSyndicateCard(
     };
   }
 
-  // Use the localized wiki ladder directly. DE omits level zero between
-  // the negative and positive bands. At the top the bar measures the balance.
+  // DE stores cumulative standing and omits level zero between the bands.
   const current = ranks.find((rank) => rank.level === level);
   const maxRank = level === ranks[ranks.length - 1]?.level;
-  const tierStart = maxRank
-    ? 0
-    : (current?.minStanding ?? ranks.find((rank) => rank.level === level - 1)?.maxStanding ?? 0);
+  const tierStart =
+    current?.minStanding ?? ranks.find((rank) => rank.level === level - 1)?.maxStanding ?? 0;
   const tierEnd =
     current?.maxStanding ??
     ranks.find((rank) => rank.level === level + 1)?.minStanding ??
     tierStart;
   const standing = toFiniteNumber(affiliation.Standing) ?? 0;
   const neutral = kind === "aligned" && level === 0;
+  const negative = level < 0;
+  const shown = level === 0 ? standing : standing - (negative ? tierEnd : tierStart);
   return {
     ...base,
     kind: "ranked",
     level,
     title: neutral ? null : (current?.title ?? null),
     neutral,
-    negative: level < 0,
+    negative,
     standing,
     tierStart,
     tierEnd,
+    shown,
+    shownCap: negative ? null : tierEnd - (level === 0 ? 0 : tierStart),
     fraction: progress(standing, tierStart, tierEnd),
     maxRank,
     nextLevel: maxRank ? null : level + 1,

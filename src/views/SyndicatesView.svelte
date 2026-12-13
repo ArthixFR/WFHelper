@@ -13,7 +13,7 @@
     type SyndicateTab,
   } from "../lib/syndicates/overview.js";
   import { ensureSyndicateWiki, syndicateWiki } from "../stores/syndicateWiki.js";
-  import { DAY_MS, formatNumber, nextDailyResetUtc, timeTo } from "../lib/format.js";
+  import { DAY_MS, formatNumber, formatTimeRemaining, nextDailyResetUtc } from "../lib/format.js";
   import { locale, tr } from "../lib/i18n.js";
   import { inventoryData, inventoryModifiedAt } from "../stores/data.js";
   import { clearSyndicateGoals, syndicateGoals } from "../stores/syndicateGoals.js";
@@ -48,7 +48,7 @@
   const inv = $derived($inventoryData);
   const clock = clockStore(1000);
   const resetAt = $derived(nextDailyResetUtc(new Date($clock)).getTime());
-  const resetIn = $derived(timeTo(new Date(resetAt), $clock));
+  const resetIn = $derived(formatTimeRemaining(new Date(resetAt), $clock));
   let query = $state(overviewPosition().query);
   const entries = $derived($syndicateWiki.data?.syndicates ?? []);
   const selected = $derived(resolveSyndicate(entries, $openSyndicate));
@@ -76,7 +76,7 @@
   // Only the countdown changes between UTC resets.
   const today = $derived(resetAt - DAY_MS);
   const pool = $derived(
-    tab === "aligned" ? alignedPoolStrip(inv, today, $inventoryModifiedAt) : null,
+    tab === "aligned" && !query.trim() ? alignedPoolStrip(inv, today, $inventoryModifiedAt) : null,
   );
   let lookup = $state<Awaited<ReturnType<typeof loadEnemyInfo>>["findEnemyByType"]>();
   const cards = $derived(

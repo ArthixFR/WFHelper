@@ -280,7 +280,7 @@
               {#each totals.items as item (item.itemType)}
                 {@const label = db[item.itemType]?.displayName ?? item.name}
                 <li class="flex items-center gap-2 text-xs" data-syndicate-total-item>
-                  <span class="h-4 w-4 shrink-0">
+                  <span class="h-4 w-4 shrink-0 overflow-hidden">
                     <ItemImage
                       src={db[item.itemType]?.imageUrl ?? null}
                       alt={label}

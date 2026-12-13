@@ -128,7 +128,7 @@ describe("overview cards", () => {
     expect(
       buildSyndicateCard(
         loka,
-        { Affiliations: [{ Tag: loka.tag, Standing: 0 }], DailyAffiliation: 0 },
+        { Affiliations: [{ Tag: loka.tag, Standing: 2000 }], DailyAffiliation: 0 },
         now,
         fresh,
       ),
@@ -139,28 +139,31 @@ describe("overview cards", () => {
       neutral: true,
       tierStart: -5000,
       tierEnd: 5000,
-      fraction: 0.5,
+      shown: 2000,
+      shownCap: 5000,
+      fraction: 0.7,
       nextLevel: 1,
-      standingToNext: 5000,
+      standingToNext: 3000,
       daily: null,
     });
   });
-  it("advances negative ranks toward neutral", () => {
+  it.each([
+    { level: -2, standing: -71000, title: "Exiled", shown: -44000, fraction: 0 },
+    { level: -1, standing: -16000, title: "Condemned", shown: -11000, fraction: 0.5 },
+  ])("shows debt and progress to the next rank from rank $level", (rank) => {
     expect(
       buildSyndicateCard(
         loka,
-        { Affiliations: [{ Tag: loka.tag, Title: -1, Standing: -16000 }] },
+        { Affiliations: [{ Tag: loka.tag, Title: rank.level, Standing: rank.standing }] },
         now,
       ),
     ).toMatchObject({
-      level: -1,
-      title: "Condemned",
+      ...rank,
       neutral: false,
       negative: true,
-      standing: -16000,
-      fraction: 0.5,
-      nextLevel: 0,
-      standingToNext: 11000,
+      shownCap: null,
+      nextLevel: rank.level + 1,
+      standingToNext: -rank.shown,
     });
   });
   it("uses the localized ladder and clamps a completed tier", () => {
@@ -182,17 +185,26 @@ describe("overview cards", () => {
       daily: null,
     });
   });
-  it("measures rank progress from the tier floor, and top rank from zero", () => {
-    const card = (Title: number, Standing: number) =>
-      buildSyndicateCard(ostrons, { Affiliations: [{ Tag: ostrons.tag, Title, Standing }] }, now);
-    expect(card(2, 49000)).toMatchObject({ fraction: 0.5, nextLevel: 3, standingToNext: 22000 });
-    expect(card(5, 186000)).toMatchObject({
-      maxRank: true,
-      title: "KIN",
-      tierEnd: 372000,
-      fraction: 0.5,
-      nextLevel: null,
-      standingToNext: 0,
+  it.each([
+    { level: 1, standing: 16000, shown: 11000, shownCap: 22000, standingToNext: 11000 },
+    { level: 2, standing: 71000, shown: 44000, shownCap: 44000, standingToNext: 0 },
+    { level: 3, standing: 106000, shown: 35000, shownCap: 70000, standingToNext: 35000 },
+    { level: 4, standing: 227956, shown: 86956, shownCap: 99000, standingToNext: 12044 },
+    { level: 5, standing: 340000, shown: 100000, shownCap: 132000, standingToNext: 0 },
+  ])("measures standing within rank $level", (rank) => {
+    const maxRank = rank.level === 5;
+    expect(
+      buildSyndicateCard(
+        ostrons,
+        { Affiliations: [{ Tag: ostrons.tag, Title: rank.level, Standing: rank.standing }] },
+        now,
+      ),
+    ).toMatchObject({
+      ...rank,
+      kind: "ranked",
+      maxRank,
+      fraction: rank.shown / rank.shownCap,
+      nextLevel: maxRank ? null : rank.level + 1,
     });
   });
   it.each([kahl, nightcap])("shows mission ranks alone for $tag", (row) => {
@@ -271,6 +283,8 @@ it("trusts daily pools from midnight UTC onward and resets stale or undated snap
   expect(buildSyndicateCard(ostrons, inv, now, fresh)).toMatchObject({
     level: 0,
     neutral: false,
+    shown: 2500,
+    shownCap: 5000,
     fraction: 0.5,
     daily: { remaining: 0, cap: 23500, spent: true },
   });

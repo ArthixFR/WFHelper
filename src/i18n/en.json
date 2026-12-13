@@ -2406,6 +2406,7 @@
   "syndicates.groupOther": "Other syndicates",
   "syndicates.highestRank": "Highest rank · standing still counts toward offerings",
   "syndicates.toNextRank": "{amount} to Rank {level}",
+  "syndicates.readyToRankUp": "Ready to rank up to Rank {level}",
   "syndicates.target": "Target rank",
   "syndicates.stepTitle": "Rank {level}: {title}",
   "syndicates.neutralRank": "Neutral",

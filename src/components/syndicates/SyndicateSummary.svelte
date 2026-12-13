@@ -35,9 +35,6 @@
       required: formatNumber(target.scansRequired, $locale),
     });
   });
-  const limit = $derived(
-    card.kind === "ranked" ? card.tierEnd : card.kind === "rankless" ? card.cap : null,
-  );
   const daily = $derived(card.daily);
 </script>
 
@@ -86,14 +83,17 @@
         })}
   </p>
 {:else if card.kind === "ranked" || card.kind === "rankless"}
+  {@const shown = card.kind === "ranked" ? card.shown : card.standing}
+  {@const shownCap = card.kind === "ranked" ? card.shownCap : card.cap}
+  {@const negative = shown < 0 || (card.kind === "ranked" && card.negative)}
   <div class="flex flex-col gap-1.5">
     <div>
       <strong
         class="text-xl font-semibold"
-        class:text-danger={card.standing < 0}
-        class:text-text-heading={card.standing >= 0}>{card.standing.toLocaleString($locale)}</strong
+        class:text-danger={negative}
+        class:text-text-heading={!negative}>{shown.toLocaleString($locale)}</strong
       >
-      / {limit?.toLocaleString($locale)}
+      {#if shownCap !== null}{` / ${shownCap.toLocaleString($locale)}`}{/if}
       {#if card.kind === "rankless"}{$tr("syndicates.balance")}{/if}
     </div>
     <div class="standing-track h-1.5 rounded-full">
@@ -103,6 +103,8 @@
       <span class="text-xs">
         {#if card.nextLevel === null}
           {$tr("syndicates.highestRank")}
+        {:else if card.standingToNext === 0}
+          {$tr("syndicates.readyToRankUp", { level: formatNumber(card.nextLevel, $locale) })}
         {:else}
           {$tr("syndicates.toNextRank", {
             amount: card.standingToNext.toLocaleString($locale),
