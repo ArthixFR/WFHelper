@@ -4,6 +4,13 @@ param()
 
 $ErrorActionPreference = "Stop"
 
+# Node reads and writes this pipe as UTF-8. Windows PowerShell defaults to the OEM
+# code page, which turns every accented letter of a localized client into U+FFFD
+# and garbles a non-ASCII image path. No BOM: it would prefix the ready marker.
+$utf8NoBom = New-Object System.Text.UTF8Encoding $false
+[Console]::OutputEncoding = $utf8NoBom
+[Console]::InputEncoding = $utf8NoBom
+
 $null = [Windows.Media.Ocr.OcrEngine,                   Windows.Media.Ocr,        ContentType=WindowsRuntime]
 $null = [Windows.Graphics.Imaging.BitmapDecoder,         Windows.Graphics.Imaging, ContentType=WindowsRuntime]
 $null = [Windows.Graphics.Imaging.SoftwareBitmap,        Windows.Graphics.Imaging, ContentType=WindowsRuntime]
@@ -144,6 +151,22 @@ try {
     exit 1
 }
 
+# Requests name the game client's language. An engine per language is built on
+# first use; a language without its OCR pack reads with the English engine.
+$engines = @{}
+function Get-OcrEngine {
+    param([string]$Tag)
+    if (-not $Tag) { return $engine }
+    if ($engines.ContainsKey($Tag)) { return $engines[$Tag] }
+    $chosen = $engine
+    try {
+        $candidate = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new($Tag))
+        if ($null -ne $candidate) { $chosen = $candidate }
+    } catch {}
+    $engines[$Tag] = $chosen
+    return $chosen
+}
+
 [Console]::Out.WriteLine("===OCR_SERVER_READY===")
 [Console]::Out.Flush()
 
@@ -158,7 +181,8 @@ while ($true) {
     try {
         $req = $trimmed | ConvertFrom-Json
         $bitmap = Get-SoftwareBitmap -ImagePath $req.imagePath -ImageBase64 $req.imageBase64
-        $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+        $requestEngine = Get-OcrEngine -Tag ([string]$req.lang)
+        $result = Await ($requestEngine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
 
         $lines = @()
         foreach ($ocrLine in $result.Lines) {

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { getOcrLanguageTag } from "./gameLocale";
 import { withScope } from "./logger";
 import { resolveRuntimeResourcePath } from "./runtimeResources";
 
@@ -54,6 +55,8 @@ interface OcrHelperRequest {
   id: string;
   imagePath?: string;
   imageBase64?: string;
+  /** Windows OCR language tag; the helper falls back to English without its pack. */
+  lang?: string;
 }
 
 interface OcrHelperResponse {
@@ -319,10 +322,12 @@ class OcrServerWorker {
     timeoutMs: number,
   ): Promise<StructuredOcrResult> {
     return new Promise<StructuredOcrResult>((resolve, reject) => {
+      const lang = getOcrLanguageTag();
       const payload: OcrHelperRequest = {
         id: `ocr-${++this._requestSeq}`,
         ...(request.imagePath ? { imagePath: request.imagePath } : {}),
         ...(request.imageBase64 ? { imageBase64: request.imageBase64 } : {}),
+        ...(lang ? { lang } : {}),
       };
 
       const req: QueuedRequest = {
@@ -494,6 +499,38 @@ export function setNativeRecognizeForTest(recognize: NativeRecognize | null): vo
   _nativeRecognize = recognize;
 }
 
+// A tag with no recognizer installed fails every call, so it is skipped for a
+// while instead of costing each crop a failed attempt; packs can arrive live.
+const _unsupportedNativeLangs = new Map<string, number>();
+
+function nativeLanguage(): string | null {
+  const tag = getOcrLanguageTag();
+  if (!tag) return null;
+  const failedAt = _unsupportedNativeLangs.get(tag);
+  if (failedAt !== undefined && Date.now() - failedAt < ENGINE_UNAVAILABLE_RETRY_MS) return null;
+  return tag;
+}
+
+async function recognizeInGameLanguage(
+  recognize: NativeRecognize,
+  input: string,
+  signal: AbortSignal,
+): Promise<{ text: string; confidence: number }> {
+  const lang = nativeLanguage();
+  if (!lang) return recognize(input, null, null, signal);
+  try {
+    return await recognize(input, null, [lang], signal);
+  } catch (err) {
+    if (signal.aborted) throw err;
+    // The addon reports a missing recognizer as a bare Windows error, so only an
+    // English read of the same image tells a missing pack from a bad image.
+    const result = await recognize(input, null, null, signal);
+    _unsupportedNativeLangs.set(lang, Date.now());
+    log.warn(`[OcrServer] No Windows OCR recognizer for ${lang}, reading in English`);
+    return result;
+  }
+}
+
 async function runNativeOcr(
   recognize: NativeRecognize,
   input: string,
@@ -504,7 +541,7 @@ async function runNativeOcr(
     throw new TypeError(`${label}: native OCR takes a path, not a buffer`);
   }
   const controller = new AbortController();
-  const started = recognize(input, null, null, controller.signal);
+  const started = recognizeInGameLanguage(recognize, input, controller.signal);
   _nativeOcrInFlight.add(started);
   const settled = started.finally(() => _nativeOcrInFlight.delete(started));
 

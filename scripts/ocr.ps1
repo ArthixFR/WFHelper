@@ -1,9 +1,12 @@
 # ocr.ps1 - Windows built-in OCR (WinRT) for relic reward detection
-# Usage: powershell -ExecutionPolicy Bypass -File ocr.ps1 "C:\path\to\image.png"
+# Usage: powershell -ExecutionPolicy Bypass -File ocr.ps1 "C:\path\to\image.png" [-Language fr-FR]
 # Outputs: recognized text to stdout
-param([string]$ImagePath)
+param([string]$ImagePath, [string]$Language = "")
 
 $ErrorActionPreference = "Stop"
+
+# The caller decodes stdout as UTF-8; the OEM default garbles accented letters.
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 
 # Load required WinRT assemblies
 $null = [Windows.Media.Ocr.OcrEngine,        Windows.Media.Ocr,        ContentType=WindowsRuntime]
@@ -62,11 +65,17 @@ try {
     $decoder     = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
     $bitmap      = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
 
-    # Try English first - Warframe's riven stats are always in English
-    # regardless of the user's game language setting.  Using the English OCR
-    # model gives the best recognition accuracy for stat names.
-    $lang   = [Windows.Globalization.Language]::new("en")
-    $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)
+    # The game client's own language first: the English engine splits accented
+    # names at the accent. English next, then the profile languages.
+    $engine = $null
+    if ($Language) {
+        try {
+            $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new($Language))
+        } catch {}
+    }
+    if ($null -eq $engine) {
+        $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new("en"))
+    }
     if ($null -eq $engine) {
         # Fallback: use system language if English pack is unavailable
         $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()

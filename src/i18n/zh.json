@@ -1392,6 +1392,7 @@
   "settings.languageRow": "显示语言",
   "settings.gameLanguageRow": "物品名称",
   "settings.gameLanguageAuto": "跟随显示语言",
+  "settings.gameLanguageHint": "请设为 Warframe 游戏所用的语言：遗物奖励和裂罅扫描会按此语言读取游戏画面。",
   "settings.linuxDisplayAuto": "自动",
   "settings.linuxDisplayAutoHint": "XWayland，若没有窗口出现则回退",
   "settings.linuxDisplayDesc": "WFHelper 通常使用 XWayland，这样悬浮窗才能显示在星际战甲之上。如果应用窗口不可见，请尝试原生 Wayland。",

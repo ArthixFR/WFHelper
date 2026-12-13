@@ -1404,6 +1404,7 @@
   "settings.languageRow": "Display language",
   "settings.gameLanguageRow": "Item names",
   "settings.gameLanguageAuto": "Follow display language",
+  "settings.gameLanguageHint": "Set this to the language Warframe runs in: the relic reward and riven scanners read the game in it.",
   "settings.linuxDisplayAuto": "Automatic",
   "settings.linuxDisplayAutoHint": "XWayland, falling back if no window appears",
   "settings.linuxDisplayDesc": "WFHelper normally uses XWayland so overlays can appear above Warframe. Try Native Wayland if the app window is invisible.",

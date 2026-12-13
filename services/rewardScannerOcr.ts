@@ -1,4 +1,5 @@
 import { execFile } from "child_process";
+import { getOcrLanguageTag } from "./gameLocale";
 import {
   ocrServer,
   nativeOcrAvailable,
@@ -52,9 +53,18 @@ export function createRewardOcrRunner(options: OcrRunnerOptions): OcrRunner {
   /** One-shot PowerShell OCR - used as fallback when the persistent server is unavailable. */
   function runPowerShellOcrOneShot(imagePath: string, timeoutMs: number): Promise<string> {
     return new Promise((resolve, reject) => {
+      const lang = getOcrLanguageTag();
       execFile(
         "powershell",
-        ["-ExecutionPolicy", "Bypass", "-NonInteractive", "-File", ocrScriptPath, imagePath],
+        [
+          "-ExecutionPolicy",
+          "Bypass",
+          "-NonInteractive",
+          "-File",
+          ocrScriptPath,
+          imagePath,
+          ...(lang ? ["-Language", lang] : []),
+        ],
         { timeout: timeoutMs, encoding: "utf8" },
         (err, stdout, stderr) => {
           if (err) {

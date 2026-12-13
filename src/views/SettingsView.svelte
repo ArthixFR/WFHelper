@@ -728,7 +728,11 @@
                   {/each}
                 </ThemedSelect>
               </SettingsRow>
-              <SettingsRow label={$tr("settings.gameLanguageRow")} dataSetting="game-language">
+              <SettingsRow
+                label={$tr("settings.gameLanguageRow")}
+                hint={$tr("settings.gameLanguageHint")}
+                dataSetting="game-language"
+              >
                 <ThemedSelect bind:value={gameLanguageChoice}>
                   <option value="auto">{$tr("settings.gameLanguageAuto")}</option>
                   {#each GAME_LANGUAGE_OPTIONS as option}

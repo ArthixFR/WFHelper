@@ -39,6 +39,8 @@ const EMPTY: NameMap = Object.freeze({});
 
 let activeLocale: GameLocale = DEFAULT_GAME_LOCALE;
 let activeNames: NameMap = EMPTY;
+// Counted once per change: isLocalizingNames runs for every name a list shows.
+let activeNameCount = 0;
 const cache = new Map<GameLocale, NameMap>();
 
 export function isGameLocale(value: unknown): value is GameLocale {
@@ -89,13 +91,55 @@ function loadNames(code: GameLocale): NameMap {
   return EMPTY;
 }
 
+type LocaleListener = (locale: GameLocale) => void;
+const listeners = new Set<LocaleListener>();
+
+/** Called after every actual change, so caches built from the names can rebuild. */
+export function onGameLocaleChange(listener: LocaleListener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Returns the newly active locale, or null when nothing changed. */
 export function setGameLocale(code: unknown): GameLocale | null {
   const next = isGameLocale(code) ? code : DEFAULT_GAME_LOCALE;
   if (next === activeLocale) return null;
   activeLocale = next;
   activeNames = loadNames(next);
+  activeNameCount = Object.keys(activeNames).length;
+  for (const listener of listeners) {
+    try {
+      listener(next);
+    } catch (err) {
+      log.warn(`locale listener failed: ${normalizeErrorMessage(err)}`);
+    }
+  }
   return next;
+}
+
+// Windows.Media.Ocr language tags. The client text is read with the engine for
+// its own language: the English one misreads the accented letters.
+const OCR_LANGUAGE_TAGS: Readonly<Record<GameLocale, string>> = Object.freeze({
+  en: "en-US",
+  de: "de-DE",
+  es: "es-ES",
+  fr: "fr-FR",
+  it: "it-IT",
+  ja: "ja-JP",
+  ko: "ko-KR",
+  pl: "pl-PL",
+  pt: "pt-BR",
+  ru: "ru-RU",
+  tc: "zh-Hant-TW",
+  th: "th-TH",
+  tr: "tr-TR",
+  uk: "uk-UA",
+  zh: "zh-Hans-CN",
+});
+
+/** OCR language for the active game locale; null means the engine default (English). */
+export function getOcrLanguageTag(): string | null {
+  return activeLocale === DEFAULT_GAME_LOCALE ? null : OCR_LANGUAGE_TAGS[activeLocale];
 }
 
 /**
@@ -114,5 +158,5 @@ export function getGameLocale(): string {
 
 /** True while the active locale can actually change a name. */
 export function isLocalizingNames(): boolean {
-  return activeLocale !== DEFAULT_GAME_LOCALE && Object.keys(activeNames).length > 0;
+  return activeLocale !== DEFAULT_GAME_LOCALE && activeNameCount > 0;
 }
