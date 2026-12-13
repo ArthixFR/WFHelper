@@ -34,6 +34,19 @@ const state = vi.hoisted(() => {
     rivenHiddenByUnfocus: false,
     rivenInteractive: false,
     setRivenInteractiveMode: vi.fn(),
+    appOverlayShown: false,
+    appOverlayInteractive: false,
+    setAppOverlayInteractive: vi.fn(),
+    hideAppOverlay: vi.fn(),
+    lootShown: false,
+    lootInteractive: false,
+    setLootInteractive: vi.fn(),
+    arbiLiveShown: false,
+    arbiLiveInteractive: false,
+    setArbiLiveInteractive: vi.fn(),
+    damageCapShown: false,
+    damageCapInteractive: false,
+    setDamageCapInteractive: vi.fn(),
     captureFocus: vi.fn(),
     returnFocus: vi.fn(() => true),
     push: vi.fn(),
@@ -42,12 +55,17 @@ const state = vi.hoisted(() => {
     rivenGuard: vi.fn(),
     handlerGuards: new Map<string, unknown>(),
     handlers: new Map<string, unknown>(),
+    appListeners: new Map<string, (...args: unknown[]) => void>(),
     savedSettings: {} as Record<string, unknown>,
   };
 });
 
 vi.mock("electron", () => ({
-  app: { on: vi.fn(), getAppPath: () => "D:/app" },
+  app: {
+    on: (event: string, listener: (...args: unknown[]) => void) =>
+      state.appListeners.set(event, listener),
+    getAppPath: () => "D:/app",
+  },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => null },
   screen: {},
 }));
@@ -100,7 +118,10 @@ vi.mock("../../ipc/tradeNotificationIpc", () => ({
 }));
 vi.mock("../../services/atomicFile", () => ({ writeFileAtomicSync: vi.fn() }));
 vi.mock("../../services/userDataPath", () => ({ userDataPath: () => "D:/fixture/overlay.json" }));
-vi.mock("../../services/acceleratorVk", () => ({ matchesAcceleratorInput: vi.fn() }));
+vi.mock("../../services/acceleratorVk", () => ({
+  matchesAcceleratorInput: (accelerator: string, input: { key: string }) =>
+    accelerator === input.key,
+}));
 vi.mock("../../services/eeLogPath", () => ({ resolveWarframeUiScale: vi.fn() }));
 vi.mock("../../services/warframeStatus", () => ({ captureWarframeFocus: state.captureFocus }));
 vi.mock("../../services/warframeLifecycle", () => ({ configureWarframeLifecycle: vi.fn() }));
@@ -129,6 +150,44 @@ vi.mock("../../ipc/rewardOverlayIpc", () => ({
 }));
 vi.mock("../../ipc/arbiOverlayIpc", () => ({
   configureOverlaySettingsPersistence: vi.fn(),
+  hideArbiSummaryUnlessLive: vi.fn(),
+  syncArbiLiveOverlay: vi.fn(),
+  isArbiSummaryWindow: () => false,
+  isArbiLiveShown: () => state.arbiLiveShown,
+  isArbiLiveInteractive: () => state.arbiLiveInteractive,
+  setArbiLiveInteractive: state.setArbiLiveInteractive,
+  register: vi.fn(),
+}));
+vi.mock("../../ipc/appOverlayIpc", () => ({
+  isAppOverlayShown: () => state.appOverlayShown,
+  isAppOverlayInteractive: () => state.appOverlayInteractive,
+  setAppOverlayInteractive: state.setAppOverlayInteractive,
+  hideAppOverlay: state.hideAppOverlay,
+  toggleAppOverlay: vi.fn(),
+  register: vi.fn(),
+}));
+vi.mock("../../ipc/lootRotationOverlayIpc", () => ({
+  isLootRotationShown: () => state.lootShown,
+  isLootRotationInteractive: () => state.lootInteractive,
+  isLootRotationWindow: () => false,
+  setLootRotationInteractive: state.setLootInteractive,
+  hideLootRotation: vi.fn(),
+  sendToLootRotationWindow: vi.fn(),
+  configureOverlaySettingsPersistence: vi.fn(),
+  positionLootRotationWindow: vi.fn(),
+  getLootRotationPlacementRect: vi.fn(),
+  register: vi.fn(),
+}));
+vi.mock("../../ipc/damageCapOverlayIpc", () => ({
+  isDamageCapShown: () => state.damageCapShown,
+  isDamageCapInteractive: () => state.damageCapInteractive,
+  isDamageCapWindow: () => false,
+  setDamageCapInteractive: state.setDamageCapInteractive,
+  hideDamageCap: vi.fn(),
+  sendToDamageCapWindow: vi.fn(),
+  configureOverlaySettingsPersistence: vi.fn(),
+  positionDamageCapWindow: vi.fn(),
+  getDamageCapPlacementRect: vi.fn(),
   register: vi.fn(),
 }));
 vi.mock("../../services/arbiRunTracker", () => ({ setArbiTrackingEnabled: vi.fn() }));
@@ -142,7 +201,7 @@ vi.mock("../../ipc/context", () => ({
   default: {
     overlayWindow: { isDestroyed: () => false },
     plannerOverlayWindow: { isDestroyed: () => false },
-    rivenOverlayLeftWindow: { isDestroyed: () => false },
+    rivenOverlayLeftWindow: { isDestroyed: () => false, webContents: { id: -1 } },
     rivenOverlayRightWindow: null,
     overlayInteractiveMode: false,
     overlaySettings: {} as Record<string, unknown>,
@@ -163,6 +222,18 @@ beforeEach(() => {
   state.rivenHiddenByUnfocus = false;
   state.rivenInteractive = false;
   state.setRivenInteractiveMode.mockClear();
+  state.appOverlayShown = false;
+  state.appOverlayInteractive = false;
+  state.setAppOverlayInteractive.mockClear();
+  state.lootShown = false;
+  state.lootInteractive = false;
+  state.setLootInteractive.mockClear();
+  state.arbiLiveShown = false;
+  state.arbiLiveInteractive = false;
+  state.setArbiLiveInteractive.mockClear();
+  state.damageCapShown = false;
+  state.damageCapInteractive = false;
+  state.setDamageCapInteractive.mockClear();
   state.captureFocus.mockClear();
   state.returnFocus.mockClear();
   ctx.overlayInteractiveMode = false;
@@ -216,12 +287,163 @@ describe("overlay interaction hotkey", () => {
     expect(state.setRivenInteractiveMode).toHaveBeenCalledWith(true);
   });
 
+  it("takes the app overlay interactive and back on its own", () => {
+    state.appOverlayShown = true;
+
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(true);
+    expect(state.captureFocus).toHaveBeenCalledOnce();
+    expect(state.setAppOverlayInteractive).toHaveBeenCalledWith(true, { focus: true });
+    expect(ctx.overlayInteractiveMode).toBe(false);
+
+    state.appOverlayInteractive = true;
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(false);
+    expect(state.setAppOverlayInteractive).toHaveBeenLastCalledWith(false, { focus: true });
+    expect(state.returnFocus).toHaveBeenCalledOnce();
+  });
+
+  it("follows the reward overlay and leaves it the focus when both are up", () => {
+    state.appOverlayShown = true;
+    state.reward.visible = true;
+
+    state.toggle!("hotkey");
+
+    expect(state.reward.setOverlayInteractiveMode).toHaveBeenCalledWith(true, { focus: true });
+    expect(state.setAppOverlayInteractive).toHaveBeenCalledWith(true, { focus: false });
+  });
+
+  it("takes the loot rotation card interactive and back when it is alone", () => {
+    state.lootShown = true;
+
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(true);
+    expect(state.setLootInteractive).toHaveBeenCalledWith(true, { focus: true });
+    expect(ctx.overlayInteractiveMode).toBe(false);
+
+    state.lootInteractive = true;
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(false);
+    expect(state.setLootInteractive).toHaveBeenLastCalledWith(false, { focus: true });
+    expect(state.returnFocus).toHaveBeenCalledOnce();
+  });
+
+  it("takes the live arbitration card interactive and back when it is alone", () => {
+    state.arbiLiveShown = true;
+
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(true);
+    expect(state.setArbiLiveInteractive).toHaveBeenCalledWith(true, { focus: true });
+
+    state.arbiLiveInteractive = true;
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(false);
+    expect(state.setArbiLiveInteractive).toHaveBeenLastCalledWith(false, { focus: true });
+    expect(state.returnFocus).toHaveBeenCalledOnce();
+  });
+
+  it("follows the loot card and leaves it the focus when the live card is up too", () => {
+    state.lootShown = true;
+    state.arbiLiveShown = true;
+
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(true);
+    expect(state.setLootInteractive).toHaveBeenCalledWith(true, { focus: true });
+    expect(state.setArbiLiveInteractive).toHaveBeenCalledWith(true, { focus: false });
+  });
+
+  it("leaves the focus to the app overlay when the loot card is up too", () => {
+    state.lootShown = true;
+    state.appOverlayShown = true;
+
+    state.toggle!("hotkey");
+
+    expect(state.setAppOverlayInteractive).toHaveBeenCalledWith(true, { focus: true });
+    expect(state.setLootInteractive).toHaveBeenCalledWith(true, { focus: false });
+  });
+
+  it("takes the damage cap card interactive and back when it is alone", () => {
+    state.damageCapShown = true;
+
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(true);
+    expect(state.setDamageCapInteractive).toHaveBeenCalledWith(true, { focus: true });
+
+    state.damageCapInteractive = true;
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(false);
+    expect(state.setDamageCapInteractive).toHaveBeenLastCalledWith(false, { focus: true });
+    expect(state.returnFocus).toHaveBeenCalledOnce();
+  });
+
+  it("follows the loot card and leaves it the focus when the damage cap card is up too", () => {
+    state.lootShown = true;
+    state.damageCapShown = true;
+
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(true);
+    expect(state.setLootInteractive).toHaveBeenCalledWith(true, { focus: true });
+    expect(state.setDamageCapInteractive).toHaveBeenCalledWith(true, { focus: false });
+  });
+
   it("does nothing while no overlay is on screen", () => {
     expect(toggleOverlayInteractionMode("hotkey")).toBeNull();
 
     expect(state.captureFocus).not.toHaveBeenCalled();
     expect(state.returnFocus).not.toHaveBeenCalled();
     expect(ctx.overlayInteractiveMode).toBe(false);
+  });
+});
+
+// The game-only keyboard hook goes quiet once an overlay holds the focus, so
+// the focused overlay window itself has to catch the hotkey to go passive.
+describe("overlay interaction hotkey from a focused overlay window", () => {
+  const realPlatform = process.platform;
+  type InputListener = (event: { preventDefault: () => void }, input: unknown) => void;
+  const ctxWindows = ctx as { appOverlayWindow?: unknown };
+
+  const attachWindow = () => {
+    let listener: InputListener | null = null;
+    const win = {
+      isFocused: () => true,
+      webContents: {
+        id: 1,
+        on: (_event: string, fn: InputListener) => {
+          listener = fn;
+        },
+      },
+    };
+    state.appListeners.get("browser-window-created")!({}, win);
+    const press = (key: string) =>
+      listener!({ preventDefault: vi.fn() }, { type: "keyDown", isAutoRepeat: false, key });
+    return { win, press };
+  };
+
+  beforeAll(() => {
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    register();
+    Object.defineProperty(process, "platform", { value: realPlatform, configurable: true });
+  });
+
+  beforeEach(() => {
+    ctx.overlaySettings = {
+      interactionHotkeyEnabled: true,
+      interactionHotkey: "F7",
+    } as typeof ctx.overlaySettings;
+    state.appOverlayShown = true;
+    state.appOverlayInteractive = true;
+  });
+
+  afterEach(() => {
+    ctxWindows.appOverlayWindow = null;
+  });
+
+  it("turns the app overlay passive from its own focused window", () => {
+    const { win, press } = attachWindow();
+    ctxWindows.appOverlayWindow = win;
+
+    press("F7");
+
+    expect(state.setAppOverlayInteractive).toHaveBeenCalledWith(false, { focus: true });
+    expect(state.returnFocus).toHaveBeenCalledOnce();
+  });
+
+  it("ignores the hotkey in a window that is not an overlay", () => {
+    const { press } = attachWindow();
+
+    press("F7");
+
+    expect(state.setAppOverlayInteractive).not.toHaveBeenCalled();
   });
 });
 

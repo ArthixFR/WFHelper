@@ -13,7 +13,10 @@ import { createTray, destroyTray, isTrayActive } from "./trayIpc";
 import { disposeAppHotkeys, overlayHotkeyBackend } from "./hotkeyRegistry";
 import {
   hideAppOverlay,
+  isAppOverlayInteractive,
+  isAppOverlayShown,
   register as registerAppOverlay,
+  setAppOverlayInteractive,
   toggleAppOverlay,
 } from "./appOverlayIpc";
 import { createOverlaySettingsController } from "./overlay/settings";
@@ -147,20 +150,52 @@ function toggleOverlayInteractionMode(source = "unknown"): boolean | null {
   );
   const anyRivenVisible = rivenOverlayIpc.isAnyRivenWindowVisible();
 
-  const anyActive = plannerVisible || rewardVisible || (anyRivenVisible && rivenLeftExists);
+  const appOverlayShown = isAppOverlayShown();
+  const lootShown = lootRotationOverlayIpc.isLootRotationShown();
+  const arbiLiveShown = arbiOverlayIpc.isArbiLiveShown();
+  const damageCapShown = damageCapOverlayIpc.isDamageCapShown();
+  const gameOverlayActive = plannerVisible || rewardVisible || (anyRivenVisible && rivenLeftExists);
 
-  if (!anyActive) {
+  if (!gameOverlayActive && !appOverlayShown && !lootShown && !arbiLiveShown && !damageCapShown) {
     return null;
   }
 
   const next = anyRivenVisible
     ? !rivenOverlayIpc.isRivenInteractiveMode()
-    : !ctx.overlayInteractiveMode;
+    : plannerVisible || rewardVisible
+      ? !ctx.overlayInteractiveMode
+      : appOverlayShown
+        ? !isAppOverlayInteractive()
+        : lootShown
+          ? !lootRotationOverlayIpc.isLootRotationInteractive()
+          : arbiLiveShown
+            ? !arbiOverlayIpc.isArbiLiveInteractive()
+            : !damageCapOverlayIpc.isDamageCapInteractive();
   if (next) warframeStatus.captureWarframeFocus();
   if (anyRivenVisible) {
     rivenOverlayIpc.setRivenInteractiveMode(next);
   }
   if (plannerVisible || rewardVisible) setOverlayInteractionMode(next, source);
+  // A reward or riven card is the one the player came to click, so it keeps the focus.
+  if (appOverlayShown) setAppOverlayInteractive(next, { focus: !gameOverlayActive });
+  // The loot card only takes focus when nothing else on screen wants it.
+  if (lootShown) {
+    lootRotationOverlayIpc.setLootRotationInteractive(next, {
+      focus: !gameOverlayActive && !appOverlayShown,
+    });
+  }
+  // The live arbitration card is a glance, never the one the player came to click.
+  if (arbiLiveShown) {
+    arbiOverlayIpc.setArbiLiveInteractive(next, {
+      focus: !gameOverlayActive && !appOverlayShown && !lootShown,
+    });
+  }
+  // Like the live card, a glance: it only takes focus when it is alone on screen.
+  if (damageCapShown) {
+    damageCapOverlayIpc.setDamageCapInteractive(next, {
+      focus: !gameOverlayActive && !appOverlayShown && !lootShown && !arbiLiveShown,
+    });
+  }
   // After the flip: going unfocusable hands the foreground down the z-order first.
   if (!next) returnFocusToWarframe();
   return next;
@@ -385,8 +420,12 @@ function moveInteractiveOverlayWindow(sender: WebContents, rawDelta: unknown): v
   const dragBlocked = isRivenOverlayWindow(win)
     ? !rivenOverlayIpc.isRivenInteractiveMode()
     : arbiOverlayIpc.isArbiSummaryWindow(win)
-      ? false
-      : !ctx.overlayInteractiveMode;
+      ? arbiOverlayIpc.isArbiLiveShown() && !arbiOverlayIpc.isArbiLiveInteractive()
+      : lootRotationOverlayIpc.isLootRotationWindow(win)
+        ? !lootRotationOverlayIpc.isLootRotationInteractive()
+        : damageCapOverlayIpc.isDamageCapWindow(win)
+          ? !damageCapOverlayIpc.isDamageCapInteractive()
+          : !ctx.overlayInteractiveMode;
   if (dragBlocked) return;
 
   const delta = asRecord(rawDelta) ?? {};
@@ -413,7 +452,11 @@ function register(): void {
           input.isAutoRepeat ||
           (win !== ctx.overlayWindow &&
             win !== ctx.plannerOverlayWindow &&
-            !isRivenOverlayWindow(win))
+            win !== ctx.appOverlayWindow &&
+            !isRivenOverlayWindow(win) &&
+            !lootRotationOverlayIpc.isLootRotationWindow(win) &&
+            !damageCapOverlayIpc.isDamageCapWindow(win) &&
+            !arbiOverlayIpc.isArbiSummaryWindow(win))
         )
           return;
         if (!matchesAcceleratorInput(ctx.overlaySettings.interactionHotkey, input)) return;
