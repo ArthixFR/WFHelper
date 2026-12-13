@@ -68,7 +68,7 @@ export interface SyndicateWikiEntry {
   backgroundColour: string | null;
   /** Original DE syndicate sigil path. */
   iconPath: string | null;
-  /** DE standing pool suffix. */
+  /** DE's standing pool suffix, falling back to the planner's pool for syndicates absent from DE's export. */
   dailyBin: string | null;
   /** Inventory key holding today's remaining standing allowance. */
   dailyField: string | null;

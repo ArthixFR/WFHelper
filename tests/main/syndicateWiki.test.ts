@@ -64,7 +64,7 @@ it("groups the planner rows and adds rankless and milestone syndicates", () => {
   expect(entry("TauFornaxSyndicate")).toMatchObject({
     community: true,
     kind: "openWorld",
-    dailyBin: null,
+    dailyBin: "TAUFORNAX",
     name: "Fornax Alliance",
     colour: null,
     iconPath: null,
@@ -73,6 +73,7 @@ it("groups the planner rows and adds rankless and milestone syndicates", () => {
     tradeIns: [],
   });
   expect(entry("TauFornaxSyndicate").ranks).toHaveLength(5);
+  expect(entry("HighMoonSyndicate").dailyBin).toBe("HIGHMOON");
 });
 
 it("keeps Simaris rankless and suppresses standing for both milestone ladders", () => {
@@ -271,6 +272,7 @@ it("keeps planner ranks available when the export cannot be read", () => {
   try {
     expect(entry("CetusSyndicate").ranks).toHaveLength(5);
     expect(entry("CetusSyndicate").offerings).toEqual([]);
+    expect(entry("CetusSyndicate").dailyBin).toBe("CETUS");
     expect(entry("LibrarySyndicate")).toMatchObject({
       name: "Cephalon Simaris",
       dailyBin: null,

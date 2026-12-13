@@ -146,7 +146,7 @@ function buildEntry(
     colour: colour(row?.colour?.value),
     backgroundColour: colour(row?.backgroundColour?.value),
     iconPath: row?.icon ?? null,
-    dailyBin: row?.dailyLimitBin?.replace(/^STANDING_LIMIT_BIN_/, "") || null,
+    dailyBin: row?.dailyLimitBin?.replace(/^STANDING_LIMIT_BIN_/, "") || meta?.dailyBin || null,
     // The inventory has a Kahl pool, but both milestone ladders advance without standing.
     dailyField: milestone ? null : (dailyField ?? meta?.dailyField ?? null),
     ranks: titles
