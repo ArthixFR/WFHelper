@@ -357,3 +357,22 @@ it("keeps planner ranks available when the export cannot be read", () => {
     read.mockRestore();
   }
 });
+
+it("classifies Ostron offerings, leaving only the relic pack in Other", () => {
+  const items = entry("CetusSyndicate").offerings;
+  const counts: Record<string, number> = { weapons: 0 };
+  for (const { category } of items) counts[category] = (counts[category] ?? 0) + 1;
+  expect(counts).toEqual({
+    mods: 6,
+    arcanes: 6,
+    weapons: 0,
+    blueprints: 57,
+    cosmetics: 23,
+    gear: 23,
+    resources: 2,
+    other: 1,
+  });
+  expect(items.filter((item) => item.category === "other").map((item) => item.itemType)).toEqual([
+    "/Lotus/Types/BoosterPacks/RandomSyndicateProjectionPack",
+  ]);
+});

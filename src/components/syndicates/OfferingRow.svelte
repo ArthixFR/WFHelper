@@ -21,9 +21,11 @@
   const credits = $derived("creditsCost" in item ? item.creditsCost : 0);
   const glyphs = {
     mods: "M5 3h14v18H5z M8 7h8M8 11h8M8 15h4",
+    arcanes: "M12 2l9 5v10l-9 5-9-5V7z M12 6l5 6-5 6-5-6z",
     weapons: "M3 21l5-5m-3-3 6 6m-4-4L17 4l4-1-1 4-11 10",
     blueprints: "M5 3h10l4 4v14H5z M9 17v-6h6v6z",
     cosmetics: "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z",
+    gear: "M3 7h18v13H3z M8 7V4h8v3 M3 12h18 M10 12v3h4v-3",
     resources: "M3 8l5-5h8l5 5-9 13z M3 8h18M8 8l4 13 4-13",
     other: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10",
   };

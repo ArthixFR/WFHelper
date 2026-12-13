@@ -22,7 +22,7 @@
   let type = $state<SyndicateOfferingCategory | "all">("all");
   let hideOwned = $state(false);
 
-  const categories = ["mods", "weapons", "blueprints", "cosmetics", "resources", "other"] as const;
+  const categories = Object.keys(OFFERING_CATEGORY_LABELS) as SyndicateOfferingCategory[];
   const counts = $derived(offeringTypeCounts(entry.offerings));
   const ranks = $derived(
     [...new Set(entry.offerings.map((item) => item.requiredRank))].sort(

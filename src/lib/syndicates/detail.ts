@@ -278,12 +278,14 @@ export function alignmentOf(tag: string) {
   return alignments.get(tag) ?? null;
 }
 
-// Mods and Resources reuse the app's existing labels (the i18n tests forbid twins).
+// Mods, Arcanes and Resources reuse the app's existing labels (the i18n tests forbid twins).
 export const OFFERING_CATEGORY_LABELS: Record<SyndicateOfferingCategory, MessageKey> = {
   mods: "inventory.tab.mods",
+  arcanes: "inventory.tab.arcanes",
   weapons: "syndicates.category.weapons",
   blueprints: "syndicates.category.blueprints",
   cosmetics: "syndicates.category.cosmetics",
+  gear: "syndicates.category.gear",
   resources: "nav.resources",
   other: "syndicates.category.other",
 };
