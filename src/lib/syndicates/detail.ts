@@ -74,8 +74,7 @@ export function rankLadder(
 
   const status: SyndicateStatus | null = meta && inv ? syndicateStatus(inv, meta) : null;
   const floor = Math.min(0, ranks[0]?.level ?? 0);
-  // Price already reached ranks from the bottom of the ladder, including
-  // the sacrifices for leaving negative ranks. Keep the player's actual
+  // Price past ranks from the bottom of the ladder. Keep the player's actual
   // standing and initiation status for the steps still ahead.
   const history: RankUpStep[] =
     meta && floor < (status?.level ?? 0)
@@ -103,7 +102,8 @@ export function rankLadder(
     return {
       rank,
       threshold,
-      step: next ?? history.find((row) => row.level === level),
+      // Neutral's sacrifice is only relevant while recovering from a negative rank.
+      step: next ?? (level === 0 ? undefined : history.find((row) => row.level === level)),
       planned: upcoming && goal != null && level <= goal,
       targetable: upcoming && level > 0,
     };

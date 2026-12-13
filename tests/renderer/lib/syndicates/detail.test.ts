@@ -435,7 +435,7 @@ describe("rank ladder", () => {
     expect(negative.map(({ rank }) => rank.level)).toEqual([-2, -1]);
     expect(negativeOpen).toBe(current === -2 || current === -1);
   });
-  it("shows band widths and recovery costs even in wiki mode", () => {
+  it("shows band widths and initiation costs in wiki mode", () => {
     const rows = rankLadder(aligned, meta, null, 3);
     expect(rows.map((row) => row.rank.level)).toEqual([-2, -1, 0, 1, 2, 3, 4, 5]);
     expect(rows.map((row) => row.threshold)).toEqual([
@@ -448,9 +448,19 @@ describe("rank ladder", () => {
       70000,
       99000,
     ]);
-    expect(rows[2].step?.items).toEqual(meta.titles.find((t) => t.level === -1)?.sacrifice?.items);
     expect(rows[3].step?.initiation).toBe(true);
     expect(rows.some((row) => row.planned || row.targetable)).toBe(false);
+  });
+  it.each([null, -2, -1, 0, 3])("shows Neutral's cost only below rank 0 (rank %s)", (level) => {
+    const inv = level === null ? null : { Affiliations: [{ Tag: meta.tag, Title: level }] };
+    const neutral = rankLadder(aligned, meta, inv, undefined).find((row) => row.rank.level === 0);
+    expect(neutral).toBeDefined();
+    if (level !== null && level < 0) {
+      const sacrifice = meta.titles.find((title) => title.level === -1)!.sacrifice!;
+      expect(neutral?.step).toMatchObject({ credits: sacrifice.credits, items: sacrifice.items });
+    } else {
+      expect(neutral?.step).toBeUndefined();
+    }
   });
   it("marks only the selected steps, including recovery through Neutral", () => {
     const inv = { Affiliations: [{ Tag: meta.tag, Title: -2, Standing: -71000, Initiated: true }] };

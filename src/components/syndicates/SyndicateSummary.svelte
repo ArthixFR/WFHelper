@@ -43,14 +43,11 @@
 {#snippet dailyStatus()}
   {#if daily}
     <span class="text-right text-xs" class:text-text-muted={daily.spent} data-syndicate-daily>
-      {$tr(daily.spent ? "syndicates.dailySpent" : "syndicates.dailyLeft", {
+      {$tr(detail || daily.spent ? "syndicates.dailySpent" : "syndicates.dailyLeft", {
         amount: daily.remaining.toLocaleString($locale),
         time: resetIn,
       })}
     </span>
-    {#if detail && !daily.spent}
-      · {$tr("dailies.resetsIn", { time: resetIn })}
-    {/if}
   {/if}
 {/snippet}
 
