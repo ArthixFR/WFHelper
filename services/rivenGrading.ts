@@ -12,6 +12,7 @@ import {
 import { getGoodRolls, type GoodRollData } from "./rivenBestAttributes";
 import { clamp01 } from "./rewardScannerUtils";
 import { lerp } from "../config/shared/numeric";
+import { SPLICED_RIVEN_TRAITS } from "../config/shared/rivenSplicedTraits";
 
 const log = withScope("rivenGrading");
 
@@ -238,7 +239,11 @@ export function correctScannedStats(
     }
 
     const value = stat.value;
-    if (tag == null || value == null || !Number.isFinite(value) || stat.multiplier) {
+    const unranged =
+      tag != null &&
+      SPLICED_RIVEN_TRAITS.has(stat.name) &&
+      !rivenData.findUpgradeEntry(rivenTypeKey, tag);
+    if (tag == null || unranged || value == null || !Number.isFinite(value) || stat.multiplier) {
       return { original, stat, renamedFrom, tag, value: null, violation: null, misfits: false };
     }
     const violation = violationFor(tag, stat, value);
@@ -613,6 +618,10 @@ export function gradeRiven(
 
   for (const p of prepared) {
     const { stat, tag, entry } = p;
+    if ((!tag || !entry) && SPLICED_RIVEN_TRAITS.has(stat.name)) {
+      gradedStats.push({ ...stat, grade: "?", rollFloat: 0.5 });
+      continue;
+    }
     if (!tag || !entry) {
       if (!tag) log.debug(`[RivenGrade] Unknown stat: "${stat.name}" - assigning B grade`);
       else

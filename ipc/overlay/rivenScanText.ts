@@ -49,6 +49,20 @@ const KNOWN_RIVEN_STATS: ReadonlyArray<string> = Object.freeze([
   "Damage to Grineer",
   "Damage to Corpus",
   "Damage to Infested",
+  // Spliced traits (Update 44.1): only a Riven Splicer adds these to a card.
+  "Damage to Orokin",
+  "Damage to Techrot",
+  "Damage to Scaldra",
+  "Status Damage",
+  // Update 44 rolls.
+  "Magazine Reloaded/s when Holstered",
+  "Melee Damage on Heavy Attack",
+  "Weak Point Critical Chance",
+  "Heavy Attack Wind Up Speed",
+  "Slam Attack Damage",
+  "Weak Point Damage",
+  "Ammo Efficiency",
+  "Parry Angle",
   "Critical Chance",
   "Critical Damage",
   "Finisher Damage",
@@ -154,8 +168,14 @@ function preprocessOcrText(raw: string): string {
   text = text.replace(/\bHeavy\s*\n+\s*(?=Attack\b)/gi, "Heavy ");
   text = text.replace(/\bInitial\s*\n+\s*(?=Combo\b)/gi, "Initial ");
   text = text.replace(/\bMagazine\s*\n+\s*(?=Capacity\b)/gi, "Magazine ");
-  text = text.replace(/\bDamage\s*\n+\s*(?=to\s+(?:Grineer|Corpus|Infested)\b)/gi, "Damage ");
-  text = text.replace(/\bto\s*\n+\s*(?=(?:Grineer|Corpus|Infested)\b)/gi, "to ");
+  text = text.replace(
+    /\bDamage\s*\n+\s*(?=to\s+(?:Grineer|Corpus|Infested|Orokin|Techrot|Scaldra)\b)/gi,
+    "Damage ",
+  );
+  text = text.replace(
+    /\bto\s*\n+\s*(?=(?:Grineer|Corpus|Infested|Orokin|Techrot|Scaldra)\b)/gi,
+    "to ",
+  );
   text = text.replace(/0\/0/g, "%");
   text = text.replace(/O\/O/gi, "%");
   text = text.replace(/o\/o/g, "%");
@@ -403,7 +423,7 @@ function completeTruncatedStatName(fragment: string, allowSlip = true): string |
   );
 }
 
-const FACTION_TAIL = /\b(grineer|corpus|infested)\W*$/i;
+const FACTION_TAIL = /\b(grineer|corpus|infested|orokin|techrot|scaldra)\W*$/i;
 
 // Only faction damage takes a multiplier, so its faction word alone names the stat.
 function factionMultiplierStat(line: string, namePart: string): string | null {

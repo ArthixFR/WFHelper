@@ -103,6 +103,25 @@ const STAT_NAME_TO_TAG: Record<string, string> = {
   "initial combo": "WeaponMeleeComboInitialBonusMod",
   "chance to gain combo count": "WeaponMeleeComboPointsOnHitMod",
   "additional combo count chance": "WeaponMeleeComboBonusOnHitMod",
+  // Update 44: the spliced traits joined every roll pool, beside new rolls of their own.
+  "status damage": "WeaponStatusDamage",
+  corrosive: "WeaponCorrosiveDamageMod",
+  radiation: "WeaponRadiationDamageMod",
+  magnetic: "WeaponMagneticDamageMod",
+  viral: "WeaponViralDamageMod",
+  blast: "WeaponBlastDamageMod",
+  gas: "WeaponGasDamageMod",
+  "damage to orokin": "WeaponFactionDamageOrokin",
+  "damage to techrot": "WeaponFactionDamageTechrot",
+  "damage to scaldra": "WeaponFactionDamageScaldra",
+  "ammo efficiency": "WeaponAmmoEfficiency",
+  "weak point damage": "WeaponWeakpointDamage",
+  "weak point critical chance": "WeaponWeakpointCriticalChance",
+  "magazine reloaded/s when holstered": "WeaponMagazineReloadHolstered",
+  "melee damage on heavy attack": "WeaponMeleeHeavyAttackDamageMod",
+  "heavy attack wind up speed": "WeaponMeleeHeavyAttackChargeMod",
+  "parry angle": "WeaponMeleeParryAngleMod",
+  "slam attack damage": "WeaponMeleeSlamDamageMod",
 };
 
 // Reverse: tag -> canonical display name (used for best-attributes display)
@@ -435,7 +454,14 @@ export function statNameToTag(statName: string): string | null {
 export function getStatDisplayName(tag: string, melee = false): string {
   ensureBuilt();
   if (melee && tag === "WeaponFireRateMod") return "Attack Speed";
-  return _tagToDisplayName.get(tag) || TAG_TO_DISPLAY[tag] || tag;
+  const displayName = _tagToDisplayName.get(tag) || TAG_TO_DISPLAY[tag];
+  if (displayName && displayName !== tag) return displayName;
+  // A melee faction roll reads like the gun one it mirrors.
+  if (tag.includes("WeaponMeleeFaction")) {
+    const fallbackTag = tag.replace("WeaponMeleeFaction", "WeaponFaction");
+    return _tagToDisplayName.get(fallbackTag) || TAG_TO_DISPLAY[fallbackTag] || tag;
+  }
+  return displayName || tag;
 }
 
 /** Finds an upgrade entry by tag within a riven type. */
@@ -612,11 +638,19 @@ export interface WeaponLabelMatch {
 // Shortest plate line a one-letter miss may match: Akzani is six characters.
 const MIN_FUZZY_LABEL_CHARS = 5;
 
+// The splicer screen prints its buttons on the caption's line.
+function normalizeWeaponLabelLine(text: string): string {
+  return normalizeWeaponOcrText(text)
+    .replace(/\bshow\s+ranked(?:\s*riven|riven)?\s+splicing(?:\s*cancel|cancel)?\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function findWeaponByLabelLine(lines: string[]): WeaponLabelMatch | null {
   ensureBuilt();
   let best: { name: string; exact: boolean; len: number; distance: number } | null = null;
   for (const raw of lines) {
-    const norm = normalizeWeaponOcrText(raw);
+    const norm = normalizeWeaponLabelLine(raw);
     if (norm.length < 3) continue;
 
     const exactName = _weaponDisplayNamesNormalized.get(norm);

@@ -449,6 +449,23 @@ describe("rivenData", () => {
 });
 
 describe("gradeRiven", () => {
+  // Live Felarx card: the export holds no roll range for a spliced trait.
+  it("leaves a spliced trait ungraded and out of the overall grade", () => {
+    const stats = [
+      { name: "Cold", positive: true, value: 101.9 },
+      { name: "Status Chance", positive: true, value: 102.3 },
+      { name: "Critical Chance", positive: false, value: 86.2 },
+    ];
+    const withSplice = gradeRiven("Felarx", [
+      ...stats.slice(0, 1),
+      { name: "Status Damage", positive: true, value: 101.6 },
+      ...stats.slice(1),
+    ]);
+    expect(withSplice!.stats[1]).toMatchObject({ name: "Status Damage", grade: "?" });
+    expect(withSplice!.stats.filter((stat) => stat.grade === "?")).toHaveLength(1);
+    expect(withSplice!.overallGrade).not.toBe("?");
+  });
+
   it("returns null for empty stats", () => {
     expect(gradeRiven("Rubico Prime", [])).toBeNull();
   });

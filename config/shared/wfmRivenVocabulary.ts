@@ -1,6 +1,6 @@
 // The vocabulary warframe.market keys riven auctions on. Attribute slugs do not
 // follow display-name normalization, so they are listed rather than derived.
-// Source: https://api.warframe.market/v1/riven/attributes
+// Source: https://api.warframe.market/v2/riven/attributes (v1 answers 404)
 
 /** Game upgrade tag to WFM auction attribute url_name. */
 export const TAG_TO_WFM_URL_NAME: Record<string, string> = {
@@ -40,6 +40,26 @@ export const TAG_TO_WFM_URL_NAME: Record<string, string> = {
   WeaponMeleeFactionDamageGrineer: "damage_vs_grineer",
   WeaponMeleeFactionDamageCorpus: "damage_vs_corpus",
   WeaponMeleeFactionDamageInfested: "damage_vs_infested",
+  // Update 44 rolls and splices. Checked against /v2/riven/attributes on 2026-11-25:
+  // unlike the older stats these slugs read damage_to_*, not damage_vs_*.
+  WeaponFactionDamageOrokin: "damage_to_orokin",
+  WeaponFactionDamageTechrot: "damage_to_techrot",
+  WeaponFactionDamageScaldra: "damage_to_scaldra",
+  WeaponStatusDamage: "status_damage",
+  WeaponGasDamageMod: "gas",
+  WeaponCorrosiveDamageMod: "corrosive",
+  WeaponViralDamageMod: "viral",
+  WeaponRadiationDamageMod: "radiation",
+  WeaponBlastDamageMod: "blast",
+  WeaponMagneticDamageMod: "magnetic",
+  WeaponWeakpointDamage: "weak_point_damage",
+  WeaponWeakpointCriticalChance: "weak_point_critical_chance",
+  WeaponAmmoEfficiency: "ammo_efficiency",
+  WeaponMagazineReloadHolstered: "magazine_reloaded_s_when_holstered",
+  WeaponMeleeHeavyAttackDamageMod: "melee_damage_on_heavy_attack",
+  WeaponMeleeHeavyAttackChargeMod: "heavy_attack_wind_up_speed",
+  WeaponMeleeParryAngleMod: "parry_angle",
+  WeaponMeleeSlamDamageMod: "slam_attack_damage",
 };
 
 /** Resolves a game upgrade tag to its WFM attribute url_name. */
