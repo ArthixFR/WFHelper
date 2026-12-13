@@ -4,6 +4,24 @@ export function titleCase(value: string): string {
   return value.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
 }
 
+// Ligatures do not decompose under NFD, so they are spelled out by hand.
+const LIGATURES: Readonly<Record<string, string>> = Object.freeze({
+  œ: "oe",
+  Œ: "OE",
+  æ: "ae",
+  Æ: "AE",
+  ß: "ss",
+});
+
+/** Strips accents (Systemes for the French Systems) so a localized string compares
+ *  with an OCR read that kept, dropped or misread its diacritics. */
+export function foldDiacritics(value: unknown): string {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .replace(/[œŒæÆß]/g, (c) => LIGATURES[c] ?? c);
+}
+
 export function normalizeForSearch(value: unknown): string {
   return String(value || "")
     .toLowerCase()
