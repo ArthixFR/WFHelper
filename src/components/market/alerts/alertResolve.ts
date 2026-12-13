@@ -1,10 +1,11 @@
 import { toMarketSlug } from "../../../lib/marketNaming.js";
 import { titleFromSlug } from "../../../../config/shared/wfm.js";
+import { localizeRivenStatName } from "../../../../renderer/riven-stat-labels.js";
 import type {
   MarketAlertRule,
   MarketAlertSellerStatus,
 } from "../../../../config/shared/marketAlertTypes.js";
-import type { MessageKey } from "../../../lib/i18n.js";
+import type { MessageKey, Translator } from "../../../lib/i18n.js";
 import type { ItemDbEntry } from "../../../types/inventory.js";
 import type { RivenStatOption, WfmItemsLookup } from "../../../types/ipc.js";
 
@@ -121,10 +122,14 @@ export function resolveAlertTarget(
   return lookup(rule, itemDb, wfmItems)?.name || titleFromSlug(slug);
 }
 
-export function statLabel(urlName: string, options: RivenStatOption[]): string {
-  return (
-    options.find((option) => option.wfmUrlName === urlName)?.displayName ?? titleFromSlug(urlName)
-  );
+export function statLabel(
+  urlName: string,
+  options: RivenStatOption[],
+  translate?: Translator,
+): string {
+  const english =
+    options.find((option) => option.wfmUrlName === urlName)?.displayName ?? titleFromSlug(urlName);
+  return translate ? localizeRivenStatName(english, translate) : english;
 }
 
 interface AlertChip {

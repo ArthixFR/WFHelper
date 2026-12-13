@@ -8,6 +8,7 @@
   import { isActiveOrderStatus } from "../../config/shared/wfmOrders.js";
   import type { RivenBestAttributes, WfmRivenListing, RivenStatOption } from "../types/ipc.js";
   import { tr, type MessageKey } from "../lib/i18n.js";
+  import { localizeRivenStatName } from "../../renderer/riven-stat-labels.js";
 
   interface AttrSlot {
     positive: boolean;
@@ -261,7 +262,7 @@
           {#each bestAttrs.positives as attr}
             <span
               class="py-1 px-2 rounded font-display text-xs font-semibold bg-success-bg text-success border border-success-dim"
-              >{attr}</span
+              >{localizeRivenStatName(attr, $tr)}</span
             >
           {/each}
         </div>
@@ -275,7 +276,7 @@
           {#each bestAttrs.negatives as attr}
             <span
               class="py-1 px-2 rounded font-display text-xs font-semibold bg-danger-bg text-danger border border-danger-dim"
-              >{attr}</span
+              >{localizeRivenStatName(attr, $tr)}</span
             >
           {/each}
         </div>
@@ -308,7 +309,8 @@
                   : $tr("rivens.finder.anyNegative")}</option
               >
               {#each statOptions as opt}
-                <option value={opt.wfmUrlName}>{opt.displayName}</option>
+                <option value={opt.wfmUrlName}>{localizeRivenStatName(opt.displayName, $tr)}</option
+                >
               {/each}
             </ThemedSelect>
             <label
@@ -459,7 +461,7 @@
                 ? 'text-success'
                 : 'text-danger'}"
             >
-              {s.positive ? "+" : "−"}{s.name}
+              {s.positive ? "+" : "−"}{localizeRivenStatName(s.name, $tr)}
             </span>
           {/each}
         </div>

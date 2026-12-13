@@ -167,32 +167,32 @@
     <div class="flex flex-wrap gap-1" data-alert-stats>
       {#each positives as stat (stat)}
         <span class={positiveChip} title={$tr("marketAlerts.requiredPositive")}
-          >{statLabel(stat, statOptions)}</span
+          >{statLabel(stat, statOptions, $tr)}</span
         >
       {/each}
       {#each tolerated as stat (stat)}
         <span
           class={toleratedChip}
           title={$tr("marketAlerts.allowedNegatives")}
-          data-alert-allowed-negative={stat}>{statLabel(stat, statOptions)}</span
+          data-alert-allowed-negative={stat}>{statLabel(stat, statOptions, $tr)}</span
         >
       {/each}
       {#each excludedNegatives as stat (stat)}
         <span
           class={excludedChip}
           title={$tr("marketAlerts.excludedNegatives")}
-          data-alert-excluded-negative={stat}>{statLabel(stat, statOptions)}</span
+          data-alert-excluded-negative={stat}>{statLabel(stat, statOptions, $tr)}</span
         >
       {/each}
       {#each bounds as bound (bound.attribute)}
         <span class={neutralChip} title={$tr("marketAlerts.statBounds")}>
-          <span class="opacity-70">{statLabel(bound.attribute, statOptions)}</span>
+          <span class="opacity-70">{statLabel(bound.attribute, statOptions, $tr)}</span>
           <span>{boundText(bound)}</span>
         </span>
       {/each}
       {#each excluded as stat (stat)}
         <span class={excludedChip} title={$tr("marketAlerts.excludedStats")}
-          >{statLabel(stat, statOptions)}</span
+          >{statLabel(stat, statOptions, $tr)}</span
         >
       {/each}
     </div>

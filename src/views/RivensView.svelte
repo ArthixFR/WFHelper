@@ -33,6 +33,7 @@
   import { addToast } from "../stores/toasts.js";
   import { readStorage, writeStorage } from "../lib/persistence.js";
   import { tr } from "../lib/i18n.js";
+  import { localizeRivenStatName } from "../../renderer/riven-stat-labels.js";
   import {
     RIVEN_ATTR_GRADE_KEYS,
     RIVEN_ATTR_GRADE_ORDER,
@@ -107,7 +108,11 @@
     return {
       name: riven.weaponName,
       // rivenName makes the generated suffix searchable ("satidra", "croni").
-      keywords: [riven.rivenName, ...riven.stats.map((stat) => stat.name)],
+      // Both spellings, so a stat is found by the word the reader sees.
+      keywords: [
+        riven.rivenName,
+        ...riven.stats.flatMap((stat) => [stat.name, localizeRivenStatName(stat.name, $tr)]),
+      ],
       disposition: riven.disposition,
       rerolls: riven.rerolls,
       grade: riven.overallGrade,
@@ -303,7 +308,7 @@
         <img class={iconCls} src={elementIcon(stat.name)} alt="" />
       {/if}
       <span class="overflow-hidden text-ellipsis text-text-primary font-medium min-w-0"
-        >{stat.name}</span
+        >{localizeRivenStatName(stat.name, $tr)}</span
       >
     </div>
   {/each}

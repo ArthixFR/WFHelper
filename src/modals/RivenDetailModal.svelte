@@ -13,6 +13,7 @@
     formatRivenListingStatValue,
   } from "../../renderer/riven-similarity.js";
   import { tr, type MessageKey } from "../lib/i18n.js";
+  import { localizeRivenStatName } from "../../renderer/riven-stat-labels.js";
   import { RIVEN_ATTR_GRADE_KEYS, RIVEN_TYPE_KEYS } from "../lib/rivenLabels.js";
   import { rivenDissolveHint } from "../lib/rivens/dissolve.js";
   import { log } from "../lib/log.js";
@@ -428,7 +429,7 @@
                 </span>
                 <span
                   class="text-base text-text-primary overflow-hidden text-ellipsis whitespace-nowrap"
-                  >{stat.name}</span
+                  >{localizeRivenStatName(stat.name, $tr)}</span
                 >
               </div>
               {#if stat.grade}
@@ -483,7 +484,7 @@
                 <span
                   class="font-display text-xs py-0.5 px-1.5 rounded {matched
                     ? 'text-success bg-success-bg font-semibold'
-                    : 'text-text-muted'}">{attr}</span
+                    : 'text-text-muted'}">{localizeRivenStatName(attr, $tr)}</span
                 >
               {/each}
             </div>
@@ -500,7 +501,7 @@
                 <span
                   class="font-display text-xs py-0.5 px-1.5 rounded {matched
                     ? 'text-success bg-success-bg font-semibold'
-                    : 'text-text-muted'}">{attr}</span
+                    : 'text-text-muted'}">{localizeRivenStatName(attr, $tr)}</span
                 >
               {/each}
             </div>
@@ -567,7 +568,7 @@
                         : 'text-danger'} {!isMatch ? 'opacity-40 line-through' : ''}"
                     >
                       {formatRivenListingStatValue(s)}
-                      {s.name}
+                      {localizeRivenStatName(s.name, $tr)}
                     </div>
                   {/each}
                 </div>

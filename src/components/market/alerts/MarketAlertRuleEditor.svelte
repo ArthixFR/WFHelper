@@ -7,6 +7,7 @@
   import { inputText, numOrUndef } from "../../../lib/numberInput.js";
   import { getAlertSellLink, setAlertSellLink } from "./alertBulkSell.js";
   import { statLabel } from "./alertResolve.js";
+  import { localizeRivenStatName } from "../../../../renderer/riven-stat-labels.js";
   import ThemedInput from "../../ThemedInput.svelte";
   import { titleFromSlug } from "../../../../config/shared/wfm.js";
   import {
@@ -402,7 +403,7 @@
     <div class="mt-1 flex flex-wrap items-center gap-1.5">
       {#each list as stat (stat)}
         <span class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5">
-          {statLabel(stat, statOptions)}
+          {statLabel(stat, statOptions, $tr)}
           <button
             class="link-btn"
             aria-label={$tr("common.delete")}
@@ -423,7 +424,9 @@
           <option value="">+</option>
           {#each statOptions as option (option.wfmUrlName)}
             {#if !list.includes(option.wfmUrlName)}
-              <option value={option.wfmUrlName}>{option.displayName}</option>
+              <option value={option.wfmUrlName}
+                >{localizeRivenStatName(option.displayName, $tr)}</option
+              >
             {/if}
           {/each}
         </select>
@@ -645,7 +648,9 @@
               data-riven-godroll-group={index}
               onclick={() => applyGodRoll(index)}
             >
-              {index + 1}. {group.mandatory.map((attribute) => attribute.displayName).join(" + ")}
+              {index + 1}. {group.mandatory
+                .map((attribute) => localizeRivenStatName(attribute.displayName, $tr))
+                .join(" + ")}
             </button>
           {/each}
         </div>
@@ -653,12 +658,16 @@
 
       {#if godRollOptional.length > 0}
         <span class="text-xs text-text-muted" data-riven-godroll-optional>
-          {$tr("marketAlerts.godRollOptional", { stats: godRollOptional.join(", ") })}
+          {$tr("marketAlerts.godRollOptional", {
+            stats: godRollOptional.map((name) => localizeRivenStatName(name, $tr)).join(", "),
+          })}
         </span>
       {/if}
       {#if godRollSkipped.length > 0}
         <span class="text-xs text-warning" data-riven-godroll-skipped>
-          {$tr("marketAlerts.godRollSkipped", { stats: godRollSkipped.join(", ") })}
+          {$tr("marketAlerts.godRollSkipped", {
+            stats: godRollSkipped.map((name) => localizeRivenStatName(name, $tr)).join(", "),
+          })}
         </span>
       {/if}
 
@@ -692,7 +701,9 @@
           <div class="mt-1 flex items-center gap-2">
             <select class="shared-filter-select" bind:value={bound.attribute}>
               {#each statOptions as option (option.wfmUrlName)}
-                <option value={option.wfmUrlName}>{option.displayName}</option>
+                <option value={option.wfmUrlName}
+                  >{localizeRivenStatName(option.displayName, $tr)}</option
+                >
               {/each}
             </select>
             <ThemedInput bind:value={bound.min} placeholder={$tr("common.min")} className="w-24" />

@@ -3,6 +3,7 @@ import {
   computeRivenStatSimilarity,
   formatRivenListingStatValue,
 } from "./riven-similarity.js";
+import { localizeRivenStatName } from "./riven-stat-labels.js";
 
 const _side = new URLSearchParams(window.location.search).get("side") || "left";
 const _isLeft = _side === "left";
@@ -117,7 +118,7 @@ function buildStatRow(stat) {
 
   const nameEl = document.createElement("span");
   nameEl.className = "stat-name";
-  nameEl.textContent = stat.name;
+  nameEl.textContent = localizeRivenStatName(stat.name, t);
 
   row.appendChild(valueEl);
   row.appendChild(nameEl);
@@ -314,7 +315,8 @@ function renderBestAttributes(attrs) {
 }
 
 // Keyed and valued in English: the scan, the grading tables and the WFM search
-// all speak these stat names, so a translated chip could not be matched back.
+// all speak these stat names, so chips keep the English name in data-stat and
+// only their text is translated. The short forms are English-only.
 var STAT_ABBREVIATIONS = {
   "critical chance": "CritCh",
   "critical damage": "CritDmg",
@@ -340,9 +342,11 @@ var STAT_ABBREVIATIONS = {
   "fire rate": "FireRate",
 };
 
-/** Abbreviate long stat names for compact chip display. */
+/** Abbreviate long stat names for compact chip display, in the reader's language. */
 function abbreviateStat(name) {
-  return STAT_ABBREVIATIONS[name.toLowerCase()] || name;
+  const english = window.overlayI18n.getLocale() === "en";
+  const short = english ? STAT_ABBREVIATIONS[String(name || "").toLowerCase()] : null;
+  return short || localizeRivenStatName(name, t);
 }
 
 // Match sign and canonical name so a Damage roll cannot highlight Critical Damage.
