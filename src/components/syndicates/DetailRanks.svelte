@@ -7,7 +7,7 @@
   import { buildParsedItemFromDb } from "../../lib/parsedItemFromDb.js";
   import type { SyndicateWikiEntry } from "../../../config/shared/syndicateWikiTypes.js";
   import { creditsRow } from "../../lib/syndicates/rankup.js";
-  import { rankLadder, earningKey } from "../../lib/syndicates/detail.js";
+  import { rankLadder, earningKey, isRankReached } from "../../lib/syndicates/detail.js";
   import { simarisStatus } from "../../lib/syndicates/simaris.js";
   import { costCurrency } from "../../lib/syndicates/currency.js";
   import { displayRankTitle, type SyndicateCard } from "../../lib/syndicates/overview.js";
@@ -102,7 +102,7 @@
                     cls="max-h-10 max-w-10"
                   />
                 {/if}
-                {#if current !== null && level <= current}
+                {#if isRankReached(level, current)}
                   <span aria-hidden="true" class="font-bold text-success">✓</span><span
                     class="sr-only">{$tr("syndicates.reached")}</span
                   >
@@ -120,7 +120,7 @@
                     >{/if}
                   {#if threshold !== null}<span
                       class="text-xs tabular-nums {level < 0 ? 'text-danger' : 'text-text-muted'}"
-                      >{$tr("dailies.standing", {
+                      >{$tr("syndicates.standingToReach", {
                         amount: threshold.toLocaleString($locale),
                       })}</span
                     >{/if}

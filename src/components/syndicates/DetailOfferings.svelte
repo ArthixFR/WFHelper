@@ -8,6 +8,7 @@
     filterOfferings,
     groupOfferingsByRank,
     isOwned,
+    OFFERING_CATEGORY_LABELS,
     offeringTypeCounts,
   } from "../../lib/syndicates/detail.js";
   import type { SyndicateCard } from "../../lib/syndicates/overview.js";
@@ -114,7 +115,7 @@
           aria-pressed={type === category}
           onclick={() => (type = category)}
         >
-          {$tr(`syndicates.category.${category}`)} ({counts[category]})
+          {$tr(OFFERING_CATEGORY_LABELS[category])} ({counts[category]})
         </button>
       {/if}
     {/each}
@@ -155,7 +156,10 @@
           {/if}
         </h3>
       {/if}
-      <div class="syndicate-wares" class:opacity-70={group.locked}>
+      <div
+        class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-2"
+        class:opacity-70={group.locked}
+      >
         {#each group.items as item}
           <OfferingRow {item} />
         {/each}

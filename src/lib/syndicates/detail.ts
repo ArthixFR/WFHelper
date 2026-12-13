@@ -10,6 +10,7 @@ import type {
   SyndicateOfferingCategory,
   SyndicateTradeIn,
   SyndicateVendor,
+  SyndicateVendorGroup,
   SyndicateWikiData,
   SyndicateWikiEntry,
   SyndicateWikiRank,
@@ -37,6 +38,10 @@ export function detailSections(
   if (entry.offerings.length) sections.push("offerings");
   if (vendors.some((vendor) => vendor.syndicateTag === entry.tag)) sections.push("vendor");
   return sections;
+}
+
+export function isRankReached(level: number, playerRank: number | null): boolean {
+  return playerRank !== null && playerRank >= 0 && level >= 0 && level <= playerRank;
 }
 
 export function rankLadder(
@@ -227,6 +232,12 @@ export function vendorCurrencies(vendor: SyndicateVendor) {
   return [...new Map(prices.map((price) => [price.itemType, price])).values()];
 }
 
+export function vendorCycleCount({ cadence, offeredPerCycle, items }: SyndicateVendorGroup) {
+  return cadence.kind === "rotating" && offeredPerCycle !== null && offeredPerCycle < items.length
+    ? offeredPerCycle
+    : null;
+}
+
 export function vendorGroupTiming(cadence: VendorCadence, nowMs: number) {
   if (cadence.kind === "static") return { kind: "static" } as const;
   return {
@@ -266,3 +277,13 @@ const alignments = new Map([
 export function alignmentOf(tag: string) {
   return alignments.get(tag) ?? null;
 }
+
+// Mods and Resources reuse the app's existing labels (the i18n tests forbid twins).
+export const OFFERING_CATEGORY_LABELS: Record<SyndicateOfferingCategory, MessageKey> = {
+  mods: "inventory.tab.mods",
+  weapons: "syndicates.category.weapons",
+  blueprints: "syndicates.category.blueprints",
+  cosmetics: "syndicates.category.cosmetics",
+  resources: "nav.resources",
+  other: "syndicates.category.other",
+};

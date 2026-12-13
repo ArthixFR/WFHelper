@@ -15,12 +15,14 @@ import {
   filterOfferings,
   groupOfferingsByRank,
   isOwned,
+  isRankReached,
   offeringTypeCounts,
   ownedCount,
   rankLadder,
   tradeInRows,
   tradeInTotal,
   vendorCurrencies,
+  vendorCycleCount,
   vendorGroupTiming,
   vendorsFor,
 } from "../../../../src/lib/syndicates/detail.js";
@@ -278,6 +280,21 @@ it("lists each currency once across groups and reads its inventory balance", () 
   expect(currencies.map((price) => ownedCount(inventory, price.itemType))).toEqual([70, 0]);
 });
 
+it("shows a cycle count only when a rotating group offers part of its pool", () => {
+  const item = { ...mod, quantity: 1, purchaseLimit: null, prices: [] };
+  const group = {
+    id: "pool",
+    cadence: { kind: "rotating", periodHours: 8, anchor: null } as const,
+    offeredPerCycle: 1,
+    items: [item, { ...item, itemType: free.itemType }],
+  };
+  expect(vendorCycleCount(group)).toBe(1);
+  expect(vendorCycleCount({ ...group, cadence: { kind: "static" } })).toBeNull();
+  for (const offeredPerCycle of [null, 2, 3]) {
+    expect(vendorCycleCount({ ...group, offeredPerCycle })).toBeNull();
+  }
+});
+
 it("distinguishes static, unanchored, and strictly future weekly rotations", () => {
   const fixed = { kind: "static" } as const;
   expect(vendorGroupTiming(fixed, now)).toEqual(fixed);
@@ -354,6 +371,15 @@ describe("rank ladder", () => {
       sigilFallbackUrl: null,
     })),
   };
+  it.each([
+    { current: 3, reached: [0, 1, 2, 3] },
+    { current: 0, reached: [0] },
+    { current: -1, reached: [] },
+    { current: null, reached: [] },
+  ])("marks $reached as reached at player rank $current", ({ current, reached }) => {
+    const levels = rankLadder(aligned, meta, null, undefined).map((row) => row.rank.level);
+    expect(levels.filter((level) => isRankReached(level, current))).toEqual(reached);
+  });
   it("shows band widths and recovery costs even in wiki mode", () => {
     const rows = rankLadder(aligned, meta, null, 3);
     expect(rows.map((row) => row.rank.level)).toEqual([-2, -1, 0, 1, 2, 3, 4, 5]);

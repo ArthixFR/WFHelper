@@ -2,11 +2,12 @@
   import type { SyndicateWikiData } from "../../../config/shared/syndicateWikiTypes.js";
   import { locale, tr } from "../../lib/i18n.js";
   import { clockStore } from "../../lib/timers.js";
-  import { timeTo } from "../../lib/format.js";
+  import { formatTimeRemaining } from "../../lib/format.js";
   import {
     cadenceLabel,
     ownedCount,
     vendorCurrencies,
+    vendorCycleCount,
     vendorGroupTiming,
     vendorsFor,
   } from "../../lib/syndicates/detail.js";
@@ -46,11 +47,12 @@
         {#each vendor.groups as group (group.id)}
           {@const label = cadenceLabel(group.cadence)}
           {@const timing = vendorGroupTiming(group.cadence, $clock)}
+          {@const cycleCount = vendorCycleCount(group)}
           <section data-vendor-group={group.id} class="grid gap-2">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span data-vendor-cadence>
                 {#if label.kind === "static"}
-                  {$tr("syndicates.always")}
+                  {$tr("world.nightwaveAlways")}
                 {:else if label.kind === "weekly"}
                   {$tr("syndicates.weekly")}
                 {:else}
@@ -63,7 +65,7 @@
                 {#key timing.cycle}
                   <span role="timer" data-vendor-countdown class="tabular-nums text-accent">
                     {$tr("syndicates.nextRotation", {
-                      time: timeTo(new Date(timing.nextAt), $clock),
+                      time: formatTimeRemaining(new Date(timing.nextAt), $clock),
                     })}
                   </span>
                 {/key}
@@ -75,16 +77,16 @@
                 class="rounded-full border border-border-subtle px-2 py-0.5 font-semibold text-text-primary"
                 >{$tr("syndicates.possibleStock")}</span
               >
-              {#if group.offeredPerCycle !== null}
+              {#if cycleCount !== null}
                 {$tr(
                   timing.kind === "rotating" && timing.periodHours === 168
                     ? "syndicates.perWeek"
                     : "syndicates.perCycle",
-                  { count: group.offeredPerCycle },
+                  { count: cycleCount },
                 )}
               {/if}
             </div>
-            <div class="syndicate-wares">
+            <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-2">
               {#each group.items as item}
                 <OfferingRow {item} />
               {/each}

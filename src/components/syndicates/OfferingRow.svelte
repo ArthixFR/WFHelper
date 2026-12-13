@@ -8,7 +8,7 @@
   import { send } from "../../lib/ipc.js";
   import { buildWikiUrl } from "../../lib/wikiUrl.js";
   import { buildParsedItemFromDb } from "../../lib/parsedItemFromDb.js";
-  import { isOwned } from "../../lib/syndicates/detail.js";
+  import { isOwned, OFFERING_CATEGORY_LABELS } from "../../lib/syndicates/detail.js";
   import { componentOwnership, inventoryData, itemDb } from "../../stores/data.js";
   import { activeItem } from "../../stores/modals.js";
   import ItemImage from "../ItemImage.svelte";
@@ -17,6 +17,8 @@
   const path = $derived(storeItemPath(item.itemType || item.storeItem));
   const entry = $derived($itemDb[path]);
   const owned = $derived(isOwned($inventoryData, item));
+  const standing = $derived(item.standingCost ?? 0);
+  const credits = $derived("creditsCost" in item ? item.creditsCost : 0);
   const glyphs = {
     mods: "M5 3h14v18H5z M8 7h8M8 11h8M8 15h4",
     weapons: "M3 21l5-5m-3-3 6 6m-4-4L17 4l4-1-1 4-11 10",
@@ -37,7 +39,7 @@
   data-offering={item.itemType}
   onclick={open}
   title={entry ? undefined : $tr("wiki.openOnWikiTitle")}
-  class="grid w-full max-w-[43rem] cursor-pointer grid-cols-[40px_minmax(0,1fr)_11rem] items-center gap-3 rounded-[var(--radius-md)] border border-border-subtle bg-bg-surface p-2 text-left text-sm text-text-primary hover:border-accent"
+  class="grid w-full cursor-pointer grid-cols-[40px_minmax(0,1fr)_11rem] items-center gap-3 rounded-[var(--radius-md)] border border-border-subtle bg-bg-surface p-2 text-left text-sm text-text-primary hover:border-accent"
 >
   <span class="flex size-10 items-center justify-center" aria-hidden="true">
     {#if item.iconUrl}
@@ -73,7 +75,7 @@
     </span>
     <span class="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
       {#if "category" in item}
-        {$tr(`syndicates.category.${item.category}`)}
+        {$tr(OFFERING_CATEGORY_LABELS[item.category])}
       {:else}
         {#if item.requiredRank !== null}<span
             >{$tr("browse.rankValue", { value: item.requiredRank })}</span
@@ -101,15 +103,17 @@
         </span>
       {/each}
     {/if}
-    {#if item.standingCost !== null}
-      <span>{$tr("dailies.standing", { amount: item.standingCost.toLocaleString($locale) })}</span>
+    {#if standing > 0}
+      <span>{$tr("dailies.standing", { amount: standing.toLocaleString($locale) })}</span>
     {/if}
-    {#if "creditsCost" in item && item.creditsCost > 0}
-      <span class="text-xs text-text-secondary"
-        >+ {$tr("syndicates.creditPrice", {
-          amount: item.creditsCost.toLocaleString($locale),
-        })}</span
-      >
+    {#if credits > 0}
+      <span class={standing > 0 ? "text-xs text-text-secondary" : undefined}>
+        {standing > 0 ? "+ " : ""}{$tr("syndicates.creditPrice", {
+          amount: credits.toLocaleString($locale),
+        })}
+      </span>
+    {:else if "creditsCost" in item && standing <= 0}
+      <span>{$tr("syndicates.freeOffering")}</span>
     {/if}
   </span>
 </button>
