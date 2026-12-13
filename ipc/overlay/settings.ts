@@ -9,6 +9,7 @@ import {
   isScalableOverlayWindow,
   LEGACY_INTERACTION_HOTKEY,
   normalizeRewardOverlaySeconds,
+  normalizeLootRotationSeconds,
   OVERLAY_WINDOW_KEYS,
   REFERENCE_WARFRAME_UI_SCALE,
   RIVEN_SIMILAR_MIN_MATCH_OPTIONS,
@@ -298,6 +299,15 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
       tradeNotificationOverlayEnabled,
       rivenOverlayEnabled: booleanSetting("rivenOverlayEnabled"),
       arbiSummaryOverlayEnabled: booleanSetting("arbiSummaryOverlayEnabled"),
+      lootRotationOverlayEnabled: booleanSetting("lootRotationOverlayEnabled"),
+      lootRotationStartSeconds: normalizeLootRotationSeconds(
+        candidate.lootRotationStartSeconds,
+        normalizeLootRotationSeconds(defaults.lootRotationStartSeconds, 30),
+      ),
+      lootRotationRotationSeconds: normalizeLootRotationSeconds(
+        candidate.lootRotationRotationSeconds,
+        normalizeLootRotationSeconds(defaults.lootRotationRotationSeconds, 45),
+      ),
       arbiTrackingEnabled: booleanSetting("arbiTrackingEnabled"),
       missionTrackingEnabled: booleanSetting("missionTrackingEnabled"),
       autoInventorySyncEnabled: booleanSetting("autoInventorySyncEnabled"),

@@ -4,6 +4,7 @@
     getOverlayDescriptor,
     type OverlayLayoutKind,
   } from "../../config/shared/overlayLayout.js";
+  import { LOOT_ROTATION_SECONDS_MAX } from "../../config/runtime/overlaySettings.js";
   import { onDestroy, onMount, tick } from "svelte";
   import {
     overlaySettings,
@@ -253,6 +254,7 @@
     { key: "rivenLeft", labelKey: "settings.overlayScaleRivenLeft" },
     { key: "rivenRight", labelKey: "settings.overlayScaleRivenRight" },
     { key: "arbiSummary", labelKey: "settings.overlayScaleArbiSummary" },
+    { key: "lootRotation", labelKey: "settings.overlayScaleLootRotation" },
   ];
   let windowScales: Partial<Record<OverlayWindowKey, number>> = {};
   let rewardEditorOpen = false;
@@ -311,6 +313,9 @@
     "rivenOverlayEnabled",
     "rivenSimilarAuctionsShown",
     "arbiSummaryOverlayEnabled",
+    "lootRotationOverlayEnabled",
+    "lootRotationStartSeconds",
+    "lootRotationRotationSeconds",
     "arbiTrackingEnabled",
     "missionTrackingEnabled",
     "autoInventorySyncEnabled",
@@ -366,6 +371,28 @@
       key: "arbiSummaryOverlayEnabled",
       labelKey: "settings.arbiSummaryOverlay",
       dataSetting: "arbiSummaryOverlay",
+    },
+    {
+      key: "lootRotationOverlayEnabled",
+      labelKey: "settings.lootRotationOverlay",
+      dataSetting: "lootRotationOverlay",
+    },
+  ];
+
+  const LOOT_ROTATION_SECONDS_ROWS: Array<{
+    key: "lootRotationStartSeconds" | "lootRotationRotationSeconds";
+    labelKey: MessageKey;
+    dataSetting: string;
+  }> = [
+    {
+      key: "lootRotationStartSeconds",
+      labelKey: "settings.lootRotationStartSeconds",
+      dataSetting: "loot-rotation-start-seconds",
+    },
+    {
+      key: "lootRotationRotationSeconds",
+      labelKey: "settings.lootRotationRotationSeconds",
+      dataSetting: "loot-rotation-rotation-seconds",
     },
   ];
 
@@ -1291,6 +1318,25 @@
               {#each OVERLAY_TOGGLE_ROWS as row (row.key)}
                 <SettingsRow label={$tr(row.labelKey)} dataSetting={row.dataSetting}>
                   <input type="checkbox" bind:checked={form[row.key]} on:change={autoSave} />
+                </SettingsRow>
+              {/each}
+              {#each LOOT_ROTATION_SECONDS_ROWS as row (row.key)}
+                <SettingsRow
+                  label={$tr(row.labelKey)}
+                  hint={$tr("settings.lootRotationSecondsHint")}
+                  dataSetting={row.dataSetting}
+                  inputRow
+                >
+                  <input
+                    type="number"
+                    min="0"
+                    max={LOOT_ROTATION_SECONDS_MAX}
+                    step="1"
+                    bind:value={form[row.key]}
+                    on:change={autoSave}
+                    disabled={!form.lootRotationOverlayEnabled}
+                    class="settings-input"
+                  />
                 </SettingsRow>
               {/each}
             </div>

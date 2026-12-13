@@ -47,6 +47,8 @@ function liveWindow(kind: OverlayLayoutKind) {
       return ctx.arbiSummaryWindow;
     case "tradeNotification":
       return ctx.tradeNotificationWindow;
+    case "lootRotation":
+      return ctx.lootRotationWindow;
   }
 }
 

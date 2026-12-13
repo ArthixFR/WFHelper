@@ -197,6 +197,25 @@ describe("overlay settings controller", () => {
     ).toBe(10);
   });
 
+  it("keeps both loot card durations within range, with 0 meaning until the next card", () => {
+    const { controller } = buildController();
+    const normalized = (raw: Record<string, unknown>) => {
+      const settings = controller.normalizeOverlaySettings(raw);
+      return [settings.lootRotationStartSeconds, settings.lootRotationRotationSeconds];
+    };
+
+    expect(normalized({})).toEqual([30, 45]);
+    expect(normalized({ lootRotationStartSeconds: 2, lootRotationRotationSeconds: 999 })).toEqual([
+      5, 300,
+    ]);
+    expect(normalized({ lootRotationStartSeconds: 0, lootRotationRotationSeconds: "-4" })).toEqual([
+      0, 0,
+    ]);
+    expect(
+      normalized({ lootRotationStartSeconds: "abc", lootRotationRotationSeconds: 61.6 }),
+    ).toEqual([30, 62]);
+  });
+
   it("clamps the trade notification duration to a usable range", () => {
     const { controller } = buildController();
 

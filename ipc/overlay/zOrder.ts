@@ -15,6 +15,7 @@ function overlayWindows(): OverlayWindow[] {
     ctx.rivenOverlayLeftWindow,
     ctx.rivenOverlayRightWindow,
     ctx.arbiSummaryWindow,
+    ctx.lootRotationWindow,
     ctx.tradeNotificationWindow,
     ctx.appOverlayWindow,
   ].filter((win): win is OverlayWindow => !!win && !win.isDestroyed());

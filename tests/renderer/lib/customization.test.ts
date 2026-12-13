@@ -12,6 +12,7 @@ import {
   exportCustomization,
   parseCustomization,
 } from "../../../src/lib/customization.js";
+import { OVERLAY_LAYOUT_KINDS } from "../../../config/shared/overlayLayout.js";
 import { registerSections } from "../../../src/lib/layout/registry.js";
 import { customCss } from "../../../src/stores/customCss.js";
 import { inventoryViewMode } from "../../../src/stores/inventoryViewMode.js";
@@ -118,7 +119,9 @@ describe("portable customization", () => {
     expect(parsed.overlays).not.toHaveProperty("overlayScale");
     expect(parsed.overlays.overlayWindowScales.reward).toBe(1.2);
     expect(parsed.overlays.overlayWindowScales.planner).toBe(1.5);
-    expect(Object.keys(parsed.overlays.overlayLayouts ?? {})).toHaveLength(6);
+    expect(Object.keys(parsed.overlays.overlayLayouts ?? {})).toHaveLength(
+      OVERLAY_LAYOUT_KINDS.length,
+    );
     expect(parsed.overlays.rewardLayout?.fields.rarity?.hidden).toBe(true);
     const polluted = JSON.stringify(raw).replace(
       '"filterLayout":{}',

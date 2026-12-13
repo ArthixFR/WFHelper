@@ -80,4 +80,26 @@ describe("DebugLineGate", () => {
     ).toBe(false);
     expect(gate.wants(weaponLoad, 3000)).toBe(false);
   });
+
+  // Real lines from a disruption run: without these the loot card never saw a mission.
+  it("forwards the mission and payout lines the loot rotation card needs", () => {
+    const gate = new DebugLineGate();
+    const lines = [
+      "Script [Info]: ThemedSquadOverlay.lua: Pending mission: ClanNode16",
+      "Script [Info]: ThemedSquadOverlay.lua: Mission name: Ur (Uranus)",
+      'Sys [Info]: Client loaded {"name":"SolNode239_Hard"} with MissionInfo:',
+      "Sys [Info]: Created /Lotus/Interface/DefenseReward.swf",
+      "Script [Info]: SurvivalReward.lua: RewardUtilities: Gave reward tier 1",
+      "Script [Info]: SurvivalMission.lua: Survival: Gave reward tier 2 at 600.2478637695312",
+      "Script [Info]: WaveDefend.lua: Defense wave: 4",
+      "Script [Info]: SentientArtifactMission.lua: Disruption: State change: ARTIFACT_ROUND_DONE",
+      "Script [Info]: SentientArtifactMission.lua: Disruption: Total artifacts complete this round: 4",
+      "Script [Info]: SentientArtifactMission.lua: Disruption: Completed defense for artifact 3",
+    ];
+    expect(lines.filter((line) => !gate.wants(line, 0))).toEqual([]);
+    expect(
+      gate.wants("Script [Info]: SentientArtifactMission.lua: TEST: Corpus Infestation", 0),
+    ).toBe(false);
+  });
+
 });

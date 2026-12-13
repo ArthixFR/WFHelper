@@ -26,6 +26,7 @@ export const OVERLAY_WINDOW_KEYS = [
   "rivenRight",
   "arbiSummary",
   "tradeNotification",
+  "lootRotation",
 ] as const;
 export type OverlayWindowKey = (typeof OVERLAY_WINDOW_KEYS)[number];
 
@@ -104,6 +105,12 @@ export interface OverlaySettings {
   tradeNotificationOverlayEnabled: boolean;
   rivenOverlayEnabled: boolean;
   arbiSummaryOverlayEnabled: boolean;
+  /** Endless missions: the next rotation's loot table, shown at each payout. */
+  lootRotationOverlayEnabled: boolean;
+  /** Seconds the mission-start loot card stays up; 0 keeps it until the next card. */
+  lootRotationStartSeconds: number;
+  /** Seconds the card stays up after a rotation; 0 keeps it until the next card. */
+  lootRotationRotationSeconds: number;
   arbiTrackingEnabled: boolean;
   /** Read the game's resident inventory after each mission; a missing key is off. */
   missionTrackingEnabled: boolean;
@@ -198,6 +205,9 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   tradeNotificationOverlayEnabled: true,
   rivenOverlayEnabled: true,
   arbiSummaryOverlayEnabled: true,
+  lootRotationOverlayEnabled: true,
+  lootRotationStartSeconds: 30,
+  lootRotationRotationSeconds: 45,
   arbiTrackingEnabled: true,
   missionTrackingEnabled: false,
   autoInventorySyncEnabled: true,
@@ -233,6 +243,22 @@ export function normalizeRewardOverlaySeconds(value: unknown): number {
   );
 }
 
+export const LOOT_ROTATION_SECONDS_MIN = 5;
+// A survival rotation lasts five minutes, so a card can stay up until the next one.
+export const LOOT_ROTATION_SECONDS_MAX = 300;
+
+/** 0 (until the next card or the mission end) or whole seconds within the bounds;
+ *  anything unreadable falls back to the given default. */
+export function normalizeLootRotationSeconds(value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === "") return fallback;
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds)) return fallback;
+  if (seconds <= 0) return 0;
+  return Math.round(
+    Math.min(LOOT_ROTATION_SECONDS_MAX, Math.max(LOOT_ROTATION_SECONDS_MIN, seconds)),
+  );
+}
+
 // Migrate the old default because its global grab steals the standard tab shortcut.
 export const LEGACY_INTERACTION_HOTKEY = "Control+Tab";
 
@@ -241,7 +267,8 @@ type OverlayToggleKey =
   | "relicRecommendationOverlayEnabled"
   | "tradeNotificationOverlayEnabled"
   | "rivenOverlayEnabled"
-  | "arbiSummaryOverlayEnabled";
+  | "arbiSummaryOverlayEnabled"
+  | "lootRotationOverlayEnabled";
 
 type OverlayToggleSettings = Partial<Pick<OverlaySettings, OverlayToggleKey>> | null | undefined;
 
@@ -260,6 +287,8 @@ export const isRivenOverlayEnabled = (s: OverlayToggleSettings) =>
   isOverlayToggleEnabled(s, "rivenOverlayEnabled");
 export const isArbiSummaryOverlayEnabled = (s: OverlayToggleSettings) =>
   isOverlayToggleEnabled(s, "arbiSummaryOverlayEnabled");
+export const isLootRotationOverlayEnabled = (s: OverlayToggleSettings) =>
+  isOverlayToggleEnabled(s, "lootRotationOverlayEnabled");
 
 /** The mode a reward, planner or riven overlay opens in, and returns to once closed. */
 export function overlaysStartInteractive(

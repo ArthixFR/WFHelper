@@ -18,6 +18,9 @@ const TRADE_NOTIFICATION_RENDERER_SUFFIX = normalizePathForCompare(
   "renderer/trade-notification.html",
 );
 const ARBI_SUMMARY_RENDERER_SUFFIX = normalizePathForCompare("renderer/arbi-overlay.html");
+const LOOT_ROTATION_RENDERER_SUFFIX = normalizePathForCompare(
+  "renderer/loot-rotation-overlay.html",
+);
 
 type IpcEventLike = {
   sender?: {
@@ -149,6 +152,7 @@ function overlayWindowCandidates(): BrowserWindowCandidate[] {
     { win: ctx.rivenOverlayLeftWindow, suffix: RIVEN_OVERLAY_RENDERER_SUFFIX },
     { win: ctx.rivenOverlayRightWindow, suffix: RIVEN_OVERLAY_RENDERER_SUFFIX },
     { win: ctx.arbiSummaryWindow, suffix: ARBI_SUMMARY_RENDERER_SUFFIX },
+    { win: ctx.lootRotationWindow, suffix: LOOT_ROTATION_RENDERER_SUFFIX },
   ];
 }
 
@@ -177,6 +181,19 @@ function assertArbiSummarySender(event: IpcEventLike, _channel: string): void {
         }
       : null,
     ARBI_SUMMARY_RENDERER_SUFFIX,
+  );
+}
+
+function assertLootRotationSender(event: IpcEventLike, _channel: string): void {
+  assertWindowSender(
+    event,
+    ctx.lootRotationWindow
+      ? {
+          isDestroyed: () => ctx.lootRotationWindow?.isDestroyed() ?? true,
+          webContents: { id: ctx.lootRotationWindow.webContents.id },
+        }
+      : null,
+    LOOT_ROTATION_RENDERER_SUFFIX,
   );
 }
 
@@ -326,6 +343,7 @@ export {
   assertRivenOverlayRendererSender,
   assertTradeNotificationSender,
   assertArbiSummarySender,
+  assertLootRotationSender,
   assertAppOverlaySender,
   assertAuthorizedSender,
   isAuthorizedSender,

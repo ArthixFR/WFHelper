@@ -141,4 +141,5 @@ export const SETUP_OVERLAY_BG_URLS: Record<string, string> = {
   riven: new URL("../../assets/setup/overlay-demo-riven.jpg", import.meta.url).href,
   arbiSummary: new URL("../../assets/setup/overlay-demo-arbi.jpg", import.meta.url).href,
   tradeNotification: SETUP_PLANNER_BG_URL,
+  lootRotation: SETUP_PLANNER_BG_URL,
 };

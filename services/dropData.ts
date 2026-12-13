@@ -280,6 +280,74 @@ function setServedRows(upstream: DropRow[]): void {
     (source) => !upstream.some((row) => row.item === source.item && row.place === source.place),
   );
   rows = [...upstream, ...loadDojoRows(), ...supplementary];
+  missionIndex = null;
+}
+
+// mission tables
+
+export type DropRotation = "A" | "B" | "C";
+export type RotationTable = Record<DropRotation, DropRow[]>;
+
+/** A node's mission rewards: per rotation for endless and multi-stage modes, a
+ *  single list for the rest. */
+export interface MissionDropTable {
+  rotations: RotationTable | null;
+  single: DropRow[];
+}
+
+/** Place without its rotation suffix -> its table; "mot (void)" or "arbitrations". */
+let missionIndex: Map<string, MissionDropTable> | null = null;
+const ROTATION_SUFFIX = /^(.*), Rotation ([ABC])$/;
+
+function placeKey(place: string): string {
+  return place.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function byChance(a: DropRow, b: DropRow): number {
+  return (b.chance ?? 0) - (a.chance ?? 0) || a.item.localeCompare(b.item);
+}
+
+function getMissionIndex(): Map<string, MissionDropTable> {
+  if (missionIndex) return missionIndex;
+  const index = new Map<string, MissionDropTable>();
+  const tableFor = (key: string): MissionDropTable => {
+    let table = index.get(key);
+    if (!table) {
+      table = { rotations: null, single: [] };
+      index.set(key, table);
+    }
+    return table;
+  };
+  for (const row of rows) {
+    if (row.kind !== "mission") continue;
+    const match = ROTATION_SUFFIX.exec(row.place);
+    if (match) {
+      const table = tableFor(placeKey(match[1]));
+      table.rotations ??= { A: [], B: [], C: [] };
+      table.rotations[match[2] as DropRotation].push(row);
+    } else {
+      tableFor(placeKey(row.place)).single.push(row);
+    }
+  }
+  for (const table of index.values()) {
+    table.single.sort(byChance);
+    if (table.rotations) for (const list of Object.values(table.rotations)) list.sort(byChance);
+  }
+  missionIndex = index;
+  return index;
+}
+
+/** The first candidate place ("Mot (Void)", "Arbitrations") with mission rows, best chance first. */
+export function missionDropTable(
+  candidates: ReadonlyArray<string | null | undefined>,
+): { place: string; table: MissionDropTable } | null {
+  const index = getMissionIndex();
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const table = index.get(placeKey(candidate));
+    if (table) return { place: candidate, table };
+  }
+  return null;
 }
 
 const RELIC_ITEM = /^(Lith|Meso|Neo|Axi|Requiem) \S+ Relic$/;
@@ -430,4 +498,5 @@ export function flattenForTest(data: unknown): DropRow[] {
 export function setRowsForTest(testRows: DropRow[]): void {
   rows = testRows;
   loadedHash = "test";
+  missionIndex = null;
 }

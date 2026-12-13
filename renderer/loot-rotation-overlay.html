@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none';"
+    />
+    <title data-i18n="overlay.loot.title">Mission Rewards</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="loot-rotation-overlay.css" />
+    <link rel="stylesheet" href="overlay-layout.css" />
+  </head>
+  <body>
+    <div id="panel">
+      <div id="header">
+        <div id="header-left">
+          <div id="panel-label" data-reward-field="panelLabel" data-i18n="overlay.loot.title">
+            Mission Rewards
+          </div>
+          <div id="node" data-reward-field="node">&mdash;</div>
+          <div id="meta" data-reward-field="missionType"></div>
+        </div>
+        <button
+          id="btn-close"
+          data-reward-field="closeButton"
+          data-i18n-title="common.dismiss"
+          title="Dismiss"
+        >
+          &times;
+        </button>
+      </div>
+      <div id="rotation-done" data-reward-field="rotationDone"></div>
+      <div id="round-map" data-reward-field="roundMap"></div>
+      <div id="next-head">
+        <span id="next-rotation" data-reward-field="nextRotation"></span>
+        <span id="next-milestone" data-reward-field="nextMilestone"></span>
+      </div>
+      <div id="sections"></div>
+      <div id="empty" hidden data-reward-field="emptyText" data-i18n="overlay.loot.noTable">
+        No drop table found for this node
+      </div>
+      <div id="footer">
+        <span id="hint" data-reward-field="dragHint"></span>
+      </div>
+    </div>
+    <script src="reward-editor-bridge.js"></script>
+    <script src="overlay-drag.js"></script>
+    <script src="overlay-theme.js"></script>
+    <script src="overlay-i18n.js"></script>
+    <script src="reward-layout.js"></script>
+    <script src="loot-rotation-overlay.js"></script>
+  </body>
+</html>

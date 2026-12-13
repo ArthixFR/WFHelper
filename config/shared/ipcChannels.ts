@@ -207,6 +207,10 @@ export const ARBI_SUMMARY_DATA = "arbi-summary-data";
 export const ARBI_SUMMARY_READY = "arbi-summary-ready";
 export const ARBI_SUMMARY_CLOSE = "arbi-summary-close";
 export const ARBI_SUMMARY_OPEN_DETAILS = "arbi-summary-open-details";
+export const LOOT_ROTATION_DATA = "loot-rotation-data";
+export const LOOT_ROTATION_READY = "loot-rotation-ready";
+export const LOOT_ROTATION_CLOSE = "loot-rotation-close";
+export const LOOT_ROTATION_INTERACTION = "loot-rotation-interaction";
 
 export const PT_GET_RUNS = "pt:get-runs";
 export const PT_REFRESH_RUNS = "pt:refresh-runs";

@@ -35,7 +35,7 @@
   type PlacementRect = { x: number; y: number; width: number; height: number };
 
   const overlayPlacementSteps: Array<{
-    key: "reward" | "planner" | "riven" | "arbiSummary" | "tradeNotification";
+    key: "reward" | "planner" | "riven" | "arbiSummary" | "tradeNotification" | "lootRotation";
     dummies: OverlayWindowKey[];
     titleKey: MessageKey;
     textKey: MessageKey;
@@ -70,6 +70,12 @@
       titleKey: "settings.tradeDetectedOverlay",
       textKey: "setup.overlay.trade.text",
     },
+    {
+      key: "lootRotation",
+      dummies: ["lootRotation"],
+      titleKey: "overlay.loot.title",
+      textKey: "setup.overlay.lootRotation.text",
+    },
   ];
 
   const dummyLabelKeys: Record<OverlayWindowKey, MessageKey> = {
@@ -79,6 +85,7 @@
     rivenRight: "setup.dummy.rivenRightLabel",
     arbiSummary: "common.arbitrationSummary",
     tradeNotification: "settings.tradeDetectedOverlay",
+    lootRotation: "overlay.loot.title",
   };
 
   let overlayStepIndex = $state(0);

@@ -24,6 +24,21 @@ const FILTER_SUBSTRINGS_LOWER = [
   "topmenu.lua: abort:", // mission abort
   "syncautopopulatedconsumables for mission", // mission type and node
   "onstatestarted, mission type=", // mission type
+  // Loot rotation card: mission start, then each payout, as it happens.
+  "themedsquadoverlay.lua: mission name:",
+  "themedsquadoverlay.lua: pending mission:",
+  "mapredux.lua: confirm sector",
+  "set squad mission",
+  "client loaded {",
+  "client joining mission in-progress",
+  "defensereward.swf",
+  "rewardutilities: gave reward tier",
+  "survival: gave reward tier",
+  "wavedefend.lua: defense wave:",
+  "disruption: state change",
+  "disruption: total artifacts complete this round",
+  "completed defense for artifact",
+  "endless mission reward given",
 ] as const;
 
 // Match eeLogMonitor's picker cooldown because the game repeats these lines.

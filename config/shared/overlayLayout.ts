@@ -7,6 +7,7 @@ export const OVERLAY_LAYOUT_KINDS = [
   "rivenRight",
   "arbiSummary",
   "tradeNotification",
+  "lootRotation",
 ] as const;
 export type OverlayLayoutKind = (typeof OVERLAY_LAYOUT_KINDS)[number];
 export interface OverlayFieldStyle {
@@ -62,6 +63,12 @@ export type OverlayEditCommand =
   | { type: "scale"; scale: number }
   | { type: "undo" };
 type OverlayFieldLabelKey =
+  | "overlayEditor.field.rotationDone"
+  | "overlayEditor.field.roundMap"
+  | "overlayEditor.field.nextRotation"
+  | "overlayEditor.field.nextMilestone"
+  | "overlayEditor.field.sectionTitle"
+  | "overlayEditor.field.dropChance"
   | "common.ducats"
   | "common.foundry"
   | "common.mastery"
@@ -163,6 +170,9 @@ type OverlayFieldLabelKey =
   | "rewardEditor.slotLabel"
   | "wiki.col.rarity";
 type OverlayPreviewLabelKey =
+  | "overlayEditor.preview.missionStart"
+  | "overlayEditor.preview.rotation"
+  | "arbi.type.disruption"
   | "overlay.riven.scanning"
   | "overlayEditor.preview.graded"
   | "overlayEditor.preview.long"
@@ -189,7 +199,8 @@ export interface OverlayDescriptor {
     | "setup.dummy.rivenLeftLabel"
     | "setup.dummy.rivenRightLabel"
     | "common.arbitrationSummary"
-    | "settings.tradeDetectedOverlay";
+    | "settings.tradeDetectedOverlay"
+    | "overlay.loot.title";
   kind: OverlayLayoutKind;
   canvas: { width: number; height: number };
   fields: readonly string[];
@@ -351,6 +362,12 @@ const fieldLabelKeys = {
   platinumUnit: "overlayEditor.field.platinumUnit",
   partnerName: "overlayEditor.field.partnerName",
   reputationText: "overlayEditor.field.reputationText",
+  rotationDone: "overlayEditor.field.rotationDone",
+  roundMap: "overlayEditor.field.roundMap",
+  nextRotation: "overlayEditor.field.nextRotation",
+  nextMilestone: "overlayEditor.field.nextMilestone",
+  sectionTitle: "overlayEditor.field.sectionTitle",
+  chance: "overlayEditor.field.dropChance",
 } as const;
 function fieldLabels(fields: readonly string[]): OverlayDescriptor["labels"] {
   const result: OverlayDescriptor["labels"] = {};
@@ -538,6 +555,22 @@ const tradeNotificationFields = [
   "partnerName",
   "reputationText",
 ] as const;
+const lootRotationFields = [
+  "panelLabel",
+  "node",
+  "missionType",
+  "closeButton",
+  "rotationDone",
+  "roundMap",
+  "nextRotation",
+  "nextMilestone",
+  "sectionTitle",
+  "itemName",
+  "platinumValue",
+  "chance",
+  "emptyText",
+  "dragHint",
+] as const;
 const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
   reward: {
     kind: "reward",
@@ -647,6 +680,20 @@ const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
       { value: "swap", key: "overlayEditor.preview.swap" },
       { value: "unmatched", key: "overlayEditor.preview.unmatched" },
       { value: "reputation", key: "overlayEditor.preview.reputation" },
+    ],
+    defaultSelectedField: "itemName",
+    previewCounts: [1],
+  },
+  lootRotation: {
+    kind: "lootRotation",
+    titleKey: "overlay.loot.title",
+    canvas: { width: 340, height: 560 },
+    fields: lootRotationFields,
+    labels: fieldLabels(lootRotationFields),
+    variants: [
+      { value: "rotation", key: "overlayEditor.preview.rotation" },
+      { value: "start", key: "overlayEditor.preview.missionStart" },
+      { value: "disruption", key: "arbi.type.disruption" },
     ],
     defaultSelectedField: "itemName",
     previewCounts: [1],

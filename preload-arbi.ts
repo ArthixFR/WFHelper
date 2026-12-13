@@ -7,6 +7,10 @@ import {
   ARBI_SUMMARY_DATA,
   ARBI_SUMMARY_OPEN_DETAILS,
   ARBI_SUMMARY_READY,
+  LOOT_ROTATION_CLOSE,
+  LOOT_ROTATION_DATA,
+  LOOT_ROTATION_INTERACTION,
+  LOOT_ROTATION_READY,
   OVERLAY_DRAG_MOVE,
   OVERLAY_GET_MESSAGES,
   OVERLAY_GET_THEME_VARS,
@@ -31,6 +35,23 @@ contextBridge.exposeInMainWorld("arbiSummary", {
   getMessages: () => ipcRenderer.invoke(OVERLAY_GET_MESSAGES),
   onData: (cb: (payload: unknown) => void) =>
     onArbiIpc(ARBI_SUMMARY_DATA, (_event: unknown, payload: unknown) => cb(payload)),
+  onThemeVars: (cb: (vars: unknown) => void) =>
+    onArbiIpc(OVERLAY_THEME_VARS, (_event: unknown, vars: unknown) => cb(vars)),
+  onMessages: (cb: (messages: unknown) => void) =>
+    onArbiIpc(OVERLAY_MESSAGES, (_event: unknown, messages: unknown) => cb(messages)),
+});
+
+// The endless-mission loot overlay shares this preload; main checks every sender.
+contextBridge.exposeInMainWorld("lootRotation", {
+  ready: () => ipcRenderer.send(LOOT_ROTATION_READY),
+  close: () => ipcRenderer.send(LOOT_ROTATION_CLOSE),
+  moveBy: (dx: number, dy: number) => ipcRenderer.send(OVERLAY_DRAG_MOVE, { dx, dy }),
+  getThemeVars: () => ipcRenderer.invoke(OVERLAY_GET_THEME_VARS),
+  getMessages: () => ipcRenderer.invoke(OVERLAY_GET_MESSAGES),
+  onData: (cb: (payload: unknown) => void) =>
+    onArbiIpc(LOOT_ROTATION_DATA, (_event: unknown, payload: unknown) => cb(payload)),
+  onInteraction: (cb: (state: unknown) => void) =>
+    onArbiIpc(LOOT_ROTATION_INTERACTION, (_event: unknown, state: unknown) => cb(state)),
   onThemeVars: (cb: (vars: unknown) => void) =>
     onArbiIpc(OVERLAY_THEME_VARS, (_event: unknown, vars: unknown) => cb(vars)),
   onMessages: (cb: (messages: unknown) => void) =>

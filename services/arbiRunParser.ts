@@ -14,7 +14,7 @@ import {
 } from "../config/shared/arbiMath";
 
 export const EE_LOG_LINE_TS = /^[^\d]*(\d+\.\d+)/;
-const MISSION_NAME = /Script \[Info\]: ThemedSquadOverlay\.lua: Mission name: (.*)/;
+export const MISSION_NAME = /Script \[Info\]: ThemedSquadOverlay\.lua: Mission name: (.*)/;
 const SPAM_SKIP = /Game \[Warning\]:|DamagePct/;
 const AGENT_CREATED = /OnAgentCreated/;
 const AGENT_FULL = /OnAgentCreated.*?\/Npc\/(.+?)(\d+)\s+.*?MonitoredTicking\s+(\d+)/;
@@ -22,12 +22,12 @@ const AGENT_NPC_NAME = /\/Npc\/([A-Za-z0-9_]+)/;
 const AGENT_EXCLUDE =
   /(Replicant|RJCrew|petavatar|VoidClone|Turret|Dropship|CatbrowPetAgent|AllyAgent)/i;
 const DRONE = /OnAgentCreated.*?CorpusEliteShieldDroneAgent/;
-const DEFENSE_REWARD = /Sys \[Info\]: Created \/Lotus\/Interface\/DefenseReward\.swf/;
+export const DEFENSE_REWARD = /Sys \[Info\]: Created \/Lotus\/Interface\/DefenseReward\.swf/;
 // Survival rotations pop their own reward UI every 5 minutes.
-const SURVIVAL_REWARD = /Sys \[Info\]: Created \/Lotus\/Interface\/SurvivalReward\.swf/;
+export const SURVIVAL_REWARD = /Sys \[Info\]: Created \/Lotus\/Interface\/SurvivalReward\.swf/;
 const MONITORED_TICKING = /AI \[Info\]: .*?MonitoredTicking (\d+)/;
 const WAVE_START_UNPAUSE = /WaveDefend\.lua: Starting wave (\d+)/;
-const DEFENSE_WAVE = /WaveDefend\.lua: Defense wave: (\d+)/;
+export const DEFENSE_WAVE = /WaveDefend\.lua: Defense wave: (\d+)/;
 const SLEEP_BETWEEN = /WaveDefend\.lua: _SleepBetweenWaves/;
 const SLEEP_BETWEEN_3 = /WaveDefend\.lua: _SleepBetweenWaves\(3\)/;
 // Host-only defense line; the vector after "spawn point:" is the point, not the NPC.
@@ -41,13 +41,13 @@ const TERRITORY = /Script \[Info\]: TerritoryMission\.lua/;
 const TERRITORY_START = /TerritoryMission\.lua: .*(control|captured)/i;
 
 // _EliteAlert on a squad mission sector is locale-independent and precedes the mission name.
-const PENDING_SECTOR_PLAIN =
+export const PENDING_SECTOR_PLAIN =
   /(?:ThemedSquadOverlay\.lua: Pending mission:|MapRedux\.lua: Confirm sector) (\S+)/;
-const PENDING_SECTOR_JSON = /Set squad mission.*?"name":"([^"]+)"/;
+export const PENDING_SECTOR_JSON = /Set squad mission.*?"name":"([^"]+)"/;
 const ELITE_SECTOR = /^(SolNode\d+)_EliteAlert$/;
 // Mid-mission joins omit "Mission name", so either client-load marker can start the run.
 // The engine mission type arrives afterward.
-const CLIENT_MISSION_JOIN =
+export const CLIENT_MISSION_JOIN =
   /Client (?:joining mission in-progress|loaded)[^{]*\{"name":"([^"]+)"\}/;
 const CACHED_MISSION_NAME = /ThemedSquadOverlay\.lua: Cached mission name=(.+) \((SolNode\d+)\)/;
 
@@ -61,8 +61,8 @@ const LOADOUT_LOADED = /Game \[Info\]: (.+?) loadout loader finished/;
 
 // Confirmed abort and EOM inventory commit are reliable run ends.
 // EndOfMatch initialization repeats mid-mission and is unsafe here.
-const ABORT_CONFIRMED = /TopMenu\.lua: Abort:/;
-const EOM_COMMIT = /Sys \[Info\]: EOM missionLocationUnlocked=/;
+export const ABORT_CONFIRMED = /TopMenu\.lua: Abort:/;
+export const EOM_COMMIT = /Sys \[Info\]: EOM missionLocationUnlocked=/;
 
 /** Decorative agents that never tick are excluded, except these. */
 const FORCED_VALID_AGENTS = new Set(["CorpusEliteShieldDroneAgent"]);
@@ -75,7 +75,7 @@ const MIRROR_DEFENSE_NODES = ["munio", "tyana"];
 // the only reliable rotation marker here - SurvivalReward.swf fires constantly.
 const DISRUPTION_ROUND_START =
   /SentientArtifactMission\.lua: Disruption: State change: ARTIFACT_ROUND$/;
-const DISRUPTION_ROUND_DONE =
+export const DISRUPTION_ROUND_DONE =
   /SentientArtifactMission\.lua: Disruption: State change: ARTIFACT_ROUND_DONE/;
 const DISRUPTION_CONDUITS_PER_ROUND = 4;
 

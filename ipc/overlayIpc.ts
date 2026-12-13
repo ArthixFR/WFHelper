@@ -32,6 +32,7 @@ import { configureWarframeLifecycle } from "../services/warframeLifecycle";
 import * as rivenOverlayIpc from "./rivenOverlayIpc";
 import * as rewardOverlayIpc from "./rewardOverlayIpc";
 import * as arbiOverlayIpc from "./arbiOverlayIpc";
+import * as lootRotationOverlayIpc from "./lootRotationOverlayIpc";
 import * as arbiRunTracker from "../services/arbiRunTracker";
 import * as ptRunTracker from "../services/profitTakerTracker";
 import * as missionRewards from "../services/missionRewards";
@@ -41,6 +42,7 @@ import { setOcrDebugDumpsEnabled } from "../services/rewardScanDebug";
 import { applyMainWindowZoom } from "./mainWindowZoom";
 import {
   isArbiSummaryOverlayEnabled,
+  isLootRotationOverlayEnabled,
   isRelicRecommendationOverlayEnabled,
   isRelicRewardsOverlayEnabled,
   isRivenOverlayEnabled,
@@ -251,6 +253,7 @@ function broadcastToOpenOverlays(channel: string, payload: unknown): void {
   rewardOverlayIpc.rewardWindowsController.sendOverlayEvent(channel, payload);
   rewardOverlayIpc.plannerWindowsController.sendOverlayEvent(channel, payload);
   arbiOverlayIpc.arbiSummaryWindowsController.sendOverlayEvent(channel, payload);
+  lootRotationOverlayIpc.sendToLootRotationWindow(channel, payload);
   rivenOverlayIpc.forEachRivenWindow((win) => win.webContents.send(channel, payload));
   const toast = ctx.tradeNotificationWindow;
   if (toast && !toast.isDestroyed()) toast.webContents.send(channel, payload);
@@ -307,6 +310,7 @@ const settingsController = createOverlaySettingsController({
 rewardOverlayIpc.configureOverlaySettingsPersistence(settingsController.saveOverlaySettings);
 rivenOverlayIpc.configureOverlaySettingsPersistence(settingsController.saveOverlaySettings);
 arbiOverlayIpc.configureOverlaySettingsPersistence(settingsController.saveOverlaySettings);
+lootRotationOverlayIpc.configureOverlaySettingsPersistence(settingsController.saveOverlaySettings);
 
 function onRelicSelectionTrigger(source: string): void {
   rewardOverlayIpc.onRelicSelectionTrigger(
@@ -344,6 +348,10 @@ function applyOverlayAvailabilitySettings(previousSettings: OverlaySettings): vo
 
   if (!isArbiSummaryOverlayEnabled(ctx.overlaySettings)) {
     arbiOverlayIpc.arbiSummaryWindowsController.hideOverlayWindow();
+  }
+
+  if (!isLootRotationOverlayEnabled(ctx.overlaySettings)) {
+    lootRotationOverlayIpc.hideLootRotation("settings");
   }
 
   if (!ctx.overlaySettings.appOverlayHotkeyEnabled) hideAppOverlay("settings");
@@ -419,6 +427,7 @@ function register(): void {
           rewardOverlayIpc.plannerWindowsController.getAnchorMeta(),
         );
       else if (kind === "arbiSummary") arbiOverlayIpc.positionArbiSummaryWindow();
+      else if (kind === "lootRotation") lootRotationOverlayIpc.positionLootRotationWindow();
       else if (kind === "rivenLeft" || kind === "rivenRight")
         rivenOverlayIpc.positionRivenOverlayWindows();
     },
@@ -428,6 +437,7 @@ function register(): void {
       if (kind === "planner")
         return rewardOverlayIpc.plannerWindowsController.getOverlayBoundsForActiveDisplay();
       if (kind === "arbiSummary") return arbiOverlayIpc.getArbiSummaryPlacementRect();
+      if (kind === "lootRotation") return lootRotationOverlayIpc.getLootRotationPlacementRect();
       if (kind === "rivenLeft") return rivenOverlayIpc.getRivenPlacementRects().left;
       if (kind === "rivenRight") return rivenOverlayIpc.getRivenPlacementRects().right;
       return null;
@@ -436,6 +446,7 @@ function register(): void {
   rivenOverlayIpc.register();
   rewardOverlayIpc.register(pushOverlayThemeVars);
   arbiOverlayIpc.register();
+  lootRotationOverlayIpc.register();
   registerAppOverlay();
 
   handleAuthorized(OVERLAY_GET_SETTINGS, assertMainRendererSender, async () => {
@@ -588,6 +599,10 @@ function register(): void {
           scale: userScale("arbiSummary"),
         },
         tradeNotification: { ...rel(getTradeNotificationPlacementRect()), scale: 1 },
+        lootRotation: {
+          ...rel(lootRotationOverlayIpc.getLootRotationPlacementRect()),
+          scale: userScale("lootRotation"),
+        },
       },
     };
   });
@@ -656,6 +671,8 @@ function register(): void {
         );
       } else if (key === "rivenLeft" || key === "rivenRight") {
         rivenOverlayIpc.positionRivenOverlayWindows();
+      } else if (key === "lootRotation") {
+        lootRotationOverlayIpc.positionLootRotationWindow();
       } else {
         arbiOverlayIpc.positionArbiSummaryWindow();
       }
