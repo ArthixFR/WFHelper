@@ -725,3 +725,14 @@ describe("window saturation", () => {
     expect(pct[1]).toBeCloseTo(50, 6);
   });
 });
+
+describe("localized mission names", () => {
+  it("drops the arbitration suffix whatever the game language", () => {
+    const parser = createArbiParser();
+    parser.feedLine(
+      "10.000 Script [Info]: ThemedSquadOverlay.lua: Pending mission: SolNode23_EliteAlert",
+    );
+    const event = parser.feedLine(missionLine(46, "Cytherean (Vénus) - Arbitrage"));
+    expect(event).toMatchObject({ type: "run-start", node: "Cytherean (Vénus)" });
+  });
+});

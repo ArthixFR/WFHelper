@@ -192,10 +192,11 @@ function classifyMission(missionName: string): {
   wavesPerRotation: number;
 } {
   // Both name shapes exist: legacy "Arbitration: Casta (Ceres)" and the current
-  // "Oestrus (Eris) - Arbitration" suffix form.
+  // "Oestrus (Eris) - Arbitration" suffix form, whose suffix follows the game
+  // language ("Cytherean (Vénus) - Arbitrage").
   const node = missionName
     .replace("Arbitration:", "")
-    .replace(/\s+-\s+Arbitration$/, "")
+    .replace(/\s+-\s+[^()]+$/, "")
     .trim();
   const lower = node.toLowerCase();
   const isMirror = MIRROR_DEFENSE_NODES.some((m) => lower.includes(m));
