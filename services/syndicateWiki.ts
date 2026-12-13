@@ -1,4 +1,5 @@
 import type { ISyndicate, IVendor, IVendorOffer } from "warframe-public-export-plus";
+import { deTextureUrl } from "../config/shared/deTextureUrl";
 import { fallbackNameFromUniqueName } from "../config/shared/displayName";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import { asRecord } from "../config/shared/objectValidation";
@@ -32,7 +33,6 @@ import { localizedDictValue } from "./regionNames";
 import { STEEL_PATH_EPOCH_MS } from "./worldStateSteelPath";
 
 const log = withScope("syndicateWiki");
-const DE_PUBLIC_EXPORT = "https://content.warframe.com/PublicExport";
 const cache = new Map<string, SyndicateWikiData>();
 let cachedGeneration: number | null = null;
 
@@ -110,7 +110,7 @@ function packName(itemType: string, storeItem: string) {
 
 function itemIconSource(item: ReturnType<typeof lookupItem>): string | null {
   // DE serves the current texture, while browse.wf can lag and return 404.
-  if (item?.deTexture) return DE_PUBLIC_EXPORT + encodeURI(item.deTexture);
+  if (item?.deTexture) return deTextureUrl(item.deTexture);
   return item?.browseWfUrl ?? null;
 }
 
