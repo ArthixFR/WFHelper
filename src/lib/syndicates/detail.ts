@@ -44,6 +44,14 @@ export function isRankReached(level: number, playerRank: number | null): boolean
   return playerRank !== null && playerRank >= 0 && level >= 0 && level <= playerRank;
 }
 
+export function groupRanks(rows: ReturnType<typeof rankLadder>, current: number | null) {
+  return {
+    ladder: rows.filter(({ rank }) => rank.level >= 0),
+    negative: rows.filter(({ rank }) => rank.level < 0),
+    negativeOpen: current !== null && current < 0,
+  };
+}
+
 export function rankLadder(
   entry: SyndicateWikiEntry,
   meta: SyndicateMeta | undefined,
@@ -61,8 +69,8 @@ export function rankLadder(
       sigilUrl: null,
       sigilFallbackUrl: null,
     });
-    ranks.sort((a, b) => a.level - b.level);
   }
+  ranks.sort((a, b) => a.level - b.level);
 
   const status: SyndicateStatus | null = meta && inv ? syndicateStatus(inv, meta) : null;
   const floor = Math.min(0, ranks[0]?.level ?? 0);

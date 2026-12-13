@@ -309,7 +309,7 @@ test.describe("Syndicates", () => {
     const step3 = fornax.locator('[data-syndicate-step="3"]');
     const bits = step3.locator('[data-item-tile="bits"]');
     await expect(bits).toContainText("Bits");
-    await expect(bits).toContainText("5,000 of 50K");
+    await expect(bits).toContainText("50K have 5,000");
     await expect(step3.locator('[data-item-tile="credits"]')).toHaveCount(0);
 
     const totals = detail.locator("[data-syndicates-totals]");

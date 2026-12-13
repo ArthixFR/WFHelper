@@ -18,6 +18,7 @@ import {
   isRankReached,
   offeringTypeCounts,
   ownedCount,
+  groupRanks,
   rankLadder,
   tradeInRows,
   tradeInTotal,
@@ -380,6 +381,14 @@ describe("rank ladder", () => {
     const levels = rankLadder(aligned, meta, null, undefined).map((row) => row.rank.level);
     expect(levels.filter((level) => isRankReached(level, current))).toEqual(reached);
   });
+  it.each([null, -2, -1, 0, 3])("groups an unordered ladder at player rank %s", (current) => {
+    const entry = { ...aligned, ranks: [...aligned.ranks].reverse() };
+    const rows = rankLadder(entry, meta, null, undefined);
+    const { ladder, negative, negativeOpen } = groupRanks(rows, current);
+    expect(ladder.map(({ rank }) => rank.level)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(negative.map(({ rank }) => rank.level)).toEqual([-2, -1]);
+    expect(negativeOpen).toBe(current === -2 || current === -1);
+  });
   it("shows band widths and recovery costs even in wiki mode", () => {
     const rows = rankLadder(aligned, meta, null, 3);
     expect(rows.map((row) => row.rank.level)).toEqual([-2, -1, 0, 1, 2, 3, 4, 5]);
@@ -423,7 +432,9 @@ describe("rank ladder", () => {
     };
     const inv = { Affiliations: [{ Tag: cetus.tag, Title: 4, Standing: 200000 }] };
     const rows = rankLadder(entry, cetus, inv, 5);
-    expect(rows).toHaveLength(5);
+    const { ladder, negative } = groupRanks(rows, 4);
+    expect(ladder.map(({ rank }) => rank.level)).toEqual([1, 2, 3, 4, 5]);
+    expect(negative).toEqual([]);
     expect(rows[0].step?.credits).toBeGreaterThan(0);
     expect(rows[4]).toMatchObject({
       threshold: 99000,

@@ -65,9 +65,17 @@
       </p>
     {/each}
 
-    <div class="flex items-center gap-2 text-xs">
+    {@const credits = formatOwnedNeeded(totals.credits.owned, totals.credits.needed, $locale)}
+    <div class="flex flex-wrap items-center gap-2 text-xs">
       <img class="h-4 w-4 object-contain" src={CREDITS_ICON_URL} alt={$tr("common.credits")} />
-      <span class="text-text-secondary">{formatNumber(totals.credits.needed, $locale)}</span>
+      <span class="flex flex-col tabular-nums">
+        <strong>{credits.needed}</strong>
+        {#if totals.credits.known}
+          <span class="text-text-secondary"
+            >{$tr("syndicates.haveAmount", { amount: credits.owned })}</span
+          >
+        {/if}
+      </span>
       {#if totals.credits.known && totals.credits.missing > 0}
         <span class="text-danger">
           {$tr("syndicates.missingAmount", {
@@ -93,6 +101,7 @@
       <ul class="m-0 flex list-none flex-col gap-1 p-0">
         {#each totals.items as item (item.itemType)}
           {@const label = db[item.itemType]?.displayName ?? item.name}
+          {@const pair = formatOwnedNeeded(item.owned, item.needed, $locale)}
           <li class="flex items-center gap-2 text-xs" data-syndicate-total-item>
             <span class="h-4 w-4 shrink-0 overflow-hidden">
               <ItemImage
@@ -103,8 +112,11 @@
               />
             </span>
             <span class="flex-1 truncate text-text-secondary" title={label}>{label}</span>
-            <span class={item.missing > 0 ? "text-danger" : "text-success"}>
-              {$tr("syndicates.ownedOfNeeded", formatOwnedNeeded(item.owned, item.needed, $locale))}
+            <span class="flex flex-col text-right tabular-nums">
+              <strong>{pair.needed}</strong>
+              <span class={item.missing > 0 ? "text-danger" : "text-success"}>
+                {$tr("syndicates.haveAmount", { amount: pair.owned })}
+              </span>
             </span>
           </li>
         {/each}
