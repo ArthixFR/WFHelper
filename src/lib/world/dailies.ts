@@ -141,6 +141,12 @@ export const BUILTIN_TASKS: readonly BuiltinTrackerDef[] = [
     labelKey: "dailies.task.ayatanHunt",
   },
   {
+    id: "iceBells",
+    period: "weekly",
+    target: 3,
+    labelKey: "dailies.task.iceBells",
+  },
+  {
     id: "descendiaNormal",
     period: "descendia",
     target: 1,
