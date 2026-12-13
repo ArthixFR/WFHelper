@@ -93,6 +93,9 @@ export interface OverlaySettings {
   /** Seconds a Windows notification stays on screen. Windows only: the toast is
    *  raised as incomingCall so it holds until we pull it back. */
   windowsNotificationSeconds: number;
+  /** Seconds the relic reward card stays up, counted from the reward screen opening.
+   *  0 keeps it until the game closes the reward screen. */
+  rewardOverlaySeconds: number;
   relicRewardsOverlayEnabled: boolean;
   relicRecommendationOverlayEnabled: boolean;
   tradeNotificationOverlayEnabled: boolean;
@@ -183,6 +186,7 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   // Off by default: the in-game toast already covers the common case.
   tradeDesktopNotificationsEnabled: false,
   windowsNotificationSeconds: 5,
+  rewardOverlaySeconds: 0,
   relicRewardsOverlayEnabled: true,
   relicRecommendationOverlayEnabled: true,
   tradeNotificationOverlayEnabled: true,
@@ -209,6 +213,19 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   rivenSimilarMinMatch: 50,
   rivenSimilarRollWeight: "moderate",
 });
+
+/** Shortest and longest cap on the reward card; below the floor nobody can read it. */
+export const REWARD_OVERLAY_SECONDS_MIN = 5;
+export const REWARD_OVERLAY_SECONDS_MAX = 60;
+
+/** 0 (until the screen closes) or a whole number of seconds within the bounds. */
+export function normalizeRewardOverlaySeconds(value: unknown): number {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  return Math.round(
+    Math.min(REWARD_OVERLAY_SECONDS_MAX, Math.max(REWARD_OVERLAY_SECONDS_MIN, seconds)),
+  );
+}
 
 // Migrate the old default because its global grab steals the standard tab shortcut.
 export const LEGACY_INTERACTION_HOTKEY = "Control+Tab";

@@ -9,7 +9,10 @@ import { pendingRecipeCounts, withoutFoundryPending } from "../../config/shared/
 import { RELIC_REWARD_ITEMS, RELIC_REWARD_TRIGGER } from "../../config/shared/ipcChannels";
 import { stripQuantityPrefix } from "../../config/shared/quantityPrefix";
 import { normalizeWfmSlug } from "../../config/shared/wfm";
-import { REFERENCE_WARFRAME_UI_SCALE } from "../../config/runtime/overlaySettings";
+import {
+  normalizeRewardOverlaySeconds,
+  REFERENCE_WARFRAME_UI_SCALE,
+} from "../../config/runtime/overlaySettings";
 import { resolveWarframeUiScale } from "../../services/eeLogPath";
 import * as itemDatabase from "../../services/itemDatabase";
 import { computeMasteryProgress } from "../../services/masteryHelper";
@@ -31,13 +34,12 @@ const EELOG_REWARD_SCAN_DELAY_MS = 650;
 // A render signal older than this belongs to an earlier crack.
 const RENDER_SIGNAL_LOG_WINDOW_MS = 5_000;
 
-// Hide just before the 15s relic vote ends, anchored to the trigger timestamp.
-const REWARD_VOTE_WINDOW_MS = 14_500;
-// Omnia missions crack relics back-to-back mid-gameplay; a 14.5s card sits in
-// the way. Hide sooner - the next crack redraws it anyway.
-const OMNIA_REWARD_VOTE_WINDOW_MS = 10_000;
-// Solo cracks have no squad vote - "Relic reward screen shut down" marks the
-// real close, often 5-8s in. Grace keeps the card readable a beat longer.
+// By default the card stays until "Relic reward screen shut down", which lands
+// ~15s after the trigger once the vote runs out (Omnia included). This is only
+// the fallback for a close line that never arrives, anchored to the trigger.
+const REWARD_SCREEN_FALLBACK_MS = 16_000;
+// Solo cracks have no squad vote - the close line marks the real close, often
+// 5-8s in. Grace keeps the card readable a beat longer.
 const REWARD_CLOSE_GRACE_MS = 1_500;
 // A close line arriving via lazy file flush describes a screen long gone.
 const REWARD_CLOSE_STALE_MAX_MS = 5_000;
@@ -349,13 +351,18 @@ export function createOverlayScanController(options: OverlayScanControllerOption
     log.info(`[Trigger] reward UI render signal ${sinceTrigger}ms after the trigger`);
   }
 
+  // The user's cap on the card, from the trigger; 0 keeps it until the screen closes.
+  function configuredRewardOverlayMs(): number {
+    return normalizeRewardOverlaySeconds(ctx.overlaySettings.rewardOverlaySeconds) * 1_000;
+  }
+
   function rewardSuccessAutoHideDelay(source: string): number {
-    if (source !== "eelog" || !eelogTriggerAt) return OVERLAY_AUTO_HIDE_SUCCESS_MS;
+    const configuredMs = configuredRewardOverlayMs();
+    if (source !== "eelog" || !eelogTriggerAt) return configuredMs || OVERLAY_AUTO_HIDE_SUCCESS_MS;
     // Screen already closed while the scan ran - show the minimum and go.
     if (rewardScreenClosedAt) return REWARD_MIN_VISIBLE_MS;
-    const voteWindowMs =
-      ctx.activeFissureTier === "omnia" ? OMNIA_REWARD_VOTE_WINDOW_MS : REWARD_VOTE_WINDOW_MS;
-    return Math.max(REWARD_MIN_VISIBLE_MS, eelogTriggerAt + voteWindowMs - Date.now());
+    const windowMs = configuredMs || REWARD_SCREEN_FALLBACK_MS;
+    return Math.max(REWARD_MIN_VISIBLE_MS, eelogTriggerAt + windowMs - Date.now());
   }
 
   // Close after the reading floor. Only the first close belongs to this crack because
@@ -369,6 +376,9 @@ export function createOverlayScanController(options: OverlayScanControllerOption
       REWARD_CLOSE_GRACE_MS,
       eelogTriggerAt + REWARD_MIN_VISIBLE_MS - Date.now(),
     );
+    // A shorter user cap already has its own timer running; rescheduling would extend it.
+    const configuredMs = configuredRewardOverlayMs();
+    if (configuredMs && eelogTriggerAt + configuredMs <= Date.now() + delay) return;
     log.info(`[Trigger] reward screen closed -> overlay hides in ${delay}ms`);
     windows.scheduleOverlayAutoHide(delay);
   }

@@ -8,6 +8,7 @@ import { asRecord } from "../../config/shared/objectValidation";
 import {
   isScalableOverlayWindow,
   LEGACY_INTERACTION_HOTKEY,
+  normalizeRewardOverlaySeconds,
   OVERLAY_WINDOW_KEYS,
   REFERENCE_WARFRAME_UI_SCALE,
   RIVEN_SIMILAR_MIN_MATCH_OPTIONS,
@@ -264,6 +265,10 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
       windowsNotificationSeconds: normalizeNotificationSeconds(
         candidate.windowsNotificationSeconds,
         Number((defaults as Record<string, unknown>).windowsNotificationSeconds ?? 5),
+      ),
+      rewardOverlaySeconds: normalizeRewardOverlaySeconds(
+        candidate.rewardOverlaySeconds ??
+          (defaults as Record<string, unknown>).rewardOverlaySeconds,
       ),
       wfmStatusHoldMinutes: normalizeWfmHoldMinutes(
         candidate.wfmStatusHoldMinutes,

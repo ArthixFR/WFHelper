@@ -325,6 +325,8 @@
   "settings.warframeUiScaleAuto": "Detected from the game automatically",
   "settings.warframeUiScaleAutoToggle": "Auto-detect interface scale",
   "settings.autoTrigger": "Detect the relic selection and reward screens automatically",
+  "settings.rewardOverlaySeconds": "Reward overlay duration (seconds)",
+  "settings.rewardOverlaySecondsHint": "0 keeps it up until the game closes the reward screen",
   "settings.hotkeyFallback": "Enable relic trigger hotkey",
   "settings.hotkey": "Relic trigger hotkey",
   "settings.hotkeyPlaceholder": "Click, then press a key (e.g. F8)",

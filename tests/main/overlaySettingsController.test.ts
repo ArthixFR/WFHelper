@@ -198,6 +198,16 @@ describe("overlay settings controller", () => {
   it("clamps the trade notification duration to a usable range", () => {
     const { controller } = buildController();
 
+    expect(controller.normalizeOverlaySettings({}).rewardOverlaySeconds).toBe(0);
+    expect(
+      controller.normalizeOverlaySettings({ rewardOverlaySeconds: 2 }).rewardOverlaySeconds,
+    ).toBe(5);
+    expect(
+      controller.normalizeOverlaySettings({ rewardOverlaySeconds: 999 }).rewardOverlaySeconds,
+    ).toBe(60);
+    expect(
+      controller.normalizeOverlaySettings({ rewardOverlaySeconds: "-3" }).rewardOverlaySeconds,
+    ).toBe(0);
     expect(controller.normalizeOverlaySettings({}).tradeNotificationSeconds).toBe(5);
     expect(
       controller.normalizeOverlaySettings({ tradeNotificationSeconds: 20 })

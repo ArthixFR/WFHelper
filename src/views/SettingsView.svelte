@@ -304,6 +304,7 @@
     "tradeNotificationSeconds",
     "tradeDesktopNotificationsEnabled",
     "windowsNotificationSeconds",
+    "rewardOverlaySeconds",
     "tradeNotificationOverlayEnabled",
     "relicRewardsOverlayEnabled",
     "relicRecommendationOverlayEnabled",
@@ -1289,6 +1290,23 @@
                   type="checkbox"
                   bind:checked={form.autoTriggerEnabled}
                   on:change={autoSave}
+                />
+              </SettingsRow>
+
+              <SettingsRow
+                label={$tr("settings.rewardOverlaySeconds")}
+                hint={$tr("settings.rewardOverlaySecondsHint")}
+                dataSetting="reward-overlay-seconds"
+                inputRow
+              >
+                <input
+                  type="number"
+                  min="0"
+                  max="60"
+                  step="1"
+                  bind:value={form.rewardOverlaySeconds}
+                  on:change={autoSave}
+                  class="settings-input"
                 />
               </SettingsRow>
 

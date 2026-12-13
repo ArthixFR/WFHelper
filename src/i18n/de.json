@@ -504,6 +504,8 @@
   "settings.warframeUiScaleAuto": "Automatisch aus dem Spiel erkannt",
   "settings.warframeUiScaleAutoToggle": "Interface-Skalierung automatisch erkennen",
   "settings.autoTrigger": "Reliktauswahl- und Belohnungsbildschirm automatisch erkennen",
+  "settings.rewardOverlaySeconds": "Anzeigedauer des Belohnungs-Overlays (Sekunden)",
+  "settings.rewardOverlaySecondsHint": "0 lässt es stehen, bis das Spiel den Belohnungsbildschirm schließt",
   "settings.hotkeyFallback": "Relikt-Trigger-Hotkey aktivieren",
   "settings.hotkey": "Relikt-Trigger-Hotkey",
   "settings.hotkeyPlaceholder": "Klicken, dann Taste drücken (z. B. F8)",

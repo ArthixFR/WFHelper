@@ -149,8 +149,8 @@ describe("overlay scan timing (eelog trigger)", () => {
     await vi.advanceTimersByTimeAsync(650);
     await done;
 
-    // 14.5s vote window minus the 650ms spent before the scan resolved.
-    expect(autoHideDelays).toEqual([13_850]);
+    // 16s close-line fallback minus the 650ms spent before the scan resolved.
+    expect(autoHideDelays).toEqual([15_350]);
   });
 
   it("clears the last round's cards before the EE.log result shows the card", async () => {
@@ -465,7 +465,7 @@ describe("overlay scan timing (eelog trigger)", () => {
     await done;
 
     // No hold: the z-order poll hides and restores the cards with the game's focus.
-    expect(autoHideDelays).toEqual([13_850]);
+    expect(autoHideDelays).toEqual([15_350]);
   });
 
   it("hides shortly after the reward screen shuts down (solo close)", async () => {
@@ -475,7 +475,7 @@ describe("overlay scan timing (eelog trigger)", () => {
     const done = controller.dispatchRewardScan("eelog");
     await vi.advanceTimersByTimeAsync(650);
     await done;
-    expect(autoHideDelays).toEqual([13_850]);
+    expect(autoHideDelays).toEqual([15_350]);
 
     // Solo: the in-game screen closes ~5.5s after the trigger.
     await vi.advanceTimersByTimeAsync(5_000);
@@ -519,12 +519,12 @@ describe("overlay scan timing (eelog trigger)", () => {
 
     await vi.advanceTimersByTimeAsync(5_000);
     controller.notifyRewardScreenClosed(0);
-    expect(autoHideDelays).toEqual([13_850, 1_500]);
+    expect(autoHideDelays).toEqual([15_350, 1_500]);
 
     await vi.advanceTimersByTimeAsync(4_500);
     controller.notifyRewardScreenClosed(0);
     controller.notifyRewardScreenClosed(2_000);
-    expect(autoHideDelays).toEqual([13_850, 1_500]);
+    expect(autoHideDelays).toEqual([15_350, 1_500]);
   });
 
   it("ignores stale close lines from the lazy file flush", async () => {
@@ -536,7 +536,7 @@ describe("overlay scan timing (eelog trigger)", () => {
     await done;
 
     controller.notifyRewardScreenClosed(12_000);
-    expect(autoHideDelays).toEqual([13_850]);
+    expect(autoHideDelays).toEqual([15_350]);
   });
 
   it("ignores close lines with no eelog trigger active", async () => {
@@ -544,6 +544,70 @@ describe("overlay scan timing (eelog trigger)", () => {
 
     controller.notifyRewardScreenClosed(0);
     expect(autoHideDelays).toEqual([]);
+  });
+
+  it("keeps an Omnia card up as long as any other", async () => {
+    const { controller, autoHideDelays } = createHarness(foundReward, {
+      ctx: { activeFissureTier: "omnia" },
+    });
+
+    const done = controller.dispatchRewardScan("eelog");
+    await vi.advanceTimersByTimeAsync(650);
+    await done;
+
+    expect(autoHideDelays).toEqual([15_350]);
+  });
+
+  it("hides at the user's cap, counted from the trigger", async () => {
+    const { controller, autoHideDelays } = createHarness(foundReward, {
+      ctx: { overlaySettings: { rewardOverlaySeconds: 10 } },
+    });
+
+    const done = controller.dispatchRewardScan("eelog");
+    await vi.advanceTimersByTimeAsync(650);
+    await done;
+
+    expect(autoHideDelays).toEqual([9_350]);
+  });
+
+  it("lets a later screen close not stretch a shorter cap", async () => {
+    const { controller, autoHideDelays } = createHarness(foundReward, {
+      ctx: { overlaySettings: { rewardOverlaySeconds: 6 } },
+    });
+
+    const done = controller.dispatchRewardScan("eelog");
+    await vi.advanceTimersByTimeAsync(650);
+    await done;
+    await vi.advanceTimersByTimeAsync(5_000);
+    controller.notifyRewardScreenClosed(0);
+
+    expect(autoHideDelays).toEqual([5_350]);
+  });
+
+  it("still hides on the screen close before a longer cap", async () => {
+    const { controller, autoHideDelays } = createHarness(foundReward, {
+      ctx: { overlaySettings: { rewardOverlaySeconds: 30 } },
+    });
+
+    const done = controller.dispatchRewardScan("eelog");
+    await vi.advanceTimersByTimeAsync(650);
+    await done;
+    await vi.advanceTimersByTimeAsync(14_000);
+    controller.notifyRewardScreenClosed(0);
+
+    expect(autoHideDelays).toEqual([29_350, 1_500]);
+  });
+
+  it("uses the cap for a manual scan too", async () => {
+    const { controller, autoHideDelays } = createHarness(foundReward, {
+      ctx: { overlaySettings: { rewardOverlaySeconds: 20 } },
+    });
+
+    const done = controller.dispatchRewardScan("manual");
+    await vi.advanceTimersByTimeAsync(0);
+    await done;
+
+    expect(autoHideDelays).toEqual([20_000]);
   });
 
   it("anchors the hide to the vote window when a status source is present", async () => {
@@ -560,6 +624,6 @@ describe("overlay scan timing (eelog trigger)", () => {
     const done = controller.dispatchRewardScan("eelog");
     await vi.advanceTimersByTimeAsync(650);
     await done;
-    expect(autoHideDelays).toEqual([13_850]);
+    expect(autoHideDelays).toEqual([15_350]);
   });
 });

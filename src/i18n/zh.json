@@ -331,6 +331,8 @@
   "settings.warframeUiScaleAuto": "已自动从游戏检测",
   "settings.warframeUiScaleAutoToggle": "自动检测界面缩放",
   "settings.autoTrigger": "自动识别遗物选择和奖励界面",
+  "settings.rewardOverlaySeconds": "奖励浮窗显示时长（秒）",
+  "settings.rewardOverlaySecondsHint": "0 表示一直显示到游戏关闭奖励界面",
   "settings.hotkeyFallback": "启用遗物触发热键",
   "settings.hotkey": "遗物触发热键",
   "settings.hotkeyPlaceholder": "点击后按下一个键（例如 F8）",
