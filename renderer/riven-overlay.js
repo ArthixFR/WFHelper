@@ -133,7 +133,9 @@ function buildStatRow(stat) {
     barWrap.className = "roll-bar-wrap";
     var barFill = document.createElement("div");
     barFill.className = "roll-bar-fill";
-    var pct = Math.round(Math.max(0, Math.min(1, stat.rollFloat)) * 100);
+    // Quality like the app's bar: a curse's best roll is its low end.
+    var quality = stat.positive ? stat.rollFloat : 1 - stat.rollFloat;
+    var pct = Math.round(Math.max(0, Math.min(1, quality)) * 100);
     barFill.style.width = pct + "%";
     barFill.style.setProperty("--roll-grade-color", rollBarColor(stat.rollFloat, !stat.positive));
     barWrap.appendChild(barFill);
