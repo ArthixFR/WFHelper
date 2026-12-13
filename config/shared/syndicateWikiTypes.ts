@@ -86,13 +86,72 @@ export interface SyndicateWikiEntry {
   offerings: SyndicateOffering[];
 }
 
+export type VendorCadence =
+  | {
+      /** Stock remains available without a reset. */
+      kind: "static";
+    }
+  | {
+      /** Stock or purchase limits refresh periodically. */
+      kind: "rotating";
+      /** Hours between resets. */
+      periodHours: number;
+      /** Known UTC boundary in ISO format, null when no countdown is verified. */
+      anchor: string | null;
+    };
+
+export interface SyndicateVendorItem {
+  /** Original DE store path. */
+  storeItem: string;
+  /** Base inventory path. */
+  itemType: string;
+  /** Localized item label. */
+  name: string;
+  /** Item database artwork. */
+  iconUrl: string | null;
+  /** Units received per purchase. */
+  quantity: number;
+  /** Fixed costs only, since random price ranges depend on live stock. */
+  prices: {
+    /** Base currency path. */
+    itemType: string;
+    /** Localized currency label. */
+    name: string;
+    /** Currency artwork. */
+    iconUrl: string | null;
+    /** Units spent per purchase. */
+    count: number;
+  }[];
+  /** Standing spent per purchase, if applicable. */
+  standingCost: number | null;
+  /** Minimum syndicate rank, if restricted. */
+  requiredRank: number | null;
+  /** Purchases allowed before reset, if limited. */
+  purchaseLimit: number | null;
+}
+
+export interface SyndicateVendorGroup {
+  /** Stable identifier within the manifest. */
+  id: string;
+  /** Refresh schedule shared by these offers. */
+  cadence: VendorCadence;
+  /** Number shown together, null when the export leaves the split unknown. */
+  offeredPerCycle: number | null;
+  /** All possible offers in this group. */
+  items: SyndicateVendorItem[];
+}
+
 export interface SyndicateVendor {
   /** Vendor manifest identifier. */
   id: string;
+  /** Localized vendor name with an English fallback. */
+  name: string;
   /** Associated affiliation, if any. */
   syndicateTag: string | null;
   /** Bundled manifests only describe possible stock. */
   live: false;
+  /** Possible stock grouped by refresh schedule. */
+  groups: SyndicateVendorGroup[];
 }
 
 export interface SyndicateWikiData {

@@ -4,7 +4,7 @@ import { buildDatabase, lookupItem, toIconMirrorUrl } from "../../services/itemD
 import * as bundled from "../../services/bundledGameData";
 import { packIconSource } from "../../services/itemIconFallbacks";
 import * as publicExportSource from "../../services/publicExportSource";
-import type { ISyndicate } from "warframe-public-export-plus";
+import type { ISyndicate, IVendor } from "warframe-public-export-plus";
 import { getSyndicateWiki } from "../../services/syndicateWiki";
 import { SYNDICATE_RANKS } from "../../src/data/syndicateRanks";
 
@@ -24,7 +24,6 @@ function offering(tag: string, itemType: string) {
 it("groups the planner rows and adds rankless and milestone syndicates", () => {
   const wiki = getSyndicateWiki();
   expect(wiki.locale).toBe("en");
-  expect(wiki.vendors).toEqual([]);
   expect(wiki.syndicates.map((s) => s.tag)).toEqual([
     ...SYNDICATE_RANKS.filter((s) => s.kind !== "other").map((s) => s.tag),
     "ConclaveSyndicate",
@@ -171,7 +170,61 @@ it.each([
   expect(offering(tag, itemType)?.iconUrl).toBe(icon);
 });
 
-it("includes every favour and trade-in and tracks missing art by base path", () => {
+it("keeps vendor pools separate from live stock and counts only known selections", () => {
+  const vendors = getSyndicateWiki().vendors;
+  const weekly = { kind: "rotating", periodHours: 168, anchor: "2020-11-16T00:00:00.000Z" };
+  const commissions = { kind: "rotating", periodHours: 8, anchor: null };
+  const permanent = { kind: "static" };
+  const shards = { ...weekly, anchor: "2022-09-12T00:00:00.000Z" };
+  const decor = { kind: "rotating", periodHours: 24, anchor: null };
+  for (const vendor of vendors) {
+    expect(vendor.live).toBe(false);
+    expect(vendor.name.trim()).toBeTruthy();
+  }
+  expect(
+    vendors.map((v) => [
+      v.id.replace("/Lotus/Types/Game/VendorManifests/", ""),
+      v.syndicateTag,
+      ...v.groups.map((g) => [g.cadence, g.items.length, g.offeredPerCycle]),
+    ]),
+  ).toEqual([
+    ["Kahl/ChipperVendorManifest", "KahlSyndicate", [permanent, 19, 19]],
+    ["Zariman/ArchimedeanVendorManifest", "ZarimanSyndicate", [weekly, 1, null], [permanent, 2, 2]],
+    ["Zariman/ZarimanCommisionsManifestArchimedean", "ZarimanSyndicate", [commissions, 5, 5]],
+    [
+      "EntratiLabs/EntratiLabVendorManifest",
+      "EntratiLabSyndicate",
+      [decor, 14, null],
+      [shards, 3, null],
+    ],
+    ["EntratiLabs/EntratiLabsCommisionsManifest", "EntratiLabSyndicate", [commissions, 3, 3]],
+    ["TheHex/HexScaldranWeaponsVendorManifest", "HexSyndicate", [permanent, 15, 15]],
+    ["TheHex/Temple1999VendorManifest", "HexSyndicate", [permanent, 21, 21], [weekly, 1, null]],
+    ["TheHex/Nova1999ConquestShopManifest", "HexSyndicate", [permanent, 5, 5], [weekly, 3, 3]],
+    [
+      "Solaris/NightcapVendorManifest",
+      "NightcapJournalSyndicate",
+      [permanent, 42, 42],
+      [weekly, 3, 3],
+    ],
+    [
+      "Hubs/TeshinHardModeVendorManifest",
+      null,
+      [permanent, 21, 21],
+      [weekly, 2, 2],
+      [weekly, 9, null],
+    ],
+  ]);
+  expect(vendors[0].groups[0].items[0]).toMatchObject({ requiredRank: 2, prices: [{ count: 60 }] });
+  expect(vendors[1].groups[0].items[0]).toMatchObject({
+    quantity: 35000,
+    purchaseLimit: 1,
+    prices: [{ count: 5 }],
+  });
+  expect(vendors[3].groups[1].items[0]).toMatchObject({ requiredRank: 5, standingCost: 30000 });
+});
+
+it("includes every favour, trade-in and vendor offer and tracks missing art by base path", () => {
   const data = bundled.readPepExport("ExportSyndicates") as Record<string, ISyndicate>;
   const missing = new Set<string>();
   for (const row of getSyndicateWiki().syndicates) {
@@ -186,7 +239,24 @@ it("includes every favour and trade-in and tracks missing art by base path", () 
       if (!item.iconUrl) missing.add(item.itemType);
     }
   }
+  const manifests = bundled.readPepExport("ExportVendors") as Record<string, IVendor>;
+  for (const vendor of getSyndicateWiki().vendors) {
+    const items = vendor.groups.flatMap((g) => g.items);
+    const offers = manifests[vendor.id].items;
+    expect(items.map((i) => i.storeItem).sort()).toEqual(offers.map((i) => i.storeItem).sort());
+    const prices = items.flatMap((i) => i.prices);
+    expect(prices.map((p) => p.itemType).sort()).toEqual(
+      offers.flatMap((i) => (i.itemPrices ?? []).map((p) => p.ItemType)).sort(),
+    );
+    for (const item of [...items, ...prices]) {
+      expect(item.name.trim(), item.itemType).toBeTruthy();
+      expect(item.itemType).not.toMatch(/^\/Lotus\/StoreItems\//);
+      if (!item.iconUrl) missing.add(item.itemType);
+    }
+  }
   expect([...missing].sort()).toEqual([
+    "/Lotus/Types/BoosterPacks/1999StickersPackEchoesArchimedeaFixed",
+    "/Lotus/Types/BoosterPacks/1999StickersPackEchoesArchimedeaFree",
     "/Lotus/Types/Items/ShipDecos/ZarimanApartment/ZARxMomPortrait",
     "/Lotus/Types/Keys/SyndicateCacheHuntBaseKeyItem",
     "/Lotus/Types/StoreItems/SlotItems/PvPLoadoutSlotItem",

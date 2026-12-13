@@ -29,6 +29,9 @@ const ALLOWLIST = new Set([
   // Production implementations exported for the RivenParser.js parity cases.
   "unparseBuff",
   "unparseCurse",
+  // Remove when the syndicate wiki renderer consumes vendor countdowns.
+  "nextRotationAt",
+  "currentRotationIndex",
 ]);
 
 // Where exports are *defined* (main production tree).

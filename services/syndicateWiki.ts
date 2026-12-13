@@ -1,4 +1,4 @@
-import type { ISyndicate } from "warframe-public-export-plus";
+import type { ISyndicate, IVendor, IVendorOffer } from "warframe-public-export-plus";
 import { fallbackNameFromUniqueName } from "../config/shared/displayName";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import { asRecord } from "../config/shared/objectValidation";
@@ -8,10 +8,13 @@ import type {
   SyndicateOfferingCategory,
   SyndicateTradeIn,
   SyndicateVendor,
+  SyndicateVendorGroup,
+  SyndicateVendorItem,
   SyndicateWikiData,
   SyndicateWikiEntry,
   SyndicateWikiKind,
   SyndicateWikiRank,
+  VendorCadence,
 } from "../config/shared/syndicateWikiTypes";
 import { withCommunitySyndicates } from "../src/data/syndicateCommunity";
 import generated from "../src/data/syndicateRanks.json";
@@ -26,6 +29,7 @@ import {
 import { packIconSource } from "./itemIconFallbacks";
 import { withScope } from "./logger";
 import { localizedDictValue } from "./regionNames";
+import { STEEL_PATH_EPOCH_MS } from "./worldStateSteelPath";
 
 const log = withScope("syndicateWiki");
 const cache = new Map<string, SyndicateWikiData>();
@@ -175,6 +179,143 @@ function buildEntry(
   };
 }
 
+const birdManifest = "EntratiLabs/EntratiLabVendorManifest";
+const vendorSources: {
+  path: string;
+  name: string;
+  nameKey?: string;
+  syndicateTag: string | null;
+}[] = [
+  { path: "Kahl/ChipperVendorManifest", name: "Chipper", syndicateTag: "KahlSyndicate" },
+  {
+    path: "Zariman/ArchimedeanVendorManifest",
+    name: "Archimedean Yonta",
+    syndicateTag: "ZarimanSyndicate",
+  },
+  {
+    path: "Zariman/ZarimanCommisionsManifestArchimedean",
+    name: "Archimedean Yonta",
+    syndicateTag: "ZarimanSyndicate",
+  },
+  { path: birdManifest, name: "Bird 3", syndicateTag: "EntratiLabSyndicate" },
+  {
+    path: "EntratiLabs/EntratiLabsCommisionsManifest",
+    name: "Loid",
+    nameKey: "/Lotus/Language/EntratiLab/EntratiGeneral/HumanLoid",
+    syndicateTag: "EntratiLabSyndicate",
+  },
+  {
+    path: "TheHex/HexScaldranWeaponsVendorManifest",
+    name: "Minerva",
+    syndicateTag: "HexSyndicate",
+  },
+  {
+    path: "TheHex/Temple1999VendorManifest",
+    name: "Flare",
+    nameKey: "/Lotus/Language/1999/MessengerFlareName",
+    syndicateTag: "HexSyndicate",
+  },
+  { path: "TheHex/Nova1999ConquestShopManifest", name: "Kaya", syndicateTag: "HexSyndicate" },
+  {
+    path: "Solaris/NightcapVendorManifest",
+    name: "Nightcap",
+    nameKey: "/Lotus/Language/NokkoColony/NokkoVendorName",
+    syndicateTag: "NightcapJournalSyndicate",
+  },
+  {
+    path: "Hubs/TeshinHardModeVendorManifest",
+    name: "Teshin",
+    nameKey: "/Lotus/Language/Game/Teshin",
+    syndicateTag: null,
+  },
+];
+
+const cadences = {
+  always: { kind: "static" },
+  weekly: {
+    kind: "rotating",
+    periodHours: 168,
+    anchor: new Date(STEEL_PATH_EPOCH_MS).toISOString(),
+  },
+  commissions: { kind: "rotating", periodHours: 8, anchor: null },
+  decor: { kind: "rotating", periodHours: 24, anchor: null },
+  shards: { kind: "rotating", periodHours: 168, anchor: "2022-09-12T00:00:00.000Z" },
+} satisfies Record<string, VendorCadence>;
+
+function vendorItem(offer: IVendorOffer): SyndicateVendorItem {
+  const { itemType, name, iconUrl } = resolveItem(offer.storeItem);
+  return {
+    storeItem: offer.storeItem,
+    itemType,
+    name,
+    iconUrl,
+    quantity: offer.quantity,
+    prices: (offer.itemPrices ?? []).map(({ ItemType, ItemCount }) => {
+      const { itemType, name, iconUrl } = resolveItem(ItemType);
+      return { itemType, name, iconUrl, count: ItemCount };
+    }),
+    standingCost: offer.syndicate?.standingCost || null,
+    requiredRank: offer.syndicate?.minRank || null,
+    purchaseLimit: offer.purchaseLimit ?? null,
+  };
+}
+
+function vendorGroups(path: string, manifest: IVendor): SyndicateVendorGroup[] {
+  const { items, numItems } = manifest;
+  const count = numItems && numItems.minValue === numItems.maxValue ? numItems.minValue : null;
+  const showAll = count !== null && count >= items.length;
+  const result = new Map<string, SyndicateVendorGroup>();
+  for (const offer of items) {
+    let id: keyof typeof cadences | "weeklyLimits";
+    if (offer.alwaysOffered) id = "always";
+    // Commission prices still refresh when every tier is available.
+    else if (offer.durationHours === 8) id = "commissions";
+    else if (path === birdManifest && offer.bin === 3) id = "shards";
+    else if (offer.rotatedWeekly) id = "weekly";
+    else if (offer.durationHours === 168) id = "weeklyLimits";
+    else if (showAll) id = "always";
+    else if (offer.durationHours === 24) id = "decor";
+    else throw new Error("Unknown vendor cadence for " + offer.storeItem);
+
+    let group = result.get(id);
+    if (!group) {
+      const cadence = id === "weeklyLimits" ? cadences.weekly : cadences[id];
+      group = { id, cadence, offeredPerCycle: null, items: [] };
+      result.set(id, group);
+    }
+    group.items.push(vendorItem(offer));
+  }
+  for (const group of result.values()) {
+    if (group.id === "always" || showAll) group.offeredPerCycle = group.items.length;
+    // Teshin's two timed offers are separate from the weekly reward pool.
+    // Bird 3 only specifies a combined count across decor and shards.
+    else if (group.id === "weeklyLimits" || result.size === 1) group.offeredPerCycle = count;
+  }
+  return [...result.values()];
+}
+
+function buildVendors(): SyndicateVendor[] {
+  const table = readTable("ExportVendors") as Record<string, IVendor>;
+  const vendors: SyndicateVendor[] = [];
+  for (const { path, name, nameKey, syndicateTag } of vendorSources) {
+    const id = "/Lotus/Types/Game/VendorManifests/" + path;
+    const manifest = table[id];
+    if (!manifest) continue;
+    try {
+      vendors.push({
+        id,
+        name: localizedDictValue(nameKey) ?? name,
+        syndicateTag,
+        live: false,
+        groups: vendorGroups(path, manifest),
+      });
+    } catch (err) {
+      log.warn(id, normalizeErrorMessage(err));
+    }
+  }
+  return vendors;
+}
+
 export function getSyndicateWiki(): SyndicateWikiData {
   const generation = getItemDatabaseGeneration();
   if (generation !== cachedGeneration) {
@@ -193,8 +334,7 @@ export function getSyndicateWiki(): SyndicateWikiData {
       log.warn(source.tag, normalizeErrorMessage(err));
     }
   }
-  const vendors: SyndicateVendor[] = [];
-  const data = { locale, syndicates, vendors };
+  const data = { locale, syndicates, vendors: buildVendors() };
   if (generation !== null) cache.set(locale, data);
   return data;
 }
