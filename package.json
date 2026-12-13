@@ -124,7 +124,7 @@
   },
   "dependencies": {
     "@napi-rs/system-ocr": "1.0.2",
-    "@wfcd/items": "^1.1276.55",
+    "@wfcd/items": "^1.1276.58",
     "chokidar": "^4.0.0",
     "electron-log": "^5.4.3",
     "electron-updater": "^6.8.9",

@@ -146,8 +146,8 @@ describe("relic data validation", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // @wfcd/items 1.1276.55 ships 3,208 relics; 8 of them break the contract.
-    expect(result.doc.relics).toHaveLength(3_201);
+    // @wfcd/items 1.1276.58 ships 3,368 relics; 8 of them break the contract.
+    expect(result.doc.relics).toHaveLength(3_361);
     expect(result.doc.relics.filter((row) => row.uniqueName === good.uniqueName)).toEqual([good]);
     expect(result.doc.publishedAt).toBe("2026-09-25T10:00:00.000Z");
   });
