@@ -1,0 +1,105 @@
+export type SyndicateWikiKind = "aligned" | "openWorld" | "other" | "rankless" | "milestone";
+
+export interface SyndicateWikiRank {
+  /** DE rank, including negative levels. */
+  level: number;
+  /** Localized rank name. */
+  title: string;
+  /** Absolute standing floor, absent for milestones. */
+  minStanding: number | null;
+  /** Absolute standing ceiling, absent for milestones. */
+  maxStanding: number | null;
+  /** Localized rank description. */
+  perks: string | null;
+  /** Remote browse.wf rank sigil. */
+  sigilUrl: string | null;
+}
+
+export interface SyndicateTradeIn {
+  /** Inventory item path. */
+  itemType: string;
+  /** Localized item label. */
+  name: string;
+  /** Item database artwork. */
+  iconUrl: string | null;
+  /** Standing earned per item. */
+  standing: number;
+}
+
+export type SyndicateOfferingCategory =
+  | "mods"
+  | "weapons"
+  | "blueprints"
+  | "cosmetics"
+  | "resources"
+  | "other";
+
+export interface SyndicateOffering {
+  /** Original DE store path. */
+  storeItem: string;
+  /** Base item path with the store wrapper removed. */
+  itemType: string;
+  /** Localized item label. */
+  name: string;
+  /** Item database artwork. */
+  iconUrl: string | null;
+  /** Offering filter group. */
+  category: SyndicateOfferingCategory;
+  /** Standing spent per purchase. */
+  standingCost: number;
+  /** Credits spent per purchase. */
+  creditsCost: number;
+  /** Minimum rank, null for unrestricted purchases. */
+  requiredRank: number | null;
+}
+
+export interface SyndicateWikiEntry {
+  /** Inventory affiliation tag. */
+  tag: string;
+  /** Localized syndicate name. */
+  name: string;
+  /** Localized syndicate introduction. */
+  description: string | null;
+  /** Progression and daily pool rules. */
+  kind: SyndicateWikiKind;
+  /** Accent in CSS hex notation. */
+  colour: string | null;
+  /** Background in CSS hex notation. */
+  backgroundColour: string | null;
+  /** Original DE syndicate sigil path. */
+  iconPath: string | null;
+  /** DE standing pool suffix. */
+  dailyBin: string | null;
+  /** Inventory key holding today's remaining standing allowance. */
+  dailyField: string | null;
+  /** English wiki article title. */
+  wikiPage: string;
+  /** Whether the rank table comes from community research. */
+  community: boolean;
+  /** Rank ladder in ascending order. */
+  ranks: SyndicateWikiRank[];
+  /** Items accepted for standing. */
+  tradeIns: SyndicateTradeIn[];
+  /** Whether trade-ins spend the daily allowance. */
+  tradeInsCappedByDailyLimit: boolean;
+  /** Static purchases listed by DE. */
+  offerings: SyndicateOffering[];
+}
+
+export interface SyndicateVendor {
+  /** Vendor manifest identifier. */
+  id: string;
+  /** Associated affiliation, if any. */
+  syndicateTag: string | null;
+  /** Bundled manifests only describe possible stock. */
+  live: false;
+}
+
+export interface SyndicateWikiData {
+  /** Game language used for display strings. */
+  locale: string;
+  /** Syndicates in overview order. */
+  syndicates: SyndicateWikiEntry[];
+  /** Vendor pools supplied separately from static offerings. */
+  vendors: SyndicateVendor[];
+}
