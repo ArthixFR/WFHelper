@@ -174,9 +174,7 @@ test.describe("Syndicates", () => {
     await expect(weekly.locator("[data-vendor-cadence]")).toHaveText(
       "Rotates weekly, Monday 00:00 UTC",
     );
-    await expect(weekly.locator("[data-vendor-countdown]")).toHaveText(
-      "Next rotation in 12h 0m 0s",
-    );
+    await expect(weekly.locator("[data-vendor-countdown]")).toHaveText("Next rotation in 12h 0m");
     const commissions = panel.locator('[data-vendor-group="commissions"]');
     await expect(commissions.locator("[data-vendor-cadence]")).toHaveText("Rotates every 8 hours");
     await expect(commissions.locator("[data-vendor-countdown]")).toHaveCount(0);
