@@ -226,6 +226,7 @@ export interface PreloadAPI {
     weaponName: string,
     positiveWfmNames: string[],
     negativeWfmNames: string[],
+    options?: IpcInvokeMap["searchRivenAuctions"]["args"][3],
   ) => Promise<IpcInvokeMap["searchRivenAuctions"]["return"]>;
   getRivenBestAttributes: (
     weaponName: string,

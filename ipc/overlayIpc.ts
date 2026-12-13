@@ -501,6 +501,12 @@ function register(): void {
       if ((settings.rivenSimilarAuctionsShown !== false) !== sharedRivenSimilarAuctions) {
         shareRivenSimilarAuctions();
       }
+      if (
+        settings.rivenSimilarMinMatch !== previousSettings.rivenSimilarMinMatch ||
+        settings.rivenSimilarRollWeight !== previousSettings.rivenSimilarRollWeight
+      ) {
+        rivenOverlayIpc.refreshRivenSimilarListings();
+      }
       if (importsLayouts) overlayEditor.refresh();
       return settings;
     },

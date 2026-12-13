@@ -377,6 +377,31 @@ describe("overlay settings controller", () => {
     ).toBe(true);
   });
 
+  it("keeps the similar-riven cutoff and roll weight to the offered choices", () => {
+    const { controller } = buildController();
+
+    expect(controller.normalizeOverlaySettings({})).toMatchObject({
+      rivenSimilarMinMatch: 50,
+      rivenSimilarRollWeight: "moderate",
+    });
+    expect(
+      controller.normalizeOverlaySettings({
+        rivenSimilarMinMatch: 70,
+        rivenSimilarRollWeight: "strong",
+      }),
+    ).toMatchObject({ rivenSimilarMinMatch: 70, rivenSimilarRollWeight: "strong" });
+    expect(
+      controller.normalizeOverlaySettings({
+        rivenSimilarMinMatch: 42,
+        rivenSimilarRollWeight: "heavy",
+      }),
+    ).toMatchObject({ rivenSimilarMinMatch: 50, rivenSimilarRollWeight: "moderate" });
+    expect(controller.setOverlaySettings({ rivenSimilarMinMatch: 30 }).rivenSimilarMinMatch).toBe(
+      30,
+    );
+    expect(controller.setOverlaySettings({ overlayScale: 1.2 }).rivenSimilarMinMatch).toBe(30);
+  });
+
   it("lists riven auctions under similar rivens until they are switched off", () => {
     const { controller } = buildController();
 

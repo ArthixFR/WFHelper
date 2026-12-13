@@ -29,6 +29,13 @@ export const OVERLAY_WINDOW_KEYS = [
 ] as const;
 export type OverlayWindowKey = (typeof OVERLAY_WINDOW_KEYS)[number];
 
+/** How much a shared stat's match credit hangs on the two rolls being close. */
+export const RIVEN_SIMILAR_ROLL_WEIGHTS = ["presence", "moderate", "strong"] as const;
+export type RivenSimilarRollWeight = (typeof RIVEN_SIMILAR_ROLL_WEIGHTS)[number];
+/** Lowest match a partial listing needs to show under "Similar on WFM". */
+export const RIVEN_SIMILAR_MIN_MATCH_OPTIONS = [30, 50, 70] as const;
+export type RivenSimilarMinMatch = (typeof RIVEN_SIMILAR_MIN_MATCH_OPTIONS)[number];
+
 /** The trade toast has a fixed size: it keeps a saved position but never a scale. */
 export function isScalableOverlayWindow(key: OverlayWindowKey): boolean {
   return key !== "tradeNotification";
@@ -122,6 +129,10 @@ export interface OverlaySettings {
   linuxOverlaysInteractive: boolean;
   /** "Similar on WFM" in the riven overlay and riven modal lists bidding auctions too. */
   rivenSimilarAuctionsShown: boolean;
+  /** Riven modal: lowest match % a partial "Similar on WFM" listing needs. */
+  rivenSimilarMinMatch: RivenSimilarMinMatch;
+  /** Riven modal: how much the match % weighs roll values against shared stats. */
+  rivenSimilarRollWeight: RivenSimilarRollWeight;
 }
 
 // The injection guard reads this file straight off disk before the settings
@@ -195,6 +206,8 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   overlayDragHintDismissed: false,
   linuxOverlaysInteractive: false,
   rivenSimilarAuctionsShown: true,
+  rivenSimilarMinMatch: 50,
+  rivenSimilarRollWeight: "moderate",
 });
 
 // Migrate the old default because its global grab steals the standard tab shortcut.

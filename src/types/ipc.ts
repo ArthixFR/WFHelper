@@ -646,7 +646,12 @@ export interface IpcInvokeMap {
     return: RivenStatOption[];
   };
   searchRivenAuctions: {
-    args: [weaponName: string, positiveWfmNames: string[], negativeWfmNames: string[]];
+    args: [
+      weaponName: string,
+      positiveWfmNames: string[],
+      negativeWfmNames: string[],
+      options?: { focusPositiveWfmNames?: string[] },
+    ];
     return: WfmRivenListing[];
   };
   getRivenBestAttributes: {
@@ -868,8 +873,10 @@ export interface WfmRivenListing {
   seller: string;
   sellerStatus: string | null;
   platinum: number;
-  stats: { name: string; value: number; positive: boolean }[];
+  stats: { name: string; urlName: string; value: number; positive: boolean }[];
   rerolls: number;
+  /** The rank the seller's values are read at; null when WFM leaves it out. */
+  modRank: number | null;
   startingPrice: number | null;
   buyoutPrice: number | null;
   isDirectSell: boolean;

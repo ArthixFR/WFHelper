@@ -215,7 +215,13 @@ function register(): void {
   handleAuthorized(
     RIVENS_SEARCH_AUCTIONS,
     assertMainRendererSender,
-    async (_event, weaponName: unknown, positiveWfmNames: unknown, negativeWfmNames: unknown) => {
+    async (
+      _event,
+      weaponName: unknown,
+      positiveWfmNames: unknown,
+      negativeWfmNames: unknown,
+      options: unknown,
+    ) => {
       const weapon = toNonEmptyString(weaponName, 120);
       if (!weapon) return [];
       const slug = rivenData.getRivenFamilySlug(weapon);
@@ -223,11 +229,20 @@ function register(): void {
 
       const posArr = stringArray(positiveWfmNames, MAX_AUCTION_STATS, 100);
       const negArr = stringArray(negativeWfmNames, MAX_AUCTION_STATS, 100);
+      const focusArr =
+        options && typeof options === "object"
+          ? stringArray(
+              (options as { focusPositiveWfmNames?: unknown }).focusPositiveWfmNames,
+              MAX_AUCTION_STATS,
+              100,
+            )
+          : [];
 
       return wfmRivenSearch.searchSimilarRivens(slug, {
         limit: 2000,
         positiveStats: posArr.length > 0 ? posArr : undefined,
         negativeStats: negArr.length > 0 ? negArr : undefined,
+        focusPositiveStats: focusArr.length > 0 ? focusArr : undefined,
       });
     },
   );

@@ -9,11 +9,22 @@
   import type { WfmContract } from "../types/market.js";
   import {
     canonicalRivenStatName,
-    computeRivenStatSimilarity,
     formatRivenListingStatValue,
   } from "../../renderer/riven-similarity.js";
-  import { tr, type MessageKey } from "../lib/i18n.js";
   import { localizeRivenStatName } from "../../renderer/riven-stat-labels.js";
+  import {
+    rankSimilarListings,
+    rivenBuffUrlNames,
+    type CurseMatch,
+    type RivenListingMatch,
+  } from "../../config/shared/rivenSimilarListings.js";
+  import {
+    RIVEN_SIMILAR_MIN_MATCH_OPTIONS,
+    RIVEN_SIMILAR_ROLL_WEIGHTS,
+    type OverlaySettings,
+    type RivenSimilarRollWeight,
+  } from "../../config/runtime/overlaySettings.js";
+  import { tr, type MessageKey, type Translator } from "../lib/i18n.js";
   import { RIVEN_ATTR_GRADE_KEYS, RIVEN_TYPE_KEYS } from "../lib/rivenLabels.js";
   import { rivenDissolveHint } from "../lib/rivens/dissolve.js";
   import { log } from "../lib/log.js";
@@ -32,9 +43,7 @@
 
   let { riven, onclose, contract = null, oncontractupdated }: Props = $props();
 
-  let similarListings = $state<
-    { listing: WfmRivenListing; pct: number; matchedNames: Set<string> }[]
-  >([]);
+  let wfmListings = $state.raw<WfmRivenListing[]>([]);
   let loadingListings = $state(true);
 
   let listingType = $state<"direct" | "auction">("direct");
@@ -57,6 +66,16 @@
   let refreshingDictionary = $state(false);
   let showAllListings = $state(false);
   const showSimilarAuctions = $derived($overlaySettings.rivenSimilarAuctionsShown !== false);
+  const similarMinMatch = $derived($overlaySettings.rivenSimilarMinMatch ?? 50);
+  const similarRollWeight = $derived($overlaySettings.rivenSimilarRollWeight ?? "moderate");
+  // The contract being edited is on WFM too, and would top the list as its own match.
+  const similarListings = $derived(
+    rankSimilarListings(
+      riven,
+      wfmListings.filter((listing) => listing.id !== contract?.id),
+      { rollWeight: similarRollWeight, minPct: similarMinMatch },
+    ),
+  );
   const shownListings = $derived(
     showSimilarAuctions
       ? similarListings
@@ -75,6 +94,38 @@
     } catch (error) {
       log.error("[RivenDetail] saving the auctions filter failed:", error);
     }
+  }
+
+  async function saveSimilarMatchSetting(
+    patch: Partial<Pick<OverlaySettings, "rivenSimilarMinMatch" | "rivenSimilarRollWeight">>,
+  ): Promise<void> {
+    try {
+      const saved = await invoke("setOverlaySettings", patch);
+      if (saved) applyOverlaySettingsResponse(saved);
+    } catch (error) {
+      log.error("[RivenDetail] saving the similar-riven match setting failed:", error);
+    }
+  }
+
+  const ROLL_WEIGHT_KEYS: Record<RivenSimilarRollWeight, MessageKey> = {
+    presence: "rivens.detail.rollWeight.presence",
+    moderate: "rivens.detail.rollWeight.moderate",
+    strong: "rivens.detail.rollWeight.strong",
+  };
+
+  const CURSE_MATCH_KEYS: Record<CurseMatch, MessageKey> = {
+    same: "rivens.detail.matchCurseSame",
+    different: "rivens.detail.matchCurseDifferent",
+    none: "rivens.detail.matchCurseNone",
+    oneSided: "rivens.detail.matchCurseOneSided",
+  };
+
+  function matchTitle(translate: Translator, match: RivenListingMatch): string {
+    const buffs = translate("rivens.detail.matchBuffs", {
+      matched: match.buffsMatched,
+      total: match.buffsTotal,
+    });
+    return `${buffs} · ${translate(CURSE_MATCH_KEYS[match.curse])}`;
   }
 
   function plainNote(note: string | null | undefined): string {
@@ -101,24 +152,14 @@
 
   onMount(() => {
     void ensureOverlaySettingsLoaded();
-    invoke("searchRivenAuctions", riven.weaponName, [], [])
+    invoke("searchRivenAuctions", riven.weaponName, [], [], {
+      focusPositiveWfmNames: rivenBuffUrlNames(riven),
+    })
       .then((listings) => {
-        if (disposed) return;
-        const myStatNames = riven.stats.map((s) => s.name.toLowerCase());
-        const enriched = listings.map((listing) => {
-          const { pct, matchedNames } = computeRivenStatSimilarity(myStatNames, listing.stats);
-          return { listing, pct, matchedNames };
-        });
-        enriched.sort((a, b) => {
-          if (b.pct !== a.pct) return b.pct - a.pct;
-          const pa = a.listing.buyoutPrice ?? a.listing.startingPrice ?? a.listing.platinum;
-          const pb = b.listing.buyoutPrice ?? b.listing.startingPrice ?? b.listing.platinum;
-          return pa - pb;
-        });
-        similarListings = enriched.filter((e) => e.pct >= 25);
+        if (!disposed) wfmListings = listings;
       })
       .catch(() => {
-        if (!disposed) similarListings = [];
+        if (!disposed) wfmListings = [];
       })
       .finally(() => {
         if (!disposed) loadingListings = false;
@@ -512,10 +553,50 @@
       </div>
 
       <div class="mt-6">
-        <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex flex-wrap items-center gap-2 mb-2.5">
           <h3 class="font-display text-xs uppercase tracking-[0.08em] text-text-muted m-0">
             {$tr("rivens.detail.similarOnWfm")}
           </h3>
+          <label
+            class="ml-auto flex items-center gap-1.5 text-xs text-text-muted"
+            title={$tr("rivens.detail.minMatchTitle")}
+          >
+            {$tr("rivens.detail.minMatchLabel")}
+            <select
+              class="shared-select"
+              data-similar-min-match
+              value={similarMinMatch}
+              onchange={(event) =>
+                void saveSimilarMatchSetting({
+                  rivenSimilarMinMatch: Number(
+                    event.currentTarget.value,
+                  ) as OverlaySettings["rivenSimilarMinMatch"],
+                })}
+            >
+              {#each RIVEN_SIMILAR_MIN_MATCH_OPTIONS as pct}
+                <option value={pct}>{pct}%</option>
+              {/each}
+            </select>
+          </label>
+          <label
+            class="flex items-center gap-1.5 text-xs text-text-muted"
+            title={$tr("rivens.detail.rollWeightTitle")}
+          >
+            {$tr("rivens.detail.rollWeightLabel")}
+            <select
+              class="shared-select"
+              data-similar-roll-weight
+              value={similarRollWeight}
+              onchange={(event) =>
+                void saveSimilarMatchSetting({
+                  rivenSimilarRollWeight: event.currentTarget.value as RivenSimilarRollWeight,
+                })}
+            >
+              {#each RIVEN_SIMILAR_ROLL_WEIGHTS as weight}
+                <option value={weight}>{$tr(ROLL_WEIGHT_KEYS[weight])}</option>
+              {/each}
+            </select>
+          </label>
           <button
             type="button"
             class="filter-tab min-h-7 py-0 text-xs"
@@ -542,16 +623,25 @@
             : shownListings.slice(0, DEFAULT_LISTING_COUNT)}
           {@const hiddenCount = shownListings.length - visibleListings.length}
           <div class="grid grid-cols-2 gap-2.5">
-            {#each visibleListings as { listing, pct, matchedNames }}
+            {#each visibleListings as { listing, match }}
               <div class="similar-card" data-similar-listing={listing.id}>
                 <div class="flex items-center gap-2 font-display text-xs">
                   <span
-                    class="py-0.5 px-1.5 rounded font-bold text-xs {pct >= 75
+                    class="py-0.5 px-1.5 rounded font-bold text-xs {match.pct >= 75
                       ? 'bg-success/15 text-success'
-                      : pct >= 40
+                      : match.pct >= 40
                         ? 'bg-warning/15 text-warning'
-                        : 'bg-danger/10 text-danger'}">{pct}%</span
+                        : 'bg-danger/10 text-danger'}"
+                    title={matchTitle($tr, match)}
+                    data-similar-match={match.pct}>{match.pct}%</span
                   >
+                  {#if match.exact}
+                    <span
+                      class="py-0.5 px-1.5 rounded font-bold text-xs bg-accent-bright/15 text-accent-bright"
+                      title={$tr("rivens.detail.exactMatchTitle")}
+                      data-similar-exact>{$tr("rivens.detail.exactMatch")}</span
+                    >
+                  {/if}
                   <span class="font-bold text-accent-bright"
                     >{listing.buyoutPrice ?? listing.startingPrice ?? listing.platinum}p</span
                   >
@@ -560,8 +650,8 @@
                   >
                 </div>
                 <div class="flex flex-col gap-0.5">
-                  {#each listing.stats as s}
-                    {@const isMatch = matchedNames.has(s.name.toLowerCase())}
+                  {#each listing.stats as s, index}
+                    {@const isMatch = match.matchedStats.has(index)}
                     <div
                       class="font-display text-xs whitespace-nowrap overflow-hidden text-ellipsis {s.positive
                         ? 'text-success'

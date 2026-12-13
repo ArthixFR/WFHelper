@@ -10,6 +10,8 @@ import {
   LEGACY_INTERACTION_HOTKEY,
   OVERLAY_WINDOW_KEYS,
   REFERENCE_WARFRAME_UI_SCALE,
+  RIVEN_SIMILAR_MIN_MATCH_OPTIONS,
+  RIVEN_SIMILAR_ROLL_WEIGHTS,
 } from "../../config/runtime/overlaySettings";
 import type {
   OverlaySavedWindowBounds,
@@ -55,6 +57,15 @@ type OverlaySettingsControllerOptions = {
   onRivenRescanTrigger: (source?: string) => void;
   configureWarframeLifecycle: (enabled: boolean) => Promise<void>;
 };
+
+function oneOf<T extends string | number>(
+  options: readonly T[],
+  value: unknown,
+  fallback: unknown,
+): T {
+  if (options.includes(value as T)) return value as T;
+  return options.includes(fallback as T) ? (fallback as T) : options[0];
+}
 
 function normalizeHotkey(value: unknown, fallbackHotkey: string): string {
   const raw = typeof value === "string" ? value.trim() : "";
@@ -300,6 +311,16 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
       overlayDragHintDismissed: booleanSetting("overlayDragHintDismissed"),
       linuxOverlaysInteractive: booleanSetting("linuxOverlaysInteractive"),
       rivenSimilarAuctionsShown: booleanSetting("rivenSimilarAuctionsShown"),
+      rivenSimilarMinMatch: oneOf(
+        RIVEN_SIMILAR_MIN_MATCH_OPTIONS,
+        candidate.rivenSimilarMinMatch,
+        defaults.rivenSimilarMinMatch,
+      ),
+      rivenSimilarRollWeight: oneOf(
+        RIVEN_SIMILAR_ROLL_WEIGHTS,
+        candidate.rivenSimilarRollWeight,
+        defaults.rivenSimilarRollWeight,
+      ),
     };
   }
 

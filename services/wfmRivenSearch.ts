@@ -12,13 +12,15 @@ import * as wfmClient from "./wfmClient";
 
 const log = withScope("wfmRivenSearch");
 
-interface WfmRivenListing {
+export interface WfmRivenListing {
   id: string;
   seller: string;
   sellerStatus: string | null;
   platinum: number;
-  stats: { name: string; value: number; positive: boolean }[];
+  stats: { name: string; urlName: string; value: number; positive: boolean }[];
   rerolls: number;
+  /** The rank the seller's values are read at; null when WFM leaves it out. */
+  modRank: number | null;
   startingPrice: number | null;
   buyoutPrice: number | null;
   isDirectSell: boolean;
@@ -32,6 +34,8 @@ interface CacheEntry {
   timestamp: number;
 }
 
+// Keyed by request path, so searches that share a page (the unfiltered cheapest
+// 500 of a weapon) share the request too.
 const _cache = new Map<string, CacheEntry>();
 
 function pruneCache(): void {
@@ -59,6 +63,7 @@ function parseAuctions(auctions: WfmRawAuction[]): WfmRivenListing[] {
       name: String(attr.url_name || "")
         .replace(/_/g, " ")
         .replace(/\b\w/g, (c: string) => c.toUpperCase()),
+      urlName: String(attr.url_name || ""),
       value: typeof attr.value === "number" ? attr.value : 0,
       positive: attr.positive !== false,
     }));
@@ -70,6 +75,7 @@ function parseAuctions(auctions: WfmRawAuction[]): WfmRivenListing[] {
       platinum: a.buyout_price ?? a.starting_price ?? 0,
       stats,
       rerolls: a.item?.re_rolls ?? 0,
+      modRank: typeof a.item?.mod_rank === "number" ? a.item.mod_rank : null,
       startingPrice: a.starting_price ?? null,
       buyoutPrice: a.buyout_price ?? null,
       isDirectSell: !!a.is_direct_sell,
@@ -80,22 +86,6 @@ function parseAuctions(auctions: WfmRawAuction[]): WfmRivenListing[] {
 
 // Riven mods only come in these three polarities.
 const RIVEN_POLARITIES = ["madurai", "naramon", "vazarin"] as const;
-
-/** The first `count` listings plus the cheapest direct sales among the rest, so a
- *  consumer that hides bidding auctions still has `count`. The search appends its
- *  price_desc page unsorted, hence the explicit sort. */
-export function similarListingPool(
-  listings: readonly WfmRivenListing[],
-  count: number,
-): WfmRivenListing[] {
-  const first = listings.slice(0, count);
-  const directAfter = listings
-    .slice(count)
-    .filter((listing) => listing.isDirectSell)
-    .sort((a, b) => (a.buyoutPrice ?? a.platinum) - (b.buyoutPrice ?? b.platinum))
-    .slice(0, Math.max(0, count - first.filter((listing) => listing.isDirectSell).length));
-  return [...first, ...directAfter];
-}
 
 /** The stat tail of a riven auction search query. Measured on rubico 2026-09-01:
  *  WFM honours only the FIRST of a repeated positive_stats/negative_stats key, so
@@ -114,46 +104,49 @@ export function rivenStatSearchParams(
   return params;
 }
 
-/** Split capped large result sets by polarity and sort direction for full coverage. */
+// WFM answers at most 500 auctions per search; a page this full was cut short.
+const CAPPED_PAGE_SIZE = 490;
+
+async function fetchAuctionPage(path: string): Promise<WfmRivenListing[]> {
+  const cached = _cache.get(path);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) return cached.listings;
+  const payload = unwrapWfmResponse<WfmAuctionSearchPayload>(await wfmClient.request("GET", path));
+  const listings = parseAuctions(payload?.auctions || []);
+  _cache.set(path, { listings, timestamp: Date.now() });
+  pruneCache();
+  return listings;
+}
+
+/** Split capped large result sets by polarity and sort direction for full coverage.
+ *  `focusPositiveStats` spends the second request of an unfiltered search that hit
+ *  the cap on the auctions carrying those buffs, instead of on the dearest 500. */
 export async function searchSimilarRivens(
   weaponSlug: string,
   opts?: {
     limit?: number;
     positiveStats?: string[];
     negativeStats?: string[];
+    focusPositiveStats?: string[];
     fullCoverage?: boolean;
   },
 ): Promise<WfmRivenListing[]> {
   const limit = opts?.limit ?? 6;
   const posStats = opts?.positiveStats ?? [];
   const negStats = opts?.negativeStats ?? [];
+  const focusStats = posStats.length === 0 ? (opts?.focusPositiveStats ?? []) : [];
   // Full coverage fans out into polarity x sort queries (up to 7 serialized WFM
   // requests); display callers only need the cheapest few hundred, so default off.
   const fullCoverage = opts?.fullCoverage === true;
 
-  // Coverage is part of the cache key so a quick result can't satisfy a full one.
-  const cacheKey = [
-    weaponSlug,
-    fullCoverage ? "full" : "quick",
-    ...posStats.sort(),
-    "|",
-    ...negStats.sort(),
-  ].join(",");
-
-  // Check cache
-  const cached = _cache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-    return cached.listings.slice(0, limit);
-  }
-
   try {
     const statParams = rivenStatSearchParams(posStats, negStats);
+    const basePath = `/auctions/search?type=riven&weapon_url_name=${encodeURIComponent(weaponSlug)}`;
 
     const seenIds = new Set<string>();
     const allListings: WfmRivenListing[] = [];
 
-    const addAuctions = (auctions: WfmRawAuction[]) => {
-      for (const l of parseAuctions(auctions)) {
+    const addListings = (listings: WfmRivenListing[]) => {
+      for (const l of listings) {
         if (!seenIds.has(l.id)) {
           seenIds.add(l.id);
           allListings.push(l);
@@ -161,39 +154,29 @@ export async function searchSimilarRivens(
       }
     };
 
-    // First, try a quick unfiltered price_asc to gauge result count.
-    const quickPath = `/auctions/search?type=riven&weapon_url_name=${encodeURIComponent(weaponSlug)}${statParams}&sort_by=price_asc`;
-    const quickPayload = unwrapWfmResponse<WfmAuctionSearchPayload>(
-      await wfmClient.request("GET", quickPath),
-    );
-    const quickAuctions = quickPayload?.auctions || [];
-    addAuctions(quickAuctions);
+    // First, try a quick price_asc to gauge result count.
+    const quickListings = await fetchAuctionPage(`${basePath}${statParams}&sort_by=price_asc`);
+    addListings(quickListings);
+    const capped = quickListings.length >= CAPPED_PAGE_SIZE;
 
-    if (fullCoverage && quickAuctions.length >= 490) {
+    if (fullCoverage && capped) {
       // Likely more than 500 total - split by polarity and sort for full coverage.
       for (const pol of RIVEN_POLARITIES) {
         for (const sort of ["price_asc", "price_desc"] as const) {
-          const path =
-            `/auctions/search?type=riven&weapon_url_name=${encodeURIComponent(weaponSlug)}` +
-            `&polarity=${pol}${statParams}&sort_by=${sort}`;
-          const payload = unwrapWfmResponse<WfmAuctionSearchPayload>(
-            await wfmClient.request("GET", path),
+          addListings(
+            await fetchAuctionPage(`${basePath}&polarity=${pol}${statParams}&sort_by=${sort}`),
           );
-          addAuctions(payload?.auctions || []);
         }
       }
-    } else if (quickAuctions.length > 0) {
+    } else if (capped && focusStats.length > 0) {
+      // The cheapest 500 of a popular weapon are mostly other rolls; this page
+      // holds every auction with the same buffs, whatever its curse.
+      const focusParams = rivenStatSearchParams(focusStats, negStats);
+      addListings(await fetchAuctionPage(`${basePath}${focusParams}&sort_by=price_asc`));
+    } else if (quickListings.length > 0) {
       // Small pool - also fetch price_desc just in case (cheap, already under 500).
-      const descPath = `/auctions/search?type=riven&weapon_url_name=${encodeURIComponent(weaponSlug)}${statParams}&sort_by=price_desc`;
-      const descPayload = unwrapWfmResponse<WfmAuctionSearchPayload>(
-        await wfmClient.request("GET", descPath),
-      );
-      addAuctions(descPayload?.auctions || []);
+      addListings(await fetchAuctionPage(`${basePath}${statParams}&sort_by=price_desc`));
     }
-
-    // Cache the full result
-    _cache.set(cacheKey, { listings: allListings, timestamp: Date.now() });
-    pruneCache();
 
     log.info(`[WfmRivenSearch] Found ${allListings.length} auctions for "${weaponSlug}"`);
     return allListings.slice(0, limit);

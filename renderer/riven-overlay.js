@@ -1,12 +1,9 @@
-import {
-  canonicalRivenStatName,
-  computeRivenStatSimilarity,
-  formatRivenListingStatValue,
-} from "./riven-similarity.js";
+import { canonicalRivenStatName, formatRivenListingStatValue } from "./riven-similarity.js";
 import { localizeRivenStatName } from "./riven-stat-labels.js";
 
 const _side = new URLSearchParams(window.location.search).get("side") || "left";
 const _isLeft = _side === "left";
+const PLATINUM_ICON = "../assets/Platinum.png";
 
 let _rollCount = 0;
 let _overlayInteractiveMode = false;
@@ -179,9 +176,6 @@ function renderStats(stats) {
   container.classList.remove("is-hidden");
 
   _currentStats = statsToMatchable(_renderedStats);
-  _currentStatNamesLc = _currentStats.map(function (s) {
-    return s.name;
-  });
 
   // Flush any buffered enrichment now that we have stats
   if (_pendingBestAttrs) renderBestAttributes(_pendingBestAttrs);
@@ -207,8 +201,6 @@ function showScanError(messageKey) {
   if (banner) banner.classList.add("visible");
 }
 
-/** State: current stat names (lowercase) for WFM similarity matching. */
-let _currentStatNamesLc = [];
 /** State: current stats as { name (lowercase), positive } for best-attribute matching. */
 let _currentStats = [];
 
@@ -256,9 +248,6 @@ function applyGradingToStats(gradingResult) {
 
   // Update tracked stats for best-attribute matching
   _currentStats = statsToMatchable(stats);
-  _currentStatNamesLc = _currentStats.map(function (s) {
-    return s.name;
-  });
   refreshBestAttributeHighlights();
 }
 
@@ -362,8 +351,14 @@ function refreshBestAttributeHighlights() {
   }
 }
 
-function renderSimilarListings(listings) {
-  _pendingListings = listings;
+/** This panel's share of what main ranked for both panels. */
+function panelListings(payload) {
+  const listings = payload ? (_isLeft ? payload.left : payload.right) : null;
+  return Array.isArray(listings) ? listings : [];
+}
+
+function renderSimilarListings(payload) {
+  _pendingListings = payload;
 
   // Don't render if panel has no stats yet (right panel before first roll)
   if (!_hasDisplayedStats) return;
@@ -374,12 +369,15 @@ function renderSimilarListings(listings) {
 
   list.innerHTML = "";
 
-  if (!Array.isArray(listings) || listings.length === 0) {
+  // Null while the weapon's auctions are still being fetched.
+  if (!payload) {
     wrapper.classList.add("is-hidden");
     return;
   }
 
-  // Main sends the first 30 search results plus the cheapest direct sales among the rest.
+  // Main ranks each panel's roll the way the app's riven detail does, closest
+  // first, and sends the 30 closest plus the closest direct sales after them.
+  const listings = panelListings(payload);
   const shownListings = (
     _showAuctions ? listings : listings.filter((listing) => listing.isDirectSell !== false)
   ).slice(0, 30);
@@ -392,20 +390,10 @@ function renderSimilarListings(listings) {
     return;
   }
 
-  var myStats = _currentStatNamesLc.slice();
-  var enriched = [];
-  for (var i = 0; i < shownListings.length; i++) {
-    var sim = computeRivenStatSimilarity(myStats, shownListings[i].stats);
-    enriched.push({ item: shownListings[i], pct: sim.pct, matchedNames: sim.matchedNames });
-  }
-  enriched.sort(function (a, b) {
-    return b.pct - a.pct;
-  });
-
-  for (var k = 0; k < enriched.length; k++) {
-    var item = enriched[k].item;
-    var pct = enriched[k].pct;
-    var matchedNames = enriched[k].matchedNames;
+  for (var k = 0; k < shownListings.length; k++) {
+    var item = shownListings[k];
+    var pct = Number(item.matchPct) || 0;
+    var matchedStats = new Set(Array.isArray(item.matchedStats) ? item.matchedStats : []);
 
     var card = document.createElement("div");
     card.className = "listing-card";
@@ -422,14 +410,7 @@ function renderSimilarListings(listings) {
       );
     }
 
-    var simEl = document.createElement("div");
-    simEl.className = "listing-similarity";
-    if (pct >= 75) simEl.classList.add("sim-high");
-    else if (pct >= 40) simEl.classList.add("sim-medium");
-    else simEl.classList.add("sim-low");
-    simEl.textContent = t("overlay.riven.matchPercent", { percent: pct });
-    card.appendChild(simEl);
-
+    // Top row: price with the platinum icon on the left, match percent on the right.
     var topRow = document.createElement("div");
     topRow.className = "listing-card-top";
 
@@ -439,16 +420,21 @@ function renderSimilarListings(listings) {
     const priceValue = document.createElement("span");
     priceValue.className = "listing-price-value";
     priceValue.textContent = String(price);
-    const priceUnit = document.createElement("span");
+    const priceUnit = document.createElement("img");
     priceUnit.className = "listing-price-unit";
-    priceUnit.textContent = "p";
+    priceUnit.src = PLATINUM_ICON;
+    priceUnit.alt = t("common.platinum");
+    priceUnit.title = t("common.platinum");
     priceEl.append(priceValue, priceUnit);
     topRow.appendChild(priceEl);
 
-    var rerollsEl = document.createElement("span");
-    rerollsEl.className = "listing-rerolls";
-    rerollsEl.textContent = t("overlay.riven.rolls", { count: item.rerolls || 0 });
-    topRow.appendChild(rerollsEl);
+    var simEl = document.createElement("span");
+    simEl.className = "listing-similarity";
+    if (pct >= 75) simEl.classList.add("sim-high");
+    else if (pct >= 40) simEl.classList.add("sim-medium");
+    else simEl.classList.add("sim-low");
+    simEl.textContent = t("overlay.riven.matchPercent", { percent: pct });
+    topRow.appendChild(simEl);
 
     card.appendChild(topRow);
 
@@ -458,8 +444,7 @@ function renderSimilarListings(listings) {
       statsCol.className = "listing-stats-col";
       for (var j = 0; j < item.stats.length; j++) {
         var s = item.stats[j];
-        var sname = (s.name || "").toLowerCase();
-        var isMatch = matchedNames.has(sname);
+        var isMatch = matchedStats.has(j);
         var line = document.createElement("div");
         line.className = "listing-stat-line " + (s.positive ? "pos" : "neg");
         if (!isMatch) line.classList.add("crossed");
@@ -474,6 +459,11 @@ function renderSimilarListings(listings) {
       }
       card.appendChild(statsCol);
     }
+
+    var rerollsEl = document.createElement("div");
+    rerollsEl.className = "listing-rerolls";
+    rerollsEl.textContent = t("overlay.riven.rolls", { count: item.rerolls || 0 });
+    card.appendChild(rerollsEl);
 
     list.appendChild(card);
   }
@@ -523,7 +513,6 @@ function renderPanelLabel() {
 
 function onSessionStart(weapon) {
   _rollCount = 0;
-  _currentStatNamesLc = [];
   _currentStats = [];
   _hasDisplayedStats = false;
   _pendingBestAttrs = null;
@@ -647,7 +636,6 @@ function onRescan() {
 
 function onSessionEnd() {
   hideScanning();
-  _currentStatNamesLc = [];
   _currentStats = [];
   _hasDisplayedStats = false;
   _pendingBestAttrs = null;
@@ -769,16 +757,17 @@ function renderLayoutPreview(state) {
     negatives: ["Zoom", "Ammo Maximum", "Weapon Recoil"],
   });
   if (state.previewVariant !== "noListings") {
-    renderSimilarListings(
-      [0, 1, 2, 3, 4, 5].map((index) => ({
-        platinum: 400 + index * 75,
-        rerolls: index * 3,
-        stats: stats.map((stat) => ({
-          ...stat,
-          value: (stat.positive ? 1 : -1) * (stat.value + index),
-        })),
+    const listings = [0, 1, 2, 3, 4, 5].map((index) => ({
+      platinum: 400 + index * 75,
+      rerolls: index * 3,
+      matchPct: 100 - index * 12,
+      matchedStats: stats.map((_, statIndex) => statIndex).slice(0, stats.length - (index % 3)),
+      stats: stats.map((stat) => ({
+        ...stat,
+        value: (stat.positive ? 1 : -1) * (stat.value + index),
       })),
-    );
+    }));
+    renderSimilarListings({ left: listings, right: listings });
   }
 }
 

@@ -29,6 +29,11 @@ import {
   looksLikeStaleCardRead,
   rollRescanReason,
 } from "./overlay/rivenScanText";
+import {
+  rankSimilarForPanel,
+  scannedBuffUrlNames,
+  type SimilarListingsPayload,
+} from "./overlay/rivenSimilar";
 import { captureScreenFast, type CaptureResult } from "../services/screenCapture";
 import type { WeaponLabelMatch } from "../services/rivenData";
 import { sleep } from "../services/sleep";
@@ -418,27 +423,100 @@ function sendGradedInitialStats(): void {
 
 const SIMILAR_LISTING_COUNT = 30;
 
+// Every auction fetched for the weapon this session, by id: each panel's buffs
+// narrow one search, and both panels rank against all of them.
+let _similarSlug = "";
+let _similarListings = new Map<string, wfmRivenSearch.WfmRivenListing>();
+const _similarSearchesDone = new Set<string>();
+
+function resetSimilarListings(): void {
+  _similarSlug = "";
+  _similarListings = new Map();
+  _similarSearchesDone.clear();
+}
+
+function hasRivenWeapon(): boolean {
+  return !!_rivenWeaponName && _rivenWeaponName !== "Riven";
+}
+
+function correctedStats(stats: rivenScan.RivenStat[]): rivenScan.RivenStat[] {
+  if (!hasRivenWeapon() || stats.length === 0) return stats;
+  return rivenGrading.correctScannedStats(_rivenWeaponName, stats).stats;
+}
+
+/** Ranks the pool for each panel with the scoring the app's riven detail uses. */
+function sendSimilarListings(
+  left: rivenScan.RivenStat[] = _rivenInitialStats,
+  right: rivenScan.RivenStat[] = _rivenNewRollStats,
+): void {
+  if (_similarListings.size === 0) return;
+  const listings = [..._similarListings.values()];
+  const opts = {
+    rollWeight: ctx.overlaySettings.rivenSimilarRollWeight ?? "moderate",
+    minPct: ctx.overlaySettings.rivenSimilarMinMatch ?? 50,
+    count: SIMILAR_LISTING_COUNT,
+  };
+  const payload: SimilarListingsPayload = {
+    left: rankSimilarForPanel(correctedStats(left), listings, opts),
+    right: rankSimilarForPanel(correctedStats(right), listings, opts),
+  };
+  sendToRivenWindows(RIVEN_SIMILAR_LISTINGS, payload);
+}
+
+/** Re-ranks what is on screen after the match threshold or roll weight changed. */
+export function refreshRivenSimilarListings(): void {
+  sendSimilarListings();
+}
+
+/** Fetches the weapon's auctions narrowed on these buffs, the way the app's riven
+ *  detail does, then re-ranks both panels. */
+function searchSimilarListings(stats: rivenScan.RivenStat[]): void {
+  if (!hasRivenWeapon()) return;
+  const slug = rivenDataSvc.getRivenFamilySlug(_rivenWeaponName);
+  if (!slug) return;
+  if (slug !== _similarSlug) {
+    const hadListings = _similarListings.size > 0;
+    resetSimilarListings();
+    _similarSlug = slug;
+    // The panels still list the previous weapon's auctions.
+    if (hadListings) sendToRivenWindows(RIVEN_SIMILAR_LISTINGS, null);
+  }
+  const focus = scannedBuffUrlNames(correctedStats(stats));
+  const key = [...focus].sort().join(",");
+  if (_similarSearchesDone.has(key)) {
+    sendSimilarListings();
+    return;
+  }
+  _similarSearchesDone.add(key);
+  wfmRivenSearch
+    .searchSimilarRivens(slug, {
+      limit: 2000,
+      focusPositiveStats: focus.length > 0 ? focus : undefined,
+    })
+    .then((listings) => {
+      if (slug !== _similarSlug) return;
+      // The search swallows its own failures; an empty answer may be one.
+      if (listings.length === 0) _similarSearchesDone.delete(key);
+      for (const listing of listings) _similarListings.set(listing.id, listing);
+      sendSimilarListings();
+    })
+    .catch((err) => {
+      _similarSearchesDone.delete(key);
+      log.warn("[WfmRivenSearch] search failed:", String(err));
+    });
+}
+
 function sendWeaponEnrichment(): void {
-  if (!_rivenWeaponName || _rivenWeaponName === "Riven") return;
+  if (!hasRivenWeapon()) return;
 
   void rivenBestAttributes.ensureRivenGoodRollsLoaded().then(() => {
-    if (!_rivenWeaponName || _rivenWeaponName === "Riven") return;
+    if (!hasRivenWeapon()) return;
     const isMelee = rivenDataSvc.isMeleeWeapon(_rivenWeaponName);
     const weaponInfo = rivenBestAttributes.getBestAttributes(_rivenWeaponName, isMelee);
     if (weaponInfo) sendToRivenWindows(RIVEN_BEST_ATTRIBUTES, weaponInfo);
   });
 
-  const slug = rivenDataSvc.getRivenFamilySlug(_rivenWeaponName);
-  wfmRivenSearch
-    .searchSimilarRivens(slug, { limit: 2000 })
-    .then((listings) => {
-      // The panel shows 30 and may hide bidding auctions, so it gets both views.
-      const pool = wfmRivenSearch.similarListingPool(listings, SIMILAR_LISTING_COUNT);
-      if (pool.length > 0) sendToRivenWindows(RIVEN_SIMILAR_LISTINGS, pool);
-    })
-    .catch((err) => {
-      log.warn("[WfmRivenSearch] search failed:", String(err));
-    });
+  searchSimilarListings(_rivenInitialStats);
 }
 
 function clearRivenScanTimers(): void {
@@ -595,6 +673,7 @@ function triggerInitialScan(layout: rivenScan.InitialCardLayout = "reroll"): voi
       rivenSession.onInitialStats(getRivenWindows(), stats, lowConfidence);
       if (stats.length > 0) {
         sendGradedInitialStats();
+        searchSimilarListings(stats);
       }
       if (capture) void detectFitsInWeapon(capture);
     } catch (err) {
@@ -639,6 +718,7 @@ async function verifyRollReveal(
     _rivenNewRollStats = later;
     rivenSession.onRollCorrected(getRivenWindows(), { left: leftStats, right: later });
     sendRollGrades(leftStats, later);
+    searchSimilarListings(later);
   } catch (err) {
     log.warn("[RivenScan] roll reveal check failed:", String(err));
   }
@@ -692,6 +772,7 @@ function triggerRollScan(delayMs = ROLL_SCAN_DELAY_MS): void {
         right: rightStats,
       });
       sendRollGrades(leftStats, rightStats);
+      searchSimilarListings(rightStats);
 
       await verifyRollReveal(mySerial, leftStats, rightStats, knownCards);
     } catch (err) {
@@ -717,6 +798,7 @@ export function onRivenSessionClose(): void {
   _rivenWeaponName = "";
   _rivenWeaponSource = "";
   _rivenWeaponLabelExact = false;
+  resetSimilarListings();
   rivenSession.endSession(getRivenWindows());
   hideRivenWindows();
   resetRivenInteraction();
@@ -735,6 +817,7 @@ export function onRivenChatView(): void {
   _rivenWeaponName = "";
   _rivenWeaponSource = "";
   _rivenWeaponLabelExact = false;
+  resetSimilarListings();
   _rivenSessionToken += 1;
 
   const existLeft = ctx.rivenOverlayLeftWindow;
@@ -794,6 +877,7 @@ export function onRivenSessionOpen(): void {
   _rivenWeaponName = "";
   _rivenWeaponSource = "";
   _rivenWeaponLabelExact = false;
+  resetSimilarListings();
   _rivenSessionToken += 1;
   createRivenOverlayWindows({ show: true });
   rivenSession.startSession(getRivenWindows(), "Riven", 0);
@@ -899,6 +983,7 @@ export function onRivenChoiceConfirmed(): void {
         rivenSession.onChoiceMade(getRivenWindows(), chosenSide);
         rivenSession.onInitialStats(getRivenWindows(), _rivenInitialStats);
         sendGradedInitialStats();
+        searchSimilarListings(_rivenInitialStats);
       }
     } catch (err) {
       log.warn("[RivenScan] choice rescan failed:", String(err));
@@ -921,6 +1006,7 @@ export function register(): void {
     _rivenHasRollResult = false;
     _rivenInitialStats = [];
     _rivenNewRollStats = [];
+    resetSimilarListings();
     rivenSession.endSession(getRivenWindows());
     hideRivenWindows();
     resetRivenInteraction();

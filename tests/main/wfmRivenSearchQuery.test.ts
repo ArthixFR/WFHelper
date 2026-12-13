@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { request } from "../../services/wfmClient";
-import { searchSimilarRivens, similarListingPool } from "../../services/wfmRivenSearch";
+import { searchSimilarRivens } from "../../services/wfmRivenSearch";
 
 vi.mock("../../services/wfmClient", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../services/wfmClient")>();
@@ -40,41 +40,67 @@ describe("searchSimilarRivens stat filters", () => {
   });
 });
 
-describe("similarListingPool", () => {
-  const listing = (id: number, isDirectSell: boolean) => ({
-    id: String(id),
-    seller: "Fixture",
-    sellerStatus: null,
-    platinum: id,
-    stats: [],
-    rerolls: 0,
-    startingPrice: isDirectSell ? null : id,
-    buyoutPrice: isDirectSell ? id : null,
-    isDirectSell,
+describe("searchSimilarRivens second page", () => {
+  const auctions = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `${prefix}${i}`,
+      owner: { ingame_name: "Fixture" },
+      buyout_price: 10 + i,
+      starting_price: null,
+      is_direct_sell: true,
+      item: {
+        name: "fixture",
+        weapon_url_name: "fixture",
+        re_rolls: 0,
+        mod_rank: 8,
+        attributes: [{ url_name: "critical_chance", value: 150, positive: true }],
+      },
+    }));
+
+  const paths = () => requestMock.mock.calls.map((call) => String(call[1]));
+
+  beforeEach(() => {
+    requestMock.mockReset();
   });
 
-  it("keeps the cheapest listings and tops up direct sales hidden behind auctions", () => {
-    // Cheap bidding auctions first, as price_asc returns them.
-    const all = [
-      ...Array.from({ length: 30 }, (_, i) => listing(i, i % 10 === 0)),
-      ...Array.from({ length: 40 }, (_, i) => listing(100 + i, true)),
-    ];
-    const pool = similarListingPool(all, 30);
+  it("spends the second request on the focus buffs when the cheapest page is capped", async () => {
+    requestMock.mockImplementation(async (_method, path) => ({
+      payload: {
+        auctions: String(path).includes("positive_stats") ? auctions("f", 3) : auctions("q", 500),
+      },
+    }));
 
-    expect(pool.slice(0, 30)).toEqual(all.slice(0, 30));
-    expect(pool.filter((entry) => entry.isDirectSell)).toHaveLength(30);
-    expect(pool).toHaveLength(57);
+    const listings = await searchSimilarRivens("focus-capped", {
+      limit: 2000,
+      focusPositiveStats: ["critical_chance", "multishot"],
+    });
+
+    expect(paths()).toHaveLength(2);
+    expect(paths()[1]).toContain("positive_stats=critical_chance%2Cmultishot");
+    expect(paths()[1]).toContain("sort_by=price_asc");
+    expect(paths().some((path) => path.includes("price_desc"))).toBe(false);
+    expect(listings).toHaveLength(503);
+    expect(listings[0]).toMatchObject({
+      modRank: 8,
+      stats: [{ name: "Critical Chance", urlName: "critical_chance", value: 150, positive: true }],
+    });
+
+    // Another riven of the weapon reuses the cheapest page and asks only for its own buffs.
+    requestMock.mockClear();
+    await searchSimilarRivens("focus-capped", { limit: 2000, focusPositiveStats: ["zoom"] });
+    expect(paths()).toEqual([expect.stringContaining("positive_stats=zoom")]);
   });
 
-  it("tops up with the cheapest direct sales even when the tail is in descending order", () => {
-    // The search appends its price_desc page after price_asc without re-sorting.
-    const all = [
-      ...Array.from({ length: 30 }, (_, i) => listing(i, i !== 0)),
-      listing(1000, true),
-      listing(999, true),
-    ];
-    const pool = similarListingPool(all, 30);
+  it("keeps the dearest page when the pool is small or no buffs are given", async () => {
+    requestMock.mockResolvedValue({ payload: { auctions: auctions("s", 20) } });
+    await searchSimilarRivens("focus-small", { focusPositiveStats: ["critical_chance"] });
+    expect(paths()[1]).toContain("sort_by=price_desc");
+    expect(paths()[1]).not.toContain("positive_stats");
 
-    expect(pool.map((entry) => entry.platinum).slice(30)).toEqual([999]);
+    requestMock.mockReset();
+    requestMock.mockResolvedValue({ payload: { auctions: auctions("c", 500) } });
+    await searchSimilarRivens("no-focus-capped");
+    expect(paths()).toHaveLength(2);
+    expect(paths()[1]).toContain("sort_by=price_desc");
   });
 });
