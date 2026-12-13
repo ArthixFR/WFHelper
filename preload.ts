@@ -135,6 +135,8 @@ import {
   ARBI_SAVE_IMAGE,
   ARBI_SHOW_LOG_IN_FOLDER,
   ARBI_RUN_SAVED,
+  ARBI_LIVE_UPDATED,
+  ARBI_LIVE_WATCH,
   ARBI_OPEN_RUN,
   PT_GET_RUNS,
   PT_REFRESH_RUNS,
@@ -389,6 +391,11 @@ try {
     saveArbiRunImage: inv<"saveArbiRunImage">(ARBI_SAVE_IMAGE),
     showArbiRunLogInFolder: inv<"showArbiRunLogInFolder">(ARBI_SHOW_LOG_IN_FOLDER),
     onArbiRunSaved: ipcDataBridge<IpcEventMap["arbi-run-saved"]>(ipcRenderer, ARBI_RUN_SAVED),
+    watchArbiLive: inv<"watchArbiLive">(ARBI_LIVE_WATCH),
+    onArbiLiveUpdated: ipcDataBridge<IpcEventMap["arbi-live-updated"]>(
+      ipcRenderer,
+      ARBI_LIVE_UPDATED,
+    ),
     onWarframeUiScaleUpdated: ipcDataBridge<IpcEventMap["warframe-ui-scale-updated"]>(
       ipcRenderer,
       WARFRAME_UI_SCALE_UPDATED,

@@ -1,7 +1,16 @@
-import type { ArbiMissionType, ArbiRunEndReason, ArbiRunRecord } from "./arbiTypes";
+import type {
+  ArbiLiveStats,
+  ArbiMissionType,
+  ArbiRunEndReason,
+  ArbiRunRecord,
+  ArbiRunStats,
+} from "./arbiTypes";
 
-/** Compact payload for the post-run summary overlay. */
-interface ArbiSummaryPayload {
+/** Compact payload for the summary overlay, after a run or while it goes on. */
+export interface ArbiSummaryPayload {
+  /** True while the run is still going; the record does not exist yet. */
+  live: boolean;
+  /** Empty while live. */
   id: string;
   node: string;
   missionType: ArbiMissionType;
@@ -10,8 +19,9 @@ interface ArbiSummaryPayload {
   rotations: number;
   drones: number;
   totalEnemies: number;
-  expectedVitusMean: number;
-  expectedVitusStd: number;
+  /** Null while live outside the modes the Vitus model covers. */
+  expectedVitusMean: number | null;
+  expectedVitusStd: number | null;
   vitusActual: number | null;
   expectedVitusPerMin: number | null;
   killsPerMin: number | null;
@@ -19,15 +29,62 @@ interface ArbiSummaryPayload {
   avgDroneIntervalSec: number | null;
   players: string[];
   squadSize: number | null;
-  endReason: ArbiRunEndReason;
-  /** Percent of sampled combat time with 15+ enemies alive (0-100). */
-  pctTimeAt15Plus: number;
+  /** Null while live. */
+  endReason: ArbiRunEndReason | null;
+  /** Live card only: whether the interaction hotkey unlocked it, and that hotkey. */
+  interaction?: { interactive: boolean; hotkey: string };
+  /** Percent of sampled combat time with 15+ enemies alive (0-100); null when unknown. */
+  pctTimeAt15Plus: number | null;
+}
+
+/** What the live analysis tab gets every refresh. */
+export interface ArbiLiveTabPayload {
+  overview: ArbiSummaryPayload;
+  /** The charts' stats; null outside the modes that have them. */
+  stats: ArbiRunStats | null;
 }
 
 const HIGH_SATURATION_MIN_COUNT = 15;
 
 function finiteNonnegative(value: number | null): number | null {
   return value !== null && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function squadNames(players: readonly string[]): string[] {
+  return [...new Set(players.map((name) => name.trim()).filter(Boolean))]
+    .slice(0, 4)
+    .map((name) => name.slice(0, 64));
+}
+
+/** Live counterpart of the summary; null for a client, whose log has no AI data. */
+export function buildArbiLivePayload(live: ArbiLiveStats): ArbiSummaryPayload | null {
+  if (!live.hostTelemetry) return null;
+  const minutes = live.elapsedSec / 60;
+  const perMinute = (value: number | null): number | null =>
+    value !== null && minutes > 0 ? finiteNonnegative(value / minutes) : null;
+  const players = squadNames(live.players);
+  return {
+    live: true,
+    id: "",
+    node: live.node,
+    missionType: live.missionType,
+    missionTypeRaw: live.missionTypeRaw,
+    durationSec: live.elapsedSec,
+    rotations: live.rotations,
+    drones: live.drones,
+    totalEnemies: live.totalEnemies,
+    expectedVitusMean: finiteNonnegative(live.expectedVitusMean),
+    expectedVitusStd: finiteNonnegative(live.expectedVitusStd),
+    vitusActual: null,
+    expectedVitusPerMin: perMinute(live.expectedVitusMean),
+    killsPerMin: perMinute(live.totalEnemies),
+    killsPerDrone: live.drones > 0 ? finiteNonnegative(live.totalEnemies / live.drones) : null,
+    avgDroneIntervalSec: finiteNonnegative(live.avgDroneIntervalSec),
+    players,
+    squadSize: players.length || null,
+    endReason: null,
+    pctTimeAt15Plus: live.saturationPct === null ? null : Math.round(live.saturationPct * 10) / 10,
+  };
 }
 
 /** Returns an overlay payload only for eligible completed live runs. */
@@ -46,11 +103,10 @@ export function buildArbiSummaryPayload(run: ArbiRunRecord): ArbiSummaryPayload 
     duration && finiteNonnegative(value) !== null
       ? finiteNonnegative((value / duration) * 60)
       : null;
-  const players = [...new Set((run.players ?? []).map((name) => name.trim()).filter(Boolean))]
-    .slice(0, 4)
-    .map((name) => name.slice(0, 64));
+  const players = squadNames(run.players ?? []);
 
   return {
+    live: false,
     id: run.id,
     node: run.node,
     missionType: run.missionType,

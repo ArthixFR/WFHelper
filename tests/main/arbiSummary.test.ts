@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { buildArbiSummaryPayload } from "../../config/shared/arbiSummary";
-import type { ArbiRunRecord, ArbiRunStats } from "../../config/shared/arbiTypes";
+import { buildArbiLivePayload, buildArbiSummaryPayload } from "../../config/shared/arbiSummary";
+import type { ArbiLiveStats, ArbiRunRecord, ArbiRunStats } from "../../config/shared/arbiTypes";
 
 function makeStats(overrides: Partial<ArbiRunStats> = {}): ArbiRunStats {
   return {
@@ -147,5 +147,47 @@ describe("buildArbiSummaryPayload", () => {
 
   it("skips runs without computed stats", () => {
     expect(buildArbiSummaryPayload(makeRun({ stats: null }))).toBeNull();
+  });
+});
+
+describe("buildArbiLivePayload", () => {
+  const live: ArbiLiveStats = {
+    node: "Hydron (Sedna)",
+    missionType: "other",
+    missionTypeRaw: "MT_SURVIVAL",
+    elapsedSec: 300,
+    rotations: 1,
+    drones: 25,
+    totalEnemies: 500,
+    expectedVitusMean: null,
+    expectedVitusStd: null,
+    avgDroneIntervalSec: 12,
+    saturationPct: null,
+    players: [" Tenno ", "Tenno", "Volt"],
+    hostTelemetry: true,
+  };
+
+  it("marks the payload live and works out rates from the time so far", () => {
+    expect(buildArbiLivePayload(live)).toMatchObject({
+      live: true,
+      id: "",
+      durationSec: 300,
+      killsPerMin: 100,
+      killsPerDrone: 20,
+      expectedVitusMean: null,
+      expectedVitusPerMin: null,
+      pctTimeAt15Plus: null,
+      endReason: null,
+      players: ["Tenno", "Volt"],
+      squadSize: 2,
+    });
+  });
+
+  it("gives no rates before any time has passed", () => {
+    expect(buildArbiLivePayload({ ...live, elapsedSec: 0 })?.killsPerMin).toBeNull();
+  });
+
+  it("gives nothing for a client run", () => {
+    expect(buildArbiLivePayload({ ...live, hostTelemetry: false })).toBeNull();
   });
 });

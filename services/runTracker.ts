@@ -108,6 +108,8 @@ interface ActiveRun {
 interface RunTracker<TParsed, TReason, TRecord> {
   init(): void;
   processLine(line: string, source: "dbwin" | "file"): void;
+  /** A run is being captured right now. */
+  isCapturing(): boolean;
   /** Full opt-out: ignore EE.log lines and drop any in-progress capture. */
   setTrackingEnabled(enabled: boolean): void;
   /** EE.log was truncated or unlinked (game restart) - finalize with what we have. */
@@ -721,6 +723,7 @@ export function createRunTracker<
   return {
     init,
     processLine,
+    isCapturing: () => _active !== null,
     setTrackingEnabled,
     notifyEeLogReset,
     shutdown,

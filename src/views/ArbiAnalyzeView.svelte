@@ -48,6 +48,7 @@
   import ThemedPanel from "../components/ThemedPanel.svelte";
   import ArbiRunList from "../components/arbi/ArbiRunList.svelte";
   import ArbiRunDetail from "../components/arbi/ArbiRunDetail.svelte";
+  import ArbiLivePanel from "../components/arbi/ArbiLivePanel.svelte";
   import ArbiCompare from "../components/arbi/ArbiCompare.svelte";
   import HeaderTabs from "../components/HeaderTabs.svelte";
   import PtRunList from "../components/profitTaker/PtRunList.svelte";
@@ -85,7 +86,7 @@
   const ARBI_SECTIONS = ["arbi.filters", "arbi.runs"];
   const PT_SECTIONS = ["arbi.ptFilters", "arbi.ptRuns"];
 
-  const ANALYZE_TABS = ["arbitrations", "profitTaker"] as const;
+  const ANALYZE_TABS = ["arbitrations", "live", "profitTaker"] as const;
   type AnalyzeTab = (typeof ANALYZE_TABS)[number];
   const asAnalyzeTab = (key: string | null): AnalyzeTab =>
     ANALYZE_TABS.includes(key as AnalyzeTab) ? (key as AnalyzeTab) : "arbitrations";
@@ -101,6 +102,7 @@
   }
   $: tabOptions = [
     { key: "arbitrations", label: $tr("common.arbitrations") },
+    { key: "live", label: $tr("common.live") },
     { key: "profitTaker", label: $tr("pt.tab") },
   ];
 
@@ -578,6 +580,8 @@
           </LayoutGrid>
         {/if}
       {/if}
+    {:else if analyzeTab === "live"}
+      <ArbiLivePanel />
     {:else if selectedPtRun}
       <PtRunDetail
         run={selectedPtRun}

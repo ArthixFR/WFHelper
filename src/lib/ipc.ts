@@ -102,6 +102,8 @@ const eventApiMap: Record<
     window.api.onWorldStateFetchError(cb as (m: IpcEventMap["world-state-fetch-error"]) => void),
   "arbi-run-saved": (cb) =>
     window.api.onArbiRunSaved(cb as (run: IpcEventMap["arbi-run-saved"]) => void),
+  "arbi-live-updated": (cb) =>
+    window.api.onArbiLiveUpdated(cb as (p: IpcEventMap["arbi-live-updated"]) => void),
   "arbi-open-run": (cb) =>
     window.api.onArbiOpenRun(cb as (runId: IpcEventMap["arbi-open-run"]) => void),
   "pt-run-saved": (cb) => window.api.onPtRunSaved(cb as (run: IpcEventMap["pt-run-saved"]) => void),

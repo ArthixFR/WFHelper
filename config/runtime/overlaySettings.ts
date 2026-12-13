@@ -106,6 +106,8 @@ export interface OverlaySettings {
   tradeNotificationOverlayEnabled: boolean;
   rivenOverlayEnabled: boolean;
   arbiSummaryOverlayEnabled: boolean;
+  /** Arbitration stats updated during the run, in the summary overlay's window. */
+  arbiLiveOverlayEnabled: boolean;
   /** Endless missions: the next rotation's loot table, shown at each payout. */
   lootRotationOverlayEnabled: boolean;
   /** Seconds the mission-start loot card stays up; 0 keeps it until the next card. */
@@ -212,6 +214,8 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   tradeNotificationOverlayEnabled: true,
   rivenOverlayEnabled: true,
   arbiSummaryOverlayEnabled: true,
+  // Off by default: it stays on screen for the whole run.
+  arbiLiveOverlayEnabled: false,
   lootRotationOverlayEnabled: true,
   lootRotationStartSeconds: 30,
   lootRotationRotationSeconds: 45,
@@ -304,6 +308,10 @@ export const isLootRotationOverlayEnabled = (s: OverlayToggleSettings) =>
 export const isDamageCapOverlayEnabled = (
   s: Partial<Pick<OverlaySettings, "damageCapOverlayEnabled">> | null | undefined,
 ) => s?.damageCapOverlayEnabled === true;
+/** Off unless turned on, unlike the toggles above. */
+export const isArbiLiveOverlayEnabled = (
+  s: Partial<Pick<OverlaySettings, "arbiLiveOverlayEnabled">> | null | undefined,
+) => s?.arbiLiveOverlayEnabled === true;
 
 /** The mode a reward, planner or riven overlay opens in, and returns to once closed. */
 export function overlaysStartInteractive(

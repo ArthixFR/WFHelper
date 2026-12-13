@@ -1,5 +1,6 @@
 import type {
   ArbiInterval,
+  ArbiLiveStats,
   ArbiMissionType,
   ArbiRunStats,
   ArbiSaturationBucket,
@@ -121,6 +122,7 @@ interface ArbiParser {
   lastActivitySec(): number;
   /** Monotonic combat activity count; orbiter lines cannot keep a run alive. */
   activityCount(): number;
+  liveSnapshot(detailed?: boolean): ArbiLiveStats | null;
   finalize(): ArbiParsedRun | null;
   reset(): void;
 }
@@ -128,6 +130,17 @@ interface ArbiParser {
 interface SpawnEvent {
   name: string | null;
   tick: number | null;
+}
+
+/** Running enemy count; see recordSpawn. */
+interface SpawnTally {
+  total: number;
+  /** Spawns per (non-empty) agent name. */
+  byName: Map<string, number>;
+  /** Names seen ticking forward, and names seen not to. */
+  confirmed: Set<string>;
+  suspected: Set<string>;
+  lastNamed: SpawnEvent | null;
 }
 
 interface TickSample {
@@ -170,8 +183,10 @@ interface RunState {
   lastRewardSec: number;
   rewardTimestamps: number[];
   droneTimestamps: number[];
-  spawnEvents: SpawnEvent[];
+  spawns: SpawnTally;
   tickSamples: TickSample[];
+  /** Every tick sample came at or after the one before it. */
+  ticksOrdered: boolean;
   pauseIntervals: PauseInterval[];
   currentPauseStart: number | null;
   spawnPoints: Map<string, SpawnPointTally>;
@@ -300,8 +315,15 @@ export function createArbiParser(): ArbiParser {
       lastRewardSec: 0,
       rewardTimestamps: [],
       droneTimestamps: [],
-      spawnEvents: [],
+      spawns: {
+        total: 0,
+        byName: new Map(),
+        confirmed: new Set(),
+        suspected: new Set(),
+        lastNamed: null,
+      },
       tickSamples: [],
+      ticksOrdered: true,
       pauseIntervals: [],
       currentPauseStart: null,
       spawnPoints: new Map(),
@@ -468,6 +490,8 @@ export function createArbiParser(): ArbiParser {
       const monitored = line.match(MONITORED_TICKING);
       if (monitored) {
         run.eventCount++;
+        const last = run.tickSamples[run.tickSamples.length - 1];
+        if (last && ts < last.t) run.ticksOrdered = false;
         run.tickSamples.push({ t: ts, val: parseInt(monitored[1], 10) });
       }
     }
@@ -486,10 +510,13 @@ export function createArbiParser(): ArbiParser {
         const fullAgent = line.match(AGENT_FULL);
         if (fullAgent) {
           const tick = parseInt(fullAgent[3], 10);
-          run.spawnEvents.push({ name: fullAgent[1], tick: Number.isNaN(tick) ? null : tick });
+          recordSpawn(run.spawns, {
+            name: fullAgent[1],
+            tick: Number.isNaN(tick) ? null : tick,
+          });
         } else {
           const npc = line.match(AGENT_NPC_NAME);
-          run.spawnEvents.push({ name: npc ? npc[1] : null, tick: null });
+          recordSpawn(run.spawns, { name: npc ? npc[1] : null, tick: null });
         }
       }
     }
@@ -503,28 +530,30 @@ export function createArbiParser(): ArbiParser {
     return null;
   }
 
-  function countValidEnemies(spawns: SpawnEvent[]): number {
-    // An agent name is confirmed ticking if any consecutive named pair shows its
-    // tick counter advancing; names only ever seen non-advancing are decorative.
-    const named = spawns.filter((s) => s.name !== null);
-    const confirmed = new Set<string>();
-    const suspected = new Set<string>();
-    for (let i = 1; i < named.length; i++) {
-      const prev = named[i - 1];
-      const curr = named[i];
-      if (prev.tick !== null && curr.tick !== null && prev.name) {
-        if (curr.tick > prev.tick) confirmed.add(prev.name);
-        else suspected.add(prev.name);
+  // An agent name is confirmed ticking if any consecutive named pair shows its
+  // tick counter advancing; names only ever seen non-advancing are decorative.
+  // The tally keeps that verdict up to date per spawn, so reading it costs one
+  // pass over the names rather than over every spawn of the run.
+  function recordSpawn(t: SpawnTally, spawn: SpawnEvent): void {
+    t.total++;
+    if (spawn.name === null) return;
+    const prev = t.lastNamed;
+    if (prev && prev.tick !== null && spawn.tick !== null && prev.name) {
+      if (spawn.tick > prev.tick) t.confirmed.add(prev.name);
+      else t.suspected.add(prev.name);
+    }
+    t.lastNamed = spawn;
+    if (spawn.name) t.byName.set(spawn.name, (t.byName.get(spawn.name) ?? 0) + 1);
+  }
+
+  function countValidEnemies(t: SpawnTally): number {
+    let decorative = 0;
+    for (const name of t.suspected) {
+      if (!t.confirmed.has(name) && !FORCED_VALID_AGENTS.has(name)) {
+        decorative += t.byName.get(name) ?? 0;
       }
     }
-    const nonTicking = new Set(
-      [...suspected].filter((n) => !confirmed.has(n) && !FORCED_VALID_AGENTS.has(n)),
-    );
-    let valid = 0;
-    for (const s of spawns) {
-      if (!s.name || !nonTicking.has(s.name)) valid++;
-    }
-    return valid;
+    return t.total - decorative;
   }
 
   /** Tick segments inside the window that count as gameplay. The whole-run buckets
@@ -535,23 +564,63 @@ export function createArbiParser(): ArbiParser {
     endSec: number,
     visit: (enemies: number, durationSec: number) => void,
   ): void {
-    for (let i = 0; i < r.tickSamples.length - 1; i++) {
+    const pauses = r.pauseIntervals;
+    // Pauses are logged in order and never overlap, and so are the samples, so one
+    // pointer walks both. Out-of-order data (a clock jump) falls back to a full scan.
+    const ordered = pausesInOrder(pauses);
+    let first = 0;
+    let lastStart = -Infinity;
+    // Ordered samples outside the window add nothing, so a wave's or a
+    // rotation's share only walks its own stretch of the run.
+    const from = r.ticksOrdered ? firstSampleEndingAfter(r.tickSamples, startSec) : 0;
+    for (let i = from; i < r.tickSamples.length - 1; i++) {
       const cur = r.tickSamples[i];
+      if (r.ticksOrdered && cur.t >= endSec) break;
       const next = r.tickSamples[i + 1];
       const segStart = Math.max(cur.t, startSec);
       const segEnd = Math.min(next.t, endSec);
       const dur = segEnd - segStart;
       if (dur <= 0 || dur > SATURATION_MAX_SEGMENT_SEC) continue;
       let paused = false;
-      for (const p of r.pauseIntervals) {
-        if ((segStart < p.start && segEnd > p.end) || (segStart >= p.start && segStart < p.end)) {
-          paused = true;
-          break;
+      if (ordered && segStart >= lastStart) {
+        lastStart = segStart;
+        // A pause that ended by this segment's start cannot cover it or any later one.
+        while (first < pauses.length && pauses[first].end <= segStart) first++;
+        for (let j = first; j < pauses.length && pauses[j].start < segEnd; j++) {
+          if (pauseCovers(pauses[j], segStart, segEnd)) {
+            paused = true;
+            break;
+          }
         }
+      } else {
+        paused = pauses.some((p) => pauseCovers(p, segStart, segEnd));
       }
       if (paused) continue;
       visit(cur.val, dur);
     }
+  }
+
+  /** Index of the first segment whose far end lies past `sec`. */
+  function firstSampleEndingAfter(samples: readonly TickSample[], sec: number): number {
+    let lo = 0;
+    let hi = Math.max(0, samples.length - 1);
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (samples[mid + 1].t <= sec) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  function pauseCovers(p: PauseInterval, segStart: number, segEnd: number): boolean {
+    return (segStart < p.start && segEnd > p.end) || (segStart >= p.start && segStart < p.end);
+  }
+
+  function pausesInOrder(pauses: readonly PauseInterval[]): boolean {
+    for (let i = 1; i < pauses.length; i++) {
+      if (pauses[i].start < pauses[i - 1].end) return false;
+    }
+    return true;
   }
 
   function saturationPctIn(r: RunState, startSec: number, endSec: number): number {
@@ -657,17 +726,58 @@ export function createArbiParser(): ArbiParser {
     return out;
   }
 
+  function combatStartSec(r: RunState): number {
+    return r.preciseStartSec ?? r.droneTimestamps[0] ?? r.missionStartSec ?? r.runStartSec;
+  }
+
+  /** The run so far; leaves the run going. `detailed` adds the charts' stats,
+   * which cost a pass per rotation, so only an open analysis tab asks for them. */
+  function liveSnapshot(detailed = false): ArbiLiveStats | null {
+    if (!run) return null;
+    const r = run;
+    const drones = r.droneTimestamps.length;
+    const startSec = combatStartSec(r);
+    const elapsedSec = Math.max(0, r.lastActivitySec - startSec);
+    const full = hasFullStats(r);
+    const model = full ? computeVitusModel(r.rotations, r.wavesPerRotation, drones) : null;
+    const totalEnemies = countValidEnemies(r.spawns) + drones;
+    return {
+      ...(detailed && full
+        ? {
+            // The spawn map is left to the finished run: it is the largest part.
+            stats: {
+              ...buildRunStats(r, startSec, elapsedSec, drones, totalEnemies),
+              spawnPoints: [],
+            },
+          }
+        : {}),
+      node: r.node,
+      missionType: r.missionType,
+      missionTypeRaw: r.missionTypeRaw,
+      elapsedSec,
+      rotations: r.rotations,
+      drones,
+      totalEnemies,
+      expectedVitusMean: model?.mean ?? null,
+      expectedVitusStd: model?.std ?? null,
+      avgDroneIntervalSec:
+        drones > 1 ? (r.droneTimestamps[drones - 1] - r.droneTimestamps[0]) / (drones - 1) : null,
+      saturationPct: full ? saturationPctIn(r, startSec, r.lastActivitySec) : null,
+      players: r.players,
+      hostTelemetry: r.hostTelemetry,
+    };
+  }
+
   function finalize(): ArbiParsedRun | null {
     if (!run) return null;
     const r = run;
     run = null;
 
     const drones = r.droneTimestamps.length;
-    const validSpawns = countValidEnemies(r.spawnEvents);
+    const validSpawns = countValidEnemies(r.spawns);
     const totalEnemies = validSpawns + drones;
 
-    const startSec =
-      r.preciseStartSec ?? r.droneTimestamps[0] ?? r.missionStartSec ?? r.runStartSec;
+    const startSec = combatStartSec(r);
     let durationSec = Math.max(0, r.lastActivitySec - startSec);
     // No real combat window (early abort; a few load-time drone spawns can
     // still span a few ms) - the end marker pins the actual mission window.
@@ -675,47 +785,9 @@ export function createArbiParser(): ArbiParser {
       durationSec = Math.max(0, r.runEndSec - startSec);
     }
 
-    let stats: ArbiRunStats | null = null;
-    if (hasFullStats(r)) {
-      let avgDroneIntervalSec: number | null = null;
-      if (drones > 1) {
-        let sum = 0;
-        for (let i = 1; i < r.droneTimestamps.length; i++) {
-          sum += r.droneTimestamps[i] - r.droneTimestamps[i - 1];
-        }
-        avgDroneIntervalSec = sum / (drones - 1);
-      }
-      const model = computeVitusModel(r.rotations, r.wavesPerRotation, drones);
-      // A run that ends on a reward screen never logs the unpause that closes it.
-      const pauses =
-        r.currentPauseStart !== null
-          ? [...r.pauseIntervals, { start: r.currentPauseStart, end: r.lastActivitySec }]
-          : r.pauseIntervals;
-      stats = {
-        killsPerDrone: drones > 0 ? totalEnemies / drones : 0,
-        avgDroneIntervalSec,
-        expectedVitusMean: model.mean,
-        expectedVitusStd: model.std,
-        vitusPerMin: durationSec > 0 ? model.mean / (durationSec / 60) : 0,
-        wavesPerRotation: r.wavesPerRotation,
-        droneTimestamps: r.droneTimestamps,
-        rewardTimestamps: r.rewardTimestamps,
-        preciseStartSec: r.preciseStartSec,
-        lastActivitySec: r.lastActivitySec,
-        saturationBuckets: buildSaturation(r, startSec, r.lastActivitySec),
-        waves:
-          r.missionType === "defense"
-            ? buildWaves(r)
-            : r.missionType === "disruption"
-              ? buildRounds(r)
-              : null,
-        pauseIntervals: mergeIntervals(pauses, { start: startSec, end: r.lastActivitySec }),
-        idleIntervals: buildIdleIntervals(r, startSec, r.lastActivitySec),
-        rotationSaturationPct: buildRotationSaturation(r, startSec),
-        spawnPoints: buildSpawnPoints(r),
-        spawnDataVersion: ARBI_SPAWN_DATA_VERSION,
-      };
-    }
+    const stats = hasFullStats(r)
+      ? buildRunStats(r, startSec, durationSec, drones, totalEnemies)
+      : null;
 
     return {
       missionName: r.missionName,
@@ -736,11 +808,59 @@ export function createArbiParser(): ArbiParser {
     };
   }
 
+  function buildRunStats(
+    r: RunState,
+    startSec: number,
+    durationSec: number,
+    drones: number,
+    totalEnemies: number,
+  ): ArbiRunStats {
+    let avgDroneIntervalSec: number | null = null;
+    if (drones > 1) {
+      let sum = 0;
+      for (let i = 1; i < r.droneTimestamps.length; i++) {
+        sum += r.droneTimestamps[i] - r.droneTimestamps[i - 1];
+      }
+      avgDroneIntervalSec = sum / (drones - 1);
+    }
+    const model = computeVitusModel(r.rotations, r.wavesPerRotation, drones);
+    // A run that ends on a reward screen never logs the unpause that closes it.
+    const pauses =
+      r.currentPauseStart !== null
+        ? [...r.pauseIntervals, { start: r.currentPauseStart, end: r.lastActivitySec }]
+        : r.pauseIntervals;
+    return {
+      killsPerDrone: drones > 0 ? totalEnemies / drones : 0,
+      avgDroneIntervalSec,
+      expectedVitusMean: model.mean,
+      expectedVitusStd: model.std,
+      vitusPerMin: durationSec > 0 ? model.mean / (durationSec / 60) : 0,
+      wavesPerRotation: r.wavesPerRotation,
+      droneTimestamps: r.droneTimestamps,
+      rewardTimestamps: r.rewardTimestamps,
+      preciseStartSec: r.preciseStartSec,
+      lastActivitySec: r.lastActivitySec,
+      saturationBuckets: buildSaturation(r, startSec, r.lastActivitySec),
+      waves:
+        r.missionType === "defense"
+          ? buildWaves(r)
+          : r.missionType === "disruption"
+            ? buildRounds(r)
+            : null,
+      pauseIntervals: mergeIntervals(pauses, { start: startSec, end: r.lastActivitySec }),
+      idleIntervals: buildIdleIntervals(r, startSec, r.lastActivitySec),
+      rotationSaturationPct: buildRotationSaturation(r, startSec),
+      spawnPoints: buildSpawnPoints(r),
+      spawnDataVersion: ARBI_SPAWN_DATA_VERSION,
+    };
+  }
+
   return {
     feedLine,
     isRunActive: () => run !== null,
     lastActivitySec: () => run?.lastActivitySec ?? 0,
     activityCount: () => run?.eventCount ?? 0,
+    liveSnapshot,
     finalize,
     reset: () => {
       run = null;

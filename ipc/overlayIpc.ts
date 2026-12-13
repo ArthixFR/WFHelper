@@ -351,8 +351,9 @@ function applyOverlayAvailabilitySettings(previousSettings: OverlaySettings): vo
   }
 
   if (!isArbiSummaryOverlayEnabled(ctx.overlaySettings)) {
-    arbiOverlayIpc.arbiSummaryWindowsController.hideOverlayWindow();
+    arbiOverlayIpc.hideArbiSummaryUnlessLive();
   }
+  arbiOverlayIpc.syncArbiLiveOverlay();
 
   if (!isLootRotationOverlayEnabled(ctx.overlaySettings)) {
     lootRotationOverlayIpc.hideLootRotation("settings");

@@ -21,6 +21,10 @@ function el(id) {
   return document.getElementById(id);
 }
 
+function field(name) {
+  return document.querySelector(`[data-reward-field="${name}"]`);
+}
+
 function formatDuration(totalSeconds) {
   const duration = Math.max(0, Math.floor(Number(totalSeconds) || 0));
   const hours = Math.floor(duration / 3600);
@@ -33,6 +37,7 @@ function formatDuration(totalSeconds) {
 function missionLabel(data) {
   if (data.missionType === "defense") return t("arbi.type.defense");
   if (data.missionType === "interception") return t("arbi.type.interception");
+  if (data.missionType === "disruption") return t("arbi.type.disruption");
   const raw = typeof data.missionTypeRaw === "string" ? data.missionTypeRaw : "";
   // Anything else is the game's own MT_ enum, which only exists in English.
   return raw
@@ -46,7 +51,32 @@ function missionLabel(data) {
 function renderSummary() {
   const data = _summary;
   if (!data) return;
+  const live = data.live === true;
 
+  el("panel-label").textContent = t(live ? "overlay.arbi.live" : "overlay.arbi.complete");
+  // A run still going has no record to open yet, nor an end.
+  el("btn-details").hidden = live;
+  el("run-end").hidden = live;
+  // The log records spawns, not kills: a run still going says so plainly.
+  field("dronesLabel").textContent = t(
+    live ? "overlay.arbi.droneSpawns" : "overlay.arbi.droneKills",
+  );
+  field("killsLabel").textContent = t(
+    live ? "overlay.arbi.enemySpawns" : "overlay.arbi.totalKills",
+  );
+  field("killsPerDroneLabel").textContent = t(
+    live ? "overlay.arbi.enemiesPerDrone" : "arbi.kpi.killsPerDrone",
+  );
+  // A live card is passive like the other in-game overlays; the hotkey unlocks it.
+  const interaction = live && data.interaction ? data.interaction : null;
+  document.documentElement.classList.toggle(
+    "is-passive",
+    !!interaction && !interaction.interactive,
+  );
+  field("dragHint").textContent =
+    interaction && !interaction.interactive && interaction.hotkey
+      ? t("overlay.hint.interact", { hotkey: interaction.hotkey })
+      : t("overlay.hint.rightClickDrag");
   el("run-node").textContent = data.node || t("overlay.arbi.unknownNode");
   el("run-type").textContent = missionLabel(data);
   el("run-duration").textContent = formatDuration(data.durationSec);
@@ -55,8 +85,9 @@ function renderSummary() {
   });
 
   const locale = window.overlayI18n.getLocale();
+  const unknown = live ? "—" : "?";
   const format = (value, decimals = 1) => {
-    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "?";
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return unknown;
     return value.toLocaleString(locale, {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
@@ -79,9 +110,9 @@ function renderSummary() {
   ])
     el(id).textContent = format(value, decimals);
   const saturation = format(data.pctTimeAt15Plus);
-  el("kpi-saturation").textContent = saturation === "?" ? saturation : `${saturation}%`;
+  el("kpi-saturation").textContent = saturation === unknown ? saturation : `${saturation}%`;
   const interval = format(data.avgDroneIntervalSec);
-  el("kpi-drone-interval").textContent = interval === "?" ? interval : `${interval}s`;
+  el("kpi-drone-interval").textContent = interval === unknown ? interval : `${interval}s`;
   const players = Array.isArray(data.players)
     ? data.players.filter((name) => typeof name === "string" && name.trim())
     : [];
@@ -91,13 +122,16 @@ function renderSummary() {
       : "";
   el("run-squad").textContent =
     `${t("relics.squadLabel")}${squadSize}: ${players.length ? players.join(", ") : t("common.unknown")}`;
-  el("run-end").textContent =
-    data.endReason === "aborted" ? t("arbi.end.aborted") : t("arbi.end.mission-end");
+  el("run-end").textContent = live
+    ? ""
+    : data.endReason === "aborted"
+      ? t("arbi.end.aborted")
+      : t("arbi.end.mission-end");
 }
 
 function onSummaryData(data) {
   if (!data || typeof data !== "object") return;
-  _runId = typeof data.id === "string" ? data.id : null;
+  _runId = typeof data.id === "string" && data.id ? data.id : null;
   _summary = data;
   renderSummary();
 }
@@ -106,6 +140,7 @@ function renderSummaryPreview(state) {
   const unknown = state.previewVariant === "unknown";
   const long = state.previewVariant === "long";
   onSummaryData({
+    live: false,
     id: "preview",
     node: long ? "Outer Terminus (Pluto)" : "Casta (Ceres)",
     missionType: long ? "interception" : "defense",

@@ -274,6 +274,10 @@ export interface PreloadAPI {
     id: IpcInvokeMap["showArbiRunLogInFolder"]["args"][0],
   ) => Promise<IpcInvokeMap["showArbiRunLogInFolder"]["return"]>;
   onArbiRunSaved: (callback: (run: IpcEventMap["arbi-run-saved"]) => void) => () => void;
+  watchArbiLive: (
+    watching: IpcInvokeMap["watchArbiLive"]["args"][0],
+  ) => Promise<IpcInvokeMap["watchArbiLive"]["return"]>;
+  onArbiLiveUpdated: (callback: (payload: IpcEventMap["arbi-live-updated"]) => void) => () => void;
   onWarframeUiScaleUpdated: (
     callback: (scale: IpcEventMap["warframe-ui-scale-updated"]) => void,
   ) => () => void;

@@ -314,6 +314,7 @@
     "rivenOverlayEnabled",
     "rivenSimilarAuctionsShown",
     "arbiSummaryOverlayEnabled",
+    "arbiLiveOverlayEnabled",
     "lootRotationOverlayEnabled",
     "lootRotationStartSeconds",
     "lootRotationRotationSeconds",
@@ -375,6 +376,11 @@
       key: "arbiSummaryOverlayEnabled",
       labelKey: "settings.arbiSummaryOverlay",
       dataSetting: "arbiSummaryOverlay",
+    },
+    {
+      key: "arbiLiveOverlayEnabled",
+      labelKey: "settings.arbiLiveOverlay",
+      dataSetting: "arbiLiveOverlay",
     },
     {
       key: "lootRotationOverlayEnabled",

@@ -686,6 +686,11 @@ export interface IpcInvokeMap {
     args: [];
     return: ArbiRunsPayload;
   };
+  /** Open (true) or close the live tab; opening returns the run so far. */
+  watchArbiLive: {
+    args: [watching: boolean];
+    return: ArbiLiveTabPayload | null;
+  };
   refreshArbiRuns: {
     args: [];
     return: ArbiRunsPayload;
@@ -914,6 +919,8 @@ import type {
   ArbiRunsPayload,
 } from "../../config/shared/arbiTypes.js";
 export type { ArbiMissionType, ArbiRunRecord, ArbiRunStats };
+import type { ArbiLiveTabPayload } from "../../config/shared/arbiSummary.js";
+export type { ArbiLiveTabPayload };
 import type {
   ArbiScheduleAlerts,
   ArbiScheduleEntry,
@@ -968,6 +975,8 @@ export interface IpcEventMap {
   "trade-recorded": TradeRecordedEvent;
   "world-state-fetch-error": string;
   "arbi-run-saved": ArbiRunRecord;
+  /** Every 2 s to a renderer watching the live tab; null once the run is over. */
+  "arbi-live-updated": ArbiLiveTabPayload | null;
   "arbi-open-run": string;
   "pt-run-saved": PtRunRecord;
   "mission-rewards-updated": MissionRewardsPayload;

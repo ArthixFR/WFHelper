@@ -125,7 +125,8 @@ type OverlayWindowsControllerOptions = {
   windowStateKey?: OverlayWindowKey;
   onWindowBoundsChanged?: (key: OverlayWindowKey, bounds: OverlaySavedWindowBounds) => void;
   persistBoundsWhenPassive?: boolean;
-  neverClickThrough?: boolean;
+  /** Takes clicks even when passive; a function lets the window switch at run time. */
+  neverClickThrough?: boolean | (() => boolean);
   onWindowCreated?: (window: import("electron").BrowserWindow) => void;
   /** A shown overlay was hidden for good; unfocus and transient hides do not count. */
   onPresentationEnd?: () => void;
@@ -219,7 +220,7 @@ export function createOverlayWindowsController(options: OverlayWindowsController
     windowStateKey,
     onWindowBoundsChanged,
     persistBoundsWhenPassive = false,
-    neverClickThrough = false,
+    neverClickThrough: neverClickThroughOption = false,
     onWindowCreated,
     onPresentationEnd,
     canRaise = () => true,
@@ -229,6 +230,11 @@ export function createOverlayWindowsController(options: OverlayWindowsController
     placeOnGameOutput = placeWindowOnGameOutput,
     createPresentation = defaultPresentationFactory,
   } = options;
+
+  const neverClickThrough = (): boolean =>
+    typeof neverClickThroughOption === "function"
+      ? neverClickThroughOption()
+      : neverClickThroughOption;
 
   // Linux overlays are always transparent: only a transparent window can be blanked
   // instead of unmapped, and each map steals game focus on native Wayland.
@@ -657,11 +663,11 @@ export function createOverlayWindowsController(options: OverlayWindowsController
   }
 
   function layerWantsInput(): boolean {
-    return neverClickThrough || readInteractiveMode();
+    return neverClickThrough() || readInteractiveMode();
   }
 
   function applyClickThrough(overlayWindow: import("electron").BrowserWindow, force = false): void {
-    if (neverClickThrough && !force) return;
+    if (neverClickThrough() && !force) return;
     clickThroughApplied = true;
     setClickThrough(overlayWindow, true, platform);
   }
@@ -721,7 +727,7 @@ export function createOverlayWindowsController(options: OverlayWindowsController
   function showKeepMapped(overlayWindow: import("electron").BrowserWindow): void {
     keepMapped.present(overlayWindow, setKeepMappedContentVisible);
     keepOverlayAboveGame(overlayWindow);
-    if (neverClickThrough) setClickThrough(overlayWindow, false, platform);
+    if (neverClickThrough()) setClickThrough(overlayWindow, false, platform);
   }
 
   function isWebContentsCrashed(webContents: import("electron").WebContents): boolean {
@@ -1086,7 +1092,7 @@ export function createOverlayWindowsController(options: OverlayWindowsController
     // force a rebuild when it is shown interactive.
     const hiddenForInteractive =
       !visible && readInteractiveMode() && platform === "linux" && !isKeepMappedActive();
-    if (interactive || (neverClickThrough && visible)) {
+    if (interactive || (neverClickThrough() && visible)) {
       setClickThrough(overlayWindow, false, platform);
     } else if (!hiddenForInteractive) {
       applyClickThrough(overlayWindow, !visible && isKeepMappedActive());
@@ -1127,7 +1133,7 @@ export function createOverlayWindowsController(options: OverlayWindowsController
       return;
     }
 
-    if (interactive && visible && needsRebuildForInteractive()) {
+    if ((interactive || neverClickThrough()) && visible && needsRebuildForInteractive()) {
       rebuildForInteractive();
       const rebuilt = readOverlayWindow();
       if (options.focus && rebuilt && !rebuilt.isDestroyed()) {

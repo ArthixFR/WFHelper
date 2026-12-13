@@ -96,6 +96,29 @@ export interface ArbiRunStats {
   spawnDataVersion?: number;
 }
 
+/** What the parser knows about the run still going, for the live overlay. */
+export interface ArbiLiveStats {
+  node: string;
+  missionType: ArbiMissionType;
+  missionTypeRaw: string | null;
+  /** Combat time so far, game seconds. */
+  elapsedSec: number;
+  rotations: number;
+  drones: number;
+  totalEnemies: number;
+  /** Null outside the modes the Vitus model covers. */
+  expectedVitusMean: number | null;
+  expectedVitusStd: number | null;
+  avgDroneIntervalSec: number | null;
+  /** Share of combat time at the saturation threshold or above, 0-100; null like the model. */
+  saturationPct: number | null;
+  players: string[];
+  /** False for a client, whose log carries no AI data. */
+  hostTelemetry: boolean;
+  /** The charts' stats so far, when asked for and the mode has them; no spawn map. */
+  stats?: ArbiRunStats;
+}
+
 export interface ArbiRunRecord {
   /** "YYYY-MM-DD_HH-mm-ss" wall clock at run start; also the .log.gz basename. */
   id: string;

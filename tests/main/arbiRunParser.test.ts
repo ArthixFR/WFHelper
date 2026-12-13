@@ -726,6 +726,75 @@ describe("window saturation", () => {
   });
 });
 
+describe("live snapshot", () => {
+  it("is null between runs", () => {
+    expect(createArbiParser().liveSnapshot()).toBeNull();
+  });
+
+  it("matches what the finished run reports", () => {
+    const parser = createArbiParser();
+    for (const line of [
+      missionLine(100, "Arbitration: Casta Defense (Ceres)"),
+      droneLine(150),
+      enemyLine(151, "CorpusTech", 1),
+      enemyLine(152, "CorpusTech", 2),
+      droneLine(160),
+      rewardLine(400),
+      droneLine(450),
+      rewardLine(500),
+    ]) {
+      parser.feedLine(line);
+    }
+    const live = parser.liveSnapshot();
+    const done = parser.finalize();
+    expect(live).toMatchObject({
+      node: "Casta Defense (Ceres)",
+      missionType: "defense",
+      rotations: done?.rotations,
+      drones: done?.drones,
+      totalEnemies: done?.totalEnemies,
+      elapsedSec: done?.durationSec,
+      expectedVitusMean: done?.stats?.expectedVitusMean,
+      avgDroneIntervalSec: done?.stats?.avgDroneIntervalSec,
+      hostTelemetry: true,
+    });
+    expect(live?.drones).toBe(3);
+  });
+
+  it("leaves the run going", () => {
+    const parser = createArbiParser();
+    parser.feedLine(missionLine(100, "Arbitration: Casta Defense (Ceres)"));
+    parser.feedLine(droneLine(150));
+    parser.liveSnapshot();
+    expect(parser.isRunActive()).toBe(true);
+    parser.feedLine(droneLine(160));
+    expect(parser.liveSnapshot()?.drones).toBe(2);
+  });
+});
+
+describe("detailed live snapshot", () => {
+  it("carries the finished run's stats, without the spawn map", () => {
+    const parser = createArbiParser();
+    for (const line of [
+      missionLine(100, "Arbitration: Casta Defense (Ceres)"),
+      waveLine(110, 1),
+      droneLine(150),
+      tickLine(151, 12),
+      tickLine(160, 18),
+      tickLine(170, 9),
+      rewardLine(400),
+      droneLine(450),
+      rewardLine(500),
+    ]) {
+      parser.feedLine(line);
+    }
+    expect(parser.liveSnapshot()?.stats).toBeUndefined();
+    const live = parser.liveSnapshot(true)?.stats;
+    const done = parser.finalize()?.stats;
+    expect(live).toEqual({ ...done, spawnPoints: [] });
+  });
+});
+
 describe("localized mission names", () => {
   it("drops the arbitration suffix whatever the game language", () => {
     const parser = createArbiParser();

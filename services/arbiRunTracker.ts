@@ -5,7 +5,7 @@ import { withScope } from "./logger";
 import { createRunTracker } from "./runTracker";
 import { createArbiParser } from "./arbiRunParser";
 import type { ArbiParsedRun } from "./arbiRunParser";
-import type { ArbiRunEndReason, ArbiRunRecord } from "../config/shared/arbiTypes";
+import type { ArbiLiveStats, ArbiRunEndReason, ArbiRunRecord } from "../config/shared/arbiTypes";
 import { ARBI_SPAWN_DATA_VERSION } from "../config/shared/arbiTypes";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import type { MissionRewardSummary } from "../config/shared/missionRewardsTypes";
@@ -19,12 +19,15 @@ const MIN_SAVED_ROTATIONS = 2;
  * next start rather than holding a large index's startup. */
 const MAX_CADENCE_BACKFILL = 200;
 
+/** The parser the tracker feeds, kept for its mid-run snapshot. */
+let liveParser: ReturnType<typeof createArbiParser> | null = null;
+
 const tracker = createRunTracker<ArbiParsedRun, ArbiRunEndReason, ArbiRunRecord>({
   log,
   label: "[Arbi]",
   indexFile: "arbi-runs.json",
   logsDir: "arbi-logs",
-  createParser: createArbiParser,
+  createParser: () => (liveParser = createArbiParser()),
   skipReason(parsed) {
     if (!parsed.hostTelemetry) return "client-side run, no AI data in the log";
     if (parsed.rotations < MIN_SAVED_ROTATIONS) return `${parsed.rotations} rotation(s)`;
@@ -71,6 +74,11 @@ const tracker = createRunTracker<ArbiParsedRun, ArbiRunEndReason, ArbiRunRecord>
 });
 
 export const processArbiLine = tracker.processLine;
+
+/** The run being captured so far; null between runs. */
+export function getLiveArbiStats(detailed = false): ArbiLiveStats | null {
+  return tracker.isCapturing() ? (liveParser?.liveSnapshot(detailed) ?? null) : null;
+}
 export const setArbiTrackingEnabled = tracker.setTrackingEnabled;
 export const notifyEeLogReset = tracker.notifyEeLogReset;
 export const shutdownArbiTracker = tracker.shutdown;
@@ -216,6 +224,7 @@ export function initArbiTracker(): void {
 /** Test hook: reset module state. */
 export function __resetArbiTrackerForTest(): void {
   tracker.resetForTest();
+  liveParser = null;
   _backfillPromise = Promise.resolve();
 }
 

@@ -244,3 +244,8 @@ html.is-overlay-dragging * {
 #run-end {
   color: var(--text-dim);
 }
+
+/* A passive live card takes no clicks, so its close button would only mislead. */
+html.is-passive #btn-close {
+  visibility: hidden;
+}

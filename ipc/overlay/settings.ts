@@ -299,6 +299,7 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
       tradeNotificationOverlayEnabled,
       rivenOverlayEnabled: booleanSetting("rivenOverlayEnabled"),
       arbiSummaryOverlayEnabled: booleanSetting("arbiSummaryOverlayEnabled"),
+      arbiLiveOverlayEnabled: booleanSetting("arbiLiveOverlayEnabled"),
       lootRotationOverlayEnabled: booleanSetting("lootRotationOverlayEnabled"),
       lootRotationStartSeconds: normalizeLootRotationSeconds(
         candidate.lootRotationStartSeconds,
