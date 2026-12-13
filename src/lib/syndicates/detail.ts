@@ -1,0 +1,189 @@
+﻿import { aggregateComponentOwnership } from "../../../config/shared/componentOwnership.js";
+import { storeItemPath } from "../../../config/shared/itemPath.js";
+import { nextRotationAt } from "../../../config/shared/syndicateVendorRotation.js";
+import type {
+  SyndicateOffering,
+  SyndicateOfferingCategory,
+  SyndicateTradeIn,
+  SyndicateVendor,
+  SyndicateWikiData,
+  SyndicateWikiEntry,
+  SyndicateWikiRank,
+  VendorCadence,
+} from "../../../config/shared/syndicateWikiTypes.js";
+import type { RawInventoryData, RawInventoryEntry } from "../../types/inventory.js";
+import { nextDailyResetUtc } from "../format.js";
+import { alignedPoolStrip, buildSyndicateCard, displayRankTitle } from "./overview.js";
+
+export type DetailSection = "overview" | "ranks" | "offerings" | "vendor";
+
+export function detailSections(
+  entry: SyndicateWikiEntry,
+  vendors: readonly SyndicateVendor[],
+): DetailSection[] {
+  // Ranks includes the rankless explainer. Omit empty catalogues even with a vendor.
+  const sections: DetailSection[] = ["overview", "ranks"];
+  if (entry.offerings.length) sections.push("offerings");
+  if (vendors.some((vendor) => vendor.syndicateTag === entry.tag)) sections.push("vendor");
+  return sections;
+}
+
+interface OfferingFilters {
+  query: string;
+  /** null selects unrestricted items, distinct from a numeric rank zero. */
+  rank: number | null | "all";
+  type: SyndicateOfferingCategory | "all";
+  hideOwned: boolean;
+  isOwned: (item: SyndicateOffering) => boolean;
+}
+
+export function filterOfferings(
+  offerings: readonly SyndicateOffering[],
+  { query, rank, type, hideOwned, isOwned }: OfferingFilters,
+) {
+  const search = query.trim().toLowerCase();
+  return offerings.filter(
+    (item) =>
+      (rank === "all" || item.requiredRank === rank) &&
+      (type === "all" || item.category === type) &&
+      item.name.toLowerCase().includes(search) &&
+      (!hideOwned || !isOwned(item)),
+  );
+}
+
+export function offeringTypeCounts(offerings: readonly SyndicateOffering[]) {
+  const counts: Partial<Record<SyndicateOfferingCategory, number>> = {};
+  for (const { category } of offerings) counts[category] = (counts[category] ?? 0) + 1;
+  return counts;
+}
+
+export function groupOfferingsByRank(
+  offerings: readonly SyndicateOffering[],
+  ranks: readonly SyndicateWikiRank[],
+  playerRank: number | null,
+  locale = "en",
+) {
+  const groups = new Map<number | null, SyndicateOffering[]>();
+  for (const item of offerings) {
+    // Simaris has no ladder, even when the export supplies a required level.
+    const rank = ranks.length ? item.requiredRank : null;
+    const items = groups.get(rank);
+    if (items) items.push(item);
+    else groups.set(rank, [item]);
+  }
+  return Array.from(groups, ([rank, items]) => {
+    const title = ranks.find((row) => row.level === rank)?.title;
+    return {
+      rank,
+      title: title ? displayRankTitle(title, locale) : null,
+      locked: rank !== null && playerRank !== null && playerRank < rank,
+      items,
+    };
+  }).sort((a, b) => (a.rank ?? -Infinity) - (b.rank ?? -Infinity));
+}
+
+// Each inventory refresh supplies a new snapshot. Share the index across all rows.
+const ownership = new WeakMap<RawInventoryData, Map<string, number>>();
+
+export function ownedCount(inv: RawInventoryData | null, itemType: string): number {
+  if (!inv) return 0;
+  let counts = ownership.get(inv);
+  if (!counts) {
+    counts = aggregateComponentOwnership(inv);
+    // Additional Baro-style collections need quantities, not just set membership.
+    for (const key of ["RawUpgrades", "Upgrades", "FlavourItems", "LevelKeys", "Arcanes"]) {
+      const rows = inv[key];
+      if (!Array.isArray(rows)) continue;
+      for (const row of rows as RawInventoryEntry[]) {
+        const type = row?.ItemType;
+        const count = row?.ItemCount ?? row?.Count ?? 1;
+        if (typeof type !== "string" || !type) continue;
+        if (typeof count !== "number" || !Number.isFinite(count) || count <= 0) continue;
+        counts.set(type, (counts.get(type) ?? 0) + count);
+      }
+    }
+    ownership.set(inv, counts);
+  }
+  return counts.get(storeItemPath(itemType)) ?? 0;
+}
+
+export function isOwned(inv: RawInventoryData | null, offering: SyndicateOffering) {
+  return ownedCount(inv, offering.itemType || offering.storeItem) > 0;
+}
+
+export function tradeInRows(tradeIns: readonly SyndicateTradeIn[], inv: RawInventoryData | null) {
+  return tradeIns.map((item) => {
+    const owned = inv ? ownedCount(inv, item.itemType) : null;
+    return { ...item, owned, worth: owned === null ? null : owned * item.standing };
+  });
+}
+
+export function tradeInTotal(rows: readonly { worth: number | null }[]) {
+  let total = 0;
+  for (const { worth } of rows) {
+    if (worth === null) return null;
+    total += worth;
+  }
+  return rows.length ? total : null;
+}
+
+export function dailyCapInfo(
+  entry: SyndicateWikiEntry,
+  inv: RawInventoryData | null,
+  nowMs: number,
+  mtime: number | null = null,
+) {
+  if (!entry.dailyField) return null;
+  const shared = entry.dailyField === "DailyAffiliation";
+  const pool = shared
+    ? alignedPoolStrip(inv, nowMs, mtime)
+    : buildSyndicateCard(entry, inv, nowMs, { mtime }).daily;
+  return {
+    shared,
+    cap: pool?.cap ?? null,
+    remaining: pool?.remaining ?? null,
+    resetAt: nextDailyResetUtc(new Date(nowMs)).getTime(),
+  };
+}
+
+export function vendorsFor(data: Pick<SyndicateWikiData, "vendors">, tag: string) {
+  return data.vendors.filter((vendor) => vendor.syndicateTag === tag);
+}
+
+export function vendorGroupTiming(cadence: VendorCadence, nowMs: number) {
+  if (cadence.kind === "static") return { kind: "static" } as const;
+  return {
+    kind: "rotating",
+    periodHours: cadence.periodHours,
+    nextAt: nextRotationAt(cadence, nowMs),
+  } as const;
+}
+
+export function cadenceLabel(cadence: VendorCadence) {
+  if (cadence.kind === "static") return { kind: "static" } as const;
+  const { periodHours, anchor } = cadence;
+  if (periodHours === 168 && anchor && new Date(anchor).getUTCDay() === 1)
+    return { kind: "weekly" } as const;
+  if (periodHours === 24) return { kind: "daily" } as const;
+  return { kind: "hours", periodHours } as const;
+}
+
+const steel = "SteelMeridianSyndicate";
+const arbiters = "ArbitersSyndicate";
+const suda = "CephalonSudaSyndicate";
+const perrin = "PerrinSyndicate";
+const veil = "RedVeilSyndicate";
+const loka = "NewLokaSyndicate";
+
+const alignments = new Map([
+  [steel, { allied: veil, opposed: loka, enemy: perrin }],
+  [arbiters, { allied: suda, opposed: perrin, enemy: veil }],
+  [suda, { allied: arbiters, opposed: veil, enemy: loka }],
+  [perrin, { allied: loka, opposed: arbiters, enemy: steel }],
+  [veil, { allied: steel, opposed: suda, enemy: arbiters }],
+  [loka, { allied: perrin, opposed: steel, enemy: suda }],
+]);
+
+export function alignmentOf(tag: string) {
+  return alignments.get(tag) ?? null;
+}
