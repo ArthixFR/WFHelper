@@ -105,10 +105,14 @@ const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
   },
   /** Source: https://wiki.warframe.com/w/Cleaving_Glaive (revision 2830472,
    *  edited 2026-12-13, carries an UpdateMe notice). The wiki never names
-   *  HighMoonSyndicate. We infer the tag by elimination because Update 45 adds
-   *  two Tau syndicates and Fornax is TauFornaxSyndicate. DE's TauHighMoon
-   *  namespace holds the Glaive's syndicate medallions, supporting that inference.
-   *  Item ids are DE's live ExportResources entries for those names.
+   *  HighMoonSyndicate. A player reported this live inventory entry on Discord
+   *  on 2026-12-12: `{ Tag: "HighMoonSyndicate", Standing: 99000, Title: 3 }`.
+   *  We infer it is the Glaive by elimination (Update 45 adds two Tau syndicates
+   *  and Fornax is TauFornaxSyndicate) and because DE's TauHighMoon namespace
+   *  holds the Glaive's syndicate medallions.
+   *  Item ids come from DE's live ExportResources (manifest entry
+   *  ExportResources_en.json!00_caOBK2DVQxDnYmv-fT2d8Q, fetched 2026-12-12).
+   *  The bundled warframe-public-export-plus does not carry them yet.
    *  As for Fornax, Bits are stored as `credits` and the wiki's per-rank standing
    *  widths stack on the 5,000 Neutral band. The wiki lists costs through rank 5.
    *  DailyAffiliationHighmoon is unconfirmed, spelled by analogy with

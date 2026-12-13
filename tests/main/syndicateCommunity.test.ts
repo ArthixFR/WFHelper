@@ -14,7 +14,8 @@ import type { RawInventoryData } from "../../src/types/inventory.js";
 
 const FORNAX_TAG = "TauFornaxSyndicate";
 const GLAIVE_TAG = "HighMoonSyndicate";
-const discordInventory = {
+// Hand copy of Affiliations a player posted on Discord on 2026-12-12, showing HighMoonSyndicate exists in live inventories while its Glaive mapping remains inferred.
+const reportedAffiliations = {
   Affiliations: [
     {
       Tag: GLAIVE_TAG,
@@ -69,8 +70,8 @@ describe("community syndicates", () => {
     expect(costCurrency(meta).tileKey).toBe("bits");
   });
 
-  it("reads both Tau affiliations from the Discord inventory", () => {
-    expect(syndicateStatus(discordInventory, glaive())).toMatchObject({
+  it("reads both Tau affiliations as a player reported them", () => {
+    expect(syndicateStatus(reportedAffiliations, glaive())).toMatchObject({
       level: 3,
       title: "Tolerated",
       tierStart: 71000,
@@ -78,7 +79,7 @@ describe("community syndicates", () => {
       standingToNext: 42000,
       dailyRemaining: null,
     });
-    expect(syndicateStatus(discordInventory, fornax())).toMatchObject({
+    expect(syndicateStatus(reportedAffiliations, fornax())).toMatchObject({
       level: 3,
       title: "Headliner",
       standing: 112000,
@@ -88,7 +89,7 @@ describe("community syndicates", () => {
   });
 
   it("plans both remaining Cleaving Glaive ranks with known costs", () => {
-    expect(planSteps(discordInventory, glaive(), 5)).toMatchObject([
+    expect(planSteps(reportedAffiliations, glaive(), 5)).toMatchObject([
       {
         level: 4,
         title: "Sump-Killer",
