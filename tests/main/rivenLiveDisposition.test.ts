@@ -13,6 +13,7 @@ vi.mock("../../services/publicExportSource", () => ({
 
 import { correctScannedStats, gradeRiven } from "../../services/rivenGrading";
 import * as rivenData from "../../services/rivenData";
+import { RETIRED_DISPOSITION } from "./rivenRetiredDisposition";
 
 const ATOMOS = "/Lotus/Weapons/Grineer/Pistols/HeatGun/GrnHeatGun";
 const BOAR_PRIME = "/Lotus/Weapons/Tenno/Shotgun/PrimeBoar";
@@ -43,10 +44,14 @@ describe("live riven dispositions", () => {
   afterEach(() => live.clear());
 
   it("falls back to the bundled disposition before DE's export loads", () => {
-    expect(rivenData.getWeaponDisposition("Atomos")).toBe(0.95);
+    expect(rivenData.getWeaponDisposition("Atomos")).toBe(RETIRED_DISPOSITION);
   });
 
-  it("pins every roll to the edge on the stale bundled disposition", () => {
+  // Atomos' disposition before Hotfix 44.1.3: a live value that differs from the
+  // bundled one wins, and this card's rolls then all clamp to the edge.
+  it("takes DE's live disposition over the bundled one", () => {
+    live.set(ATOMOS, 0.95);
+    expect(rivenData.getWeaponDisposition("Atomos")).toBe(0.95);
     expect(grade("Atomos", ATOMOS_CARD).stats.every((s) => s.rollFloat === 1)).toBe(true);
   });
 
@@ -63,14 +68,15 @@ describe("live riven dispositions", () => {
   });
 });
 
-// Merged rolls stay merged, so the ungraded case runs first.
+// Merged rolls stay merged, so the bundled-only case runs first.
 describe("live riven rolls", () => {
   afterEach(() => live.clear());
 
-  it("leaves a roll only the live export ranges ungraded before it loads", () => {
+  // The bundled export ranges the Update 44 rolls since 0.6.14.
+  it("grades an Update 44 roll from the bundled export before DE's live table loads", () => {
     live.set(BOAR_PRIME, 1.2);
     const ammo = grade("Boar Prime", BOAR_CARD).stats.find((s) => s.name === "Ammo Efficiency");
-    expect(ammo?.grade).toBe("?");
+    expect(ammo?.grade).not.toBe("?");
   });
 
   it("grades the roll once DE's live stat table is in", () => {

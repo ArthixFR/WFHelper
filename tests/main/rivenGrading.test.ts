@@ -18,6 +18,7 @@ import {
 } from "../../services/rivenGrading";
 import { setRivenGoodRollsForTest } from "../../services/rivenBestAttributes";
 import * as rivenData from "../../services/rivenData";
+import { RETIRED_DISPOSITION, rescaledCard } from "./rivenRetiredDisposition";
 
 beforeAll(() => {
   setRivenGoodRollsForTest({
@@ -213,17 +214,17 @@ describe("rivenData", () => {
       expect(rivenData.getWeaponDisposition("Nonexistent Weapon")).toBeNull();
     });
 
-    it("resolves a Duviri melee name to the Tenno weapon, not the Drifter twin", () => {
-      expect(rivenData.getWeaponDisposition("Sampotes")).toBe(1);
-      expect(rivenData.getWeaponDisposition("Syam")).toBe(0.75);
-      expect(rivenData.getWeaponDisposition("Edun")).toBe(1.15);
-      expect(rivenData.getWeaponDisposition("Argo & Vel")).toBe(1.15);
-      expect(rivenData.getWeaponDisposition("Sun & Moon")).toBe(0.8);
-      expect(rivenData.getWeaponDisposition("Azothane")).toBe(1.1);
+    // Since Hotfix 44.1.3 every weapon, Tenno or Drifter, rolls at the same 1.2.
+    it("resolves a Duviri melee name to the one disposition every weapon now has", () => {
+      for (const weapon of ["Sampotes", "Syam", "Edun", "Argo & Vel", "Sun & Moon", "Azothane"]) {
+        expect(rivenData.getWeaponDisposition(weapon), weapon).toBe(RETIRED_DISPOSITION);
+      }
     });
 
-    it("lists no Drifter disposition among a Duviri weapon's family variants", () => {
-      expect(rivenData.getFamilyVariants("Edun")).toEqual([{ name: "Edun", disposition: 1.15 }]);
+    it("lists no Drifter twin among a Duviri weapon's family variants", () => {
+      expect(rivenData.getFamilyVariants("Edun")).toEqual([
+        { name: "Edun", disposition: RETIRED_DISPOSITION },
+      ]);
     });
   });
 
@@ -265,10 +266,10 @@ describe("rivenData", () => {
 
     it("lists a kitgun chamber under its own name only", () => {
       expect(rivenData.getFamilyVariants("Tombfinger")).toEqual([
-        { name: "Tombfinger", disposition: 0.85 },
+        { name: "Tombfinger", disposition: RETIRED_DISPOSITION },
       ]);
       expect(rivenData.getFamilyVariants("Rattleguts")).toEqual([
-        { name: "Rattleguts", disposition: 1 },
+        { name: "Rattleguts", disposition: RETIRED_DISPOSITION },
       ]);
     });
 
@@ -295,11 +296,17 @@ describe("rivenData", () => {
     });
 
     it("grades a shotgun riven the rifle pool called impossible", () => {
-      const graded = gradeRiven("Kuva Drakgoon", [
-        { name: "Reload Speed", positive: true, value: 78.1 },
-        { name: "Multishot", positive: true, value: 181.6 },
-        { name: "Status Duration", positive: false, value: 52.3 },
-      ]);
+      const graded = gradeRiven(
+        "Kuva Drakgoon",
+        rescaledCard(
+          [
+            { name: "Reload Speed", positive: true, value: 78.1 },
+            { name: "Multishot", positive: true, value: 181.6 },
+            { name: "Status Duration", positive: false, value: 52.3 },
+          ],
+          1.15,
+        ),
+      );
       expect(graded).not.toBeNull();
       for (const stat of graded!.stats) {
         expect(stat.rollFloat).toBeGreaterThan(0);
@@ -449,8 +456,9 @@ describe("rivenData", () => {
 });
 
 describe("gradeRiven", () => {
-  // Live Felarx card: the export holds no roll range for a spliced trait.
-  it("leaves a spliced trait ungraded and out of the overall grade", () => {
+  // Live Felarx card. The bundled export ranges the spliced traits since 0.6.14,
+  // so one grades like any other roll.
+  it("grades a spliced trait the bundled export ranges", () => {
     const stats = [
       { name: "Cold", positive: true, value: 101.9 },
       { name: "Status Chance", positive: true, value: 102.3 },
@@ -461,8 +469,8 @@ describe("gradeRiven", () => {
       { name: "Status Damage", positive: true, value: 101.6 },
       ...stats.slice(1),
     ]);
-    expect(withSplice!.stats[1]).toMatchObject({ name: "Status Damage", grade: "?" });
-    expect(withSplice!.stats.filter((stat) => stat.grade === "?")).toHaveLength(1);
+    expect(withSplice!.stats[1].name).toBe("Status Damage");
+    expect(withSplice!.stats.filter((stat) => stat.grade === "?")).toHaveLength(0);
     expect(withSplice!.overallGrade).not.toBe("?");
   });
 
@@ -524,13 +532,19 @@ describe("gradeRiven", () => {
     expect(result!.stats[2].grade).toBeTruthy();
   });
 
-  it("grades a Duviri melee card against the Tenno disposition", () => {
-    const result = gradeRiven("Edun", [
-      { name: "Melee Damage", positive: true, value: 177.6 },
-      { name: "Critical Damage", positive: true, value: 101.3 },
-      { name: "Attack Speed", positive: true, value: 56.8 },
-      { name: "Impact", positive: false, value: 101.2 },
-    ]);
+  it("grades a Duviri melee card on the Tenno weapon's pool", () => {
+    const result = gradeRiven(
+      "Edun",
+      rescaledCard(
+        [
+          { name: "Melee Damage", positive: true, value: 177.6 },
+          { name: "Critical Damage", positive: true, value: 101.3 },
+          { name: "Attack Speed", positive: true, value: 56.8 },
+          { name: "Impact", positive: false, value: 101.2 },
+        ],
+        1.15,
+      ),
+    );
     expect(result).not.toBeNull();
     for (const stat of result!.stats) {
       expect(stat.rollFloat).toBeGreaterThan(0);
@@ -590,12 +604,19 @@ describe("gradeRiven", () => {
     expect(result!.stats[0].grade).toBe("?");
   });
 
+  // Its rolls fit Boar Prime's old 1.34, the family variant it was graded on.
   it("grades shotgun stats against shotgun bases (Boar Critacan regression)", () => {
-    const result = gradeRiven("Boar", [
-      { name: "Multishot", positive: true, value: 199.3 },
-      { name: "Critical Chance", positive: true, value: 163.6 },
-      { name: "Slash", positive: false, value: 75.9 },
-    ]);
+    const result = gradeRiven(
+      "Boar",
+      rescaledCard(
+        [
+          { name: "Multishot", positive: true, value: 199.3 },
+          { name: "Critical Chance", positive: true, value: 163.6 },
+          { name: "Slash", positive: false, value: 75.9 },
+        ],
+        1.34,
+      ),
+    );
     expect(result).not.toBeNull();
     for (const stat of result!.stats) {
       expect(stat.rollFloat).toBeGreaterThan(0);
@@ -607,13 +628,19 @@ describe("gradeRiven", () => {
     expect(slash.grade).toBe("A-");
   });
 
-  it("grades the linked Boar Prime card against its exact disposition", () => {
-    const result = gradeRiven("Boar Prime", [
-      { name: "Critical Damage", positive: true, value: 109.9 },
-      { name: "Damage", positive: true, value: 202.5 },
-      { name: "Critical Chance", positive: true, value: 124 },
-      { name: "Impact", positive: false, value: 121 },
-    ]);
+  it("grades the linked Boar Prime card on its own pool", () => {
+    const result = gradeRiven(
+      "Boar Prime",
+      rescaledCard(
+        [
+          { name: "Critical Damage", positive: true, value: 109.9 },
+          { name: "Damage", positive: true, value: 202.5 },
+          { name: "Critical Chance", positive: true, value: 124 },
+          { name: "Impact", positive: false, value: 121 },
+        ],
+        1.34,
+      ),
+    );
 
     expect(result?.stats.map((stat) => stat.grade)).toEqual(["B-", "B-", "S", "B"]);
   });
@@ -631,14 +658,20 @@ describe("gradeRiven", () => {
 });
 
 describe("kitgun rolls", () => {
-  it("grades a chamber roll against the chamber's own disposition", () => {
-    expect(rivenData.getWeaponDisposition("Tombfinger")).toBe(0.85);
-    const result = gradeRiven("Tombfinger", [
-      { name: "Critical Damage", positive: true, value: 66.4 },
-      { name: "Multishot", positive: true, value: 86.4 },
-      { name: "Critical Chance", positive: true, value: 115.6 },
-      { name: "Zoom", positive: false, value: 51.1 },
-    ]);
+  it("grades a chamber roll against the chamber's own riven pool", () => {
+    expect(rivenData.getWeaponDisposition("Tombfinger")).toBe(RETIRED_DISPOSITION);
+    const result = gradeRiven(
+      "Tombfinger",
+      rescaledCard(
+        [
+          { name: "Critical Damage", positive: true, value: 66.4 },
+          { name: "Multishot", positive: true, value: 86.4 },
+          { name: "Critical Chance", positive: true, value: 115.6 },
+          { name: "Zoom", positive: false, value: 51.1 },
+        ],
+        0.85,
+      ),
+    );
     const grades = Object.fromEntries((result?.stats ?? []).map((s) => [s.name, s.grade]));
     expect(grades).toEqual({
       "Critical Damage": "C",
@@ -798,11 +831,17 @@ describe("rivenBestAttributes", () => {
 
 describe("x-multiplier faction damage", () => {
   it("grades a real faction roll inside its range, not clamped", () => {
-    const result = gradeRiven("Tatsu", [
-      { name: "Status Duration", positive: true, value: 111.6 },
-      { name: "Damage to Corpus", positive: true, value: 1.51, multiplier: true },
-      { name: "Slash", positive: false, value: 58.5 },
-    ]);
+    const result = gradeRiven(
+      "Tatsu",
+      rescaledCard(
+        [
+          { name: "Status Duration", positive: true, value: 111.6 },
+          { name: "Damage to Corpus", positive: true, value: 1.51, multiplier: true },
+          { name: "Slash", positive: false, value: 58.5 },
+        ],
+        1.05,
+      ),
+    );
 
     const faction = result!.stats.find((s) => s.name === "Damage to Corpus")!;
     expect(faction.rollFloat).toBeGreaterThan(0);
@@ -811,33 +850,49 @@ describe("x-multiplier faction damage", () => {
 
   it("keeps a faction roll ordered - a bigger multiplier grades higher", () => {
     const at = (value: number) =>
-      gradeRiven("Proboscis Cernos", [
-        { name: "Damage to Infested", positive: true, value, multiplier: true },
-        { name: "Projectile Speed", positive: true, value: 77.2 },
-      ])!.stats.find((s) => s.name === "Damage to Infested")!.rollFloat;
+      gradeRiven(
+        "Proboscis Cernos",
+        rescaledCard(
+          [
+            { name: "Damage to Infested", positive: true, value, multiplier: true },
+            { name: "Projectile Speed", positive: true, value: 77.2 },
+          ],
+          0.9,
+        ),
+      )!.stats.find((s) => s.name === "Damage to Infested")!.rollFloat;
 
     expect(at(1.4)).toBeGreaterThan(at(1.36));
   });
 });
 
 describe("unranked cards", () => {
-  const UNRANKED_WOLF_SLEDGE = [
-    { name: "Range", positive: true, value: 0.2 },
-    { name: "Critical Damage", positive: true, value: 12.3 },
-    { name: "Attack Speed", positive: true, value: 7.3 },
-    { name: "Impact", positive: false, value: 12.2 },
-  ];
-  const UNRANKED_OBEX = [
-    { name: "Range", positive: true, value: 0.3 },
-    { name: "Electricity", positive: true, value: 11.4 },
-    { name: "Status Chance", positive: true, value: 13.2 },
-    { name: "Impact", positive: false, value: 12.9 },
-  ];
-  const UNRANKED_PANTHERA = [
-    { name: "Zoom", positive: true, value: 10.1 },
-    { name: "Cold", positive: true, value: 16.3 },
-    { name: "Status Chance", positive: false, value: 6.6 },
-  ];
+  const UNRANKED_WOLF_SLEDGE = rescaledCard(
+    [
+      { name: "Range", positive: true, value: 0.2 },
+      { name: "Critical Damage", positive: true, value: 12.3 },
+      { name: "Attack Speed", positive: true, value: 7.3 },
+      { name: "Impact", positive: false, value: 12.2 },
+    ],
+    1.25,
+  );
+  const UNRANKED_OBEX = rescaledCard(
+    [
+      { name: "Range", positive: true, value: 0.3 },
+      { name: "Electricity", positive: true, value: 11.4 },
+      { name: "Status Chance", positive: true, value: 13.2 },
+      { name: "Impact", positive: false, value: 12.9 },
+    ],
+    1.3,
+  );
+  // Graded on Panthera Prime's old 1.25, the family variant its rolls fit.
+  const UNRANKED_PANTHERA = rescaledCard(
+    [
+      { name: "Zoom", positive: true, value: 10.1 },
+      { name: "Cold", positive: true, value: 16.3 },
+      { name: "Status Chance", positive: false, value: 6.6 },
+    ],
+    1.25,
+  );
 
   it.each([
     ["Wolf Sledge", UNRANKED_WOLF_SLEDGE],
@@ -862,12 +917,18 @@ describe("unranked cards", () => {
   });
 
   it("grades an unranked Verglas, a sentinel weapon, on the rifle pool", () => {
-    const result = gradeRiven("Verglas", [
-      { name: "Critical Damage", positive: true, value: 16.4 },
-      { name: "Damage", positive: true, value: 23.9 },
-      { name: "Critical Chance", positive: true, value: 18.5 },
-      { name: "Damage to Infested", positive: false, value: 0.95, multiplier: true },
-    ]);
+    const result = gradeRiven(
+      "Verglas",
+      rescaledCard(
+        [
+          { name: "Critical Damage", positive: true, value: 16.4 },
+          { name: "Damage", positive: true, value: 23.9 },
+          { name: "Critical Chance", positive: true, value: 18.5 },
+          { name: "Damage to Infested", positive: false, value: 0.95, multiplier: true },
+        ],
+        1.3,
+      ),
+    );
 
     expect(result).not.toBeNull();
     for (const stat of result!.stats) {
@@ -909,11 +970,14 @@ describe("unranked cards", () => {
 describe("a stated rank", () => {
   // A rank-0 Boar roll as warframe.market lists it - 228 of the 500 live Boar
   // auctions are unranked, and their values are a ninth of the rank-8 card.
-  const RANK_0_BOAR = [
-    { name: "Critical Chance", positive: true, value: 17.2 },
-    { name: "Multishot", positive: true, value: 22.6 },
-    { name: "Ammo Maximum", positive: false, value: 7.2 },
-  ];
+  const RANK_0_BOAR = rescaledCard(
+    [
+      { name: "Critical Chance", positive: true, value: 17.2 },
+      { name: "Multishot", positive: true, value: 22.6 },
+      { name: "Ammo Maximum", positive: false, value: 7.2 },
+    ],
+    1.45,
+  );
   const RANK_8_BOAR = RANK_0_BOAR.map((stat) => ({
     ...stat,
     value: Math.round(stat.value * 9 * 10) / 10,

@@ -34,6 +34,7 @@ import {
   setRivenGoodRollsForTest,
 } from "../../services/rivenBestAttributes";
 import { RIVENS_GRADE_CONTRACTS } from "../../config/shared/ipcChannels";
+import { rescaledCard, rescaledValue } from "./rivenRetiredDisposition";
 
 interface ContractGrade {
   overallGrade: string;
@@ -167,11 +168,15 @@ describe("grade-riven-contracts payload validation", () => {
 });
 
 describe("grade-riven-contracts rank", () => {
-  const RANK_0 = [
-    { name: "critical_damage", positive: true, value: 10 },
-    { name: "multishot", positive: true, value: 13 },
-    { name: "zoom", positive: false, value: -3.5 },
-  ];
+  // Listed before Hotfix 44.1.3; its rolls fit Akstiletto Prime's old 0.85.
+  const RANK_0 = rescaledCard(
+    [
+      { name: "critical_damage", positive: true, value: 10 },
+      { name: "multishot", positive: true, value: 13 },
+      { name: "zoom", positive: false, value: -3.5 },
+    ],
+    0.85,
+  );
   const RANK_8 = RANK_0.map((stat) => ({ ...stat, value: stat.value * 9 }));
 
   it("reads a rank-0 listing like its rank-8 twin", async () => {
@@ -274,7 +279,14 @@ describe("grade-riven-contracts grading", () => {
 
   it("reads faction damage as the listed multiplier, not as a percentage", async () => {
     const [result] = await grade([
-      contract("Akstiletto", [{ name: "damage_vs_corpus", positive: true, value: 1.45 }]),
+      contract("Akstiletto", [
+        {
+          name: "damage_vs_corpus",
+          positive: true,
+          // Listed before Hotfix 44.1.3, at Akstiletto's old 0.95.
+          value: rescaledValue({ positive: true, value: 1.45, multiplier: true }, 0.95)!,
+        },
+      ]),
     ]);
 
     expect(result).not.toBeNull();
