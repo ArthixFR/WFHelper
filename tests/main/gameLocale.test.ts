@@ -42,6 +42,17 @@ describe("game locale", () => {
     expect(isGameLocale("zz")).toBe(false);
   });
 
+  it("drops the icon marker DE puts before some localized names", () => {
+    setGameLocale("fr");
+
+    expect(
+      localizeName(
+        "/Lotus/Language/Narmer/ArchonCrystalNiraMythicName",
+        "Tauforged Amber Archon Shard",
+      ),
+    ).toBe("Fragment d'Archonte Ambre Tauforgé");
+  });
+
   it("translates a known key and keeps the fallback for everything else", () => {
     expect(localizeName(SERRATION, "Serration")).toBe("Serration");
 

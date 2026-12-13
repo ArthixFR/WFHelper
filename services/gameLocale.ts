@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { sanitizeDisplayName } from "../config/shared/displayName";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import { withScope } from "./logger";
 
@@ -55,6 +56,16 @@ function candidateFiles(code: GameLocale): string[] {
   ];
 }
 
+// DE prefixes some localized names with an icon marker ("<SHARD_YELLOW_SIMPLE>
+// Fragment d'Archonte Ambre", "<ARCHWING> Onorix") that the game renders as a glyph.
+function stripLeadingMarkers(names: NameMap): NameMap {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(names)) {
+    out[key] = typeof value === "string" ? sanitizeDisplayName(value) : value;
+  }
+  return out;
+}
+
 function loadNames(code: GameLocale): NameMap {
   const cached = cache.get(code);
   if (cached) return cached;
@@ -65,7 +76,7 @@ function loadNames(code: GameLocale): NameMap {
   for (const file of candidateFiles(code)) {
     try {
       if (!fs.existsSync(file)) continue;
-      const parsed = JSON.parse(fs.readFileSync(file, "utf-8")) as NameMap;
+      const parsed = stripLeadingMarkers(JSON.parse(fs.readFileSync(file, "utf-8")) as NameMap);
       log.info(`${code}: ${Object.keys(parsed).length} names loaded`);
       cache.set(code, parsed);
       return parsed;
