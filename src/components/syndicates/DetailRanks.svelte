@@ -6,12 +6,13 @@
   import { buildWikiUrl } from "../../lib/wikiUrl.js";
   import { buildParsedItemFromDb } from "../../lib/parsedItemFromDb.js";
   import type { SyndicateWikiEntry } from "../../../config/shared/syndicateWikiTypes.js";
-  import { creditsRow } from "../../lib/syndicates/rankup.js";
+  import { creditsRow, type RankUpStep } from "../../lib/syndicates/rankup.js";
   import {
     groupRanks,
     rankLadder,
     earningKey,
     isRankReached,
+    paidCostParts,
   } from "../../lib/syndicates/detail.js";
   import { simarisStatus } from "../../lib/syndicates/simaris.js";
   import { costCurrency } from "../../lib/syndicates/currency.js";
@@ -45,6 +46,12 @@
     return pair.needed + "\n" + $tr("syndicates.haveAmount", { amount: pair.owned });
   }
 
+  function paidCostText(step: RankUpStep, currencyLabel: string): string {
+    return paidCostParts(step, currencyLabel, db)
+      .map(({ amount, label }) => `${formatNumber(amount, $locale)} ${label}`)
+      .join(", ");
+  }
+
   function currencyIcon(iconItemType: string | null): string | null {
     return iconItemType === null ? CREDITS_ICON_URL : (db[iconItemType]?.imageUrl ?? null);
   }
@@ -74,6 +81,7 @@
       {#snippet rankRows(list: typeof rows)}
         {#each list as { rank, threshold, step, planned, targetable } (rank.level)}
           {@const level = rank.level}
+          {@const reached = isRankReached(level, current)}
           {@const title =
             level === 0
               ? $tr("syndicates.neutralRank")
@@ -97,7 +105,7 @@
                   cls="max-h-10 max-w-10"
                 />
               {/if}
-              {#if isRankReached(level, current)}
+              {#if reached}
                 <span aria-hidden="true" class="font-bold text-success">✓</span><span
                   class="sr-only">{$tr("syndicates.reached")}</span
                 >
@@ -151,43 +159,51 @@
                         })}
                   </span>
                 {/if}
-                {#if step.initiation}<span class="text-xs text-warning"
-                    >{$tr("syndicates.initiationIncluded")}</span
-                  >{/if}
-                <div
-                  class="rank-costs flex flex-wrap items-start gap-x-2 gap-y-2 whitespace-pre-line"
-                >
-                  {#if step.costUnknown}
-                    <span class="text-xs text-text-muted" data-step-cost-unknown>
-                      {$tr("syndicates.costUnknown")}
-                    </span>
-                  {:else if step.credits > 0}
-                    {@const currency = costCurrency(meta)}
-                    <ItemTile
-                      tileKey={currency.tileKey}
-                      imageUrl={currencyIcon(currency.iconItemType)}
-                      label={$tr(currency.labelKey)}
-                      count={costCount(step.credits, credits.known ? credits.owned : null)}
-                      enough={!credits.known || credits.owned >= step.credits}
-                    />
-                  {/if}
-                  {#each step.items as item (item.itemType)}
-                    {@const have = owned.get(item.itemType) ?? 0}
-                    {@const label = db[item.itemType]?.displayName ?? item.name}
-                    <ItemTile
-                      tileKey={item.itemType}
-                      imageUrl={db[item.itemType]?.imageUrl ?? null}
-                      {label}
-                      auditKey={item.name}
-                      count={costCount(item.count, inv ? have : null)}
-                      enough={!inv || have >= item.count}
-                      missingKey={planned && have < item.count ? item.itemType : null}
-                      onOpen={db[item.itemType]
-                        ? () => openItem(item.itemType)
-                        : () => openWiki(item.name)}
-                    />
-                  {/each}
-                </div>
+                {#if reached && level > 0 && !step.costUnknown}
+                  <p class="m-0 text-xs text-text-muted" data-syndicate-paid={level}>
+                    {$tr("syndicates.paidCost", {
+                      items: paidCostText(step, $tr(costCurrency(meta).labelKey)),
+                    })}
+                  </p>
+                {:else}
+                  {#if step.initiation}<span class="text-xs text-warning"
+                      >{$tr("syndicates.initiationIncluded")}</span
+                    >{/if}
+                  <div
+                    class="rank-costs flex flex-wrap items-start gap-x-2 gap-y-2 whitespace-pre-line"
+                  >
+                    {#if step.costUnknown}
+                      <span class="text-xs text-text-muted" data-step-cost-unknown>
+                        {$tr("syndicates.costUnknown")}
+                      </span>
+                    {:else if step.credits > 0}
+                      {@const currency = costCurrency(meta)}
+                      <ItemTile
+                        tileKey={currency.tileKey}
+                        imageUrl={currencyIcon(currency.iconItemType)}
+                        label={$tr(currency.labelKey)}
+                        count={costCount(step.credits, credits.known ? credits.owned : null)}
+                        enough={!credits.known || credits.owned >= step.credits}
+                      />
+                    {/if}
+                    {#each step.items as item (item.itemType)}
+                      {@const have = owned.get(item.itemType) ?? 0}
+                      {@const label = db[item.itemType]?.displayName ?? item.name}
+                      <ItemTile
+                        tileKey={item.itemType}
+                        imageUrl={db[item.itemType]?.imageUrl ?? null}
+                        {label}
+                        auditKey={item.name}
+                        count={costCount(item.count, inv ? have : null)}
+                        enough={!inv || have >= item.count}
+                        missingKey={planned && have < item.count ? item.itemType : null}
+                        onOpen={db[item.itemType]
+                          ? () => openItem(item.itemType)
+                          : () => openWiki(item.name)}
+                      />
+                    {/each}
+                  </div>
+                {/if}
               {/if}
             </div>
           </li>

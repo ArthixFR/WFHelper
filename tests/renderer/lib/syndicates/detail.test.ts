@@ -18,6 +18,7 @@ import {
   isRankReached,
   offeringTypeCounts,
   ownedCount,
+  paidCostParts,
   groupRanks,
   rankLadder,
   tradeInRows,
@@ -506,5 +507,28 @@ describe("rank ladder", () => {
       step: undefined,
     });
     expect(rankLadder(library, undefined, null, undefined)).toEqual([]);
+  });
+});
+
+describe("paid rank costs", () => {
+  const items = [
+    { itemType: "/Salvage", name: "Salvage", count: 1000 },
+    { itemType: "/Morphics", name: "Morphics", count: 2 },
+  ];
+
+  it("lists the currency first, followed by items in sacrifice order", () => {
+    const db = { "/Salvage": { displayName: "Localized Salvage" } };
+    expect(paidCostParts({ credits: 40_000, items }, "Credits", db)).toEqual([
+      { amount: 40_000, label: "Credits", itemType: null },
+      { amount: 1000, label: "Localized Salvage", itemType: "/Salvage" },
+      { amount: 2, label: "Morphics", itemType: "/Morphics" },
+    ]);
+  });
+
+  it("lists only items when the currency cost is zero", () => {
+    expect(paidCostParts({ credits: 0, items }, "Credits", {})).toEqual([
+      { amount: 1000, label: "Salvage", itemType: "/Salvage" },
+      { amount: 2, label: "Morphics", itemType: "/Morphics" },
+    ]);
   });
 });

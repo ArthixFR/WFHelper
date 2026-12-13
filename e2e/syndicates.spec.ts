@@ -285,6 +285,14 @@ test.describe("Syndicates", () => {
     const { detail, planner } = await openPlanner();
     await expect(planner.locator("[data-item-tile-missing]")).toHaveCount(0);
 
+    const reached = planner.locator('[data-syndicate-rank="1"][data-current]');
+    await expect(reached.locator('[data-syndicate-paid="1"]')).toContainText("Paid:");
+    await expect(reached.locator("[data-item-tile]")).toHaveCount(0);
+    await expect(reached).not.toContainText(/\bhave /);
+    await expect(
+      planner.locator('[data-syndicate-rank="2"] [data-item-tile="credits"]'),
+    ).toBeVisible();
+
     await planner.locator('[data-syndicate-goal="3"]').click();
 
     await expect(planner.locator('[data-syndicate-step="2"]')).toBeVisible();

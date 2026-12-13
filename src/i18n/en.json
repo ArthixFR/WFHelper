@@ -2494,6 +2494,7 @@
   "syndicates.bits": "Bits",
   "syndicates.totalsIncludesBits": "Includes Bits, paid from your credits",
   "syndicates.costUnknown": "Cost not yet known",
+  "syndicates.paidCost": "Paid: {items}",
   "syndicates.totalsMissingCost": "Totals leave out ranks whose cost is not yet known",
   "syndicates.noGoals": "No target ranks picked yet.",
   "syndicates.missingAmount": "{amount} short",

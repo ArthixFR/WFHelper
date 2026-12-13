@@ -16,7 +16,7 @@ import type {
   SyndicateWikiRank,
   VendorCadence,
 } from "../../../config/shared/syndicateWikiTypes.js";
-import type { RawInventoryData, RawInventoryEntry } from "../../types/inventory.js";
+import type { ItemDbEntry, RawInventoryData, RawInventoryEntry } from "../../types/inventory.js";
 import { DAY_MS, nextDailyResetUtc } from "../format.js";
 import { en, type MessageKey } from "../../i18n/en.js";
 import { alignedPoolStrip, buildSyndicateCard, displayRankTitle } from "./overview.js";
@@ -42,6 +42,20 @@ export function detailSections(
 
 export function isRankReached(level: number, playerRank: number | null): boolean {
   return playerRank !== null && playerRank >= 0 && level >= 0 && level <= playerRank;
+}
+
+export function paidCostParts(
+  step: Pick<RankUpStep, "credits" | "items">,
+  currencyLabel: string,
+  db: Record<string, Pick<ItemDbEntry, "displayName">>,
+): { amount: number; label: string; itemType: string | null }[] {
+  const parts = step.items.map(({ count, itemType, name }) => ({
+    amount: count,
+    label: db[itemType]?.displayName ?? name,
+    itemType,
+  }));
+  if (step.credits <= 0) return parts;
+  return [{ amount: step.credits, label: currencyLabel, itemType: null }, ...parts];
 }
 
 export function groupRanks(rows: ReturnType<typeof rankLadder>, current: number | null) {
