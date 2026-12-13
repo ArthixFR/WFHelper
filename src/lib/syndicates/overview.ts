@@ -1,12 +1,19 @@
+import { fromStore } from "svelte/store";
 import { toFiniteNumber } from "../../../config/shared/numeric.js";
 import type { SyndicateWikiEntry } from "../../../config/shared/syndicateWikiTypes.js";
+import { syndicateWiki } from "../../stores/syndicateWiki.js";
 import type { RawInventoryData } from "../../types/inventory.js";
 import { syndicateSigilUrl } from "../assetUrls.js";
 import { DAY_MS, nextDailyResetUtc } from "../format.js";
+import { tr } from "../i18n.js";
 import { affiliationOf, dailyStandingCap } from "./rankup.js";
 import { kahlStatus, simarisStatus } from "./simaris.js";
 
 export type SyndicateTab = "aligned" | "openWorlds" | "other";
+
+const kahlNameKey = "syndicates.kahlName";
+const translator = fromStore(tr);
+const wiki = fromStore(syndicateWiki);
 
 export function tabOf({ kind }: SyndicateWikiEntry): SyndicateTab {
   if (kind === "aligned") return "aligned";
@@ -23,15 +30,32 @@ function normalized(text: string): string {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
+function displaySyndicateName(entry: SyndicateWikiEntry, kahlName?: string): string {
+  return entry.tag === "KahlSyndicate" ? (kahlName ?? entry.name) : entry.name;
+}
+
 export function filterSyndicates(
   entries: readonly SyndicateWikiEntry[],
   tab: SyndicateTab,
   query: string,
+  kahlName?: string,
 ) {
   const search = normalized(query.trim());
+  if (!search) return entries.filter((entry) => tabOf(entry) === tab);
+  const translatedKahlName = kahlName ?? translator.current(kahlNameKey);
   return entries.filter((entry) =>
-    search ? normalized(entry.name).includes(search) : tabOf(entry) === tab,
+    normalized(displaySyndicateName(entry, translatedKahlName)).includes(search),
   );
+}
+
+export function displayRankTitle(title: string, locale: string): string {
+  if (title !== title.toLocaleUpperCase(locale) || !/\p{L}.*\p{L}/su.test(title)) return title;
+  return title
+    .toLocaleLowerCase(locale)
+    .replace(
+      /(\p{L}\p{M}*)[\p{L}\p{M}'’]*/gu,
+      (word, initial: string) => initial.toLocaleUpperCase(locale) + word.slice(initial.length),
+    );
 }
 
 interface DailyPool {
@@ -62,11 +86,14 @@ export function alignedPoolStrip(
 interface CardExtras {
   mtime?: number | null;
   lookup?: Parameters<typeof simarisStatus>[1];
+  kahlName?: string;
+  rankLocale?: string;
 }
 
 interface CardBase {
   tag: string;
   name: string;
+  nameKey: typeof kahlNameKey | null;
   sigilUrl: string | null;
   monogram: string;
   colour: string;
@@ -77,7 +104,7 @@ interface CardBase {
 export type SyndicateCard = CardBase &
   (
     | { kind: "wiki"; description: string | null; rankCount: number }
-    | { kind: "notJoined" }
+    | { kind: "notJoined"; description: string | null }
     | { kind: "milestone"; level: number; rankCount: number }
     | {
         kind: "rankless";
@@ -113,13 +140,15 @@ export function buildSyndicateCard(
   entry: SyndicateWikiEntry,
   inv: RawInventoryData | null,
   nowMs: number,
-  { mtime, lookup }: CardExtras = {},
+  { mtime, lookup, kahlName, rankLocale }: CardExtras = {},
 ): SyndicateCard {
-  const { tag, name, kind, ranks, dailyField } = entry;
+  const { tag, kind, ranks, dailyField } = entry;
+  const name = displaySyndicateName(entry, kahlName);
   const fresh = writtenToday(nowMs, mtime);
   const base: CardBase = {
     tag,
     name,
+    nameKey: tag === "KahlSyndicate" && kahlName === undefined ? kahlNameKey : null,
     sigilUrl: syndicateSigilUrl(tag),
     monogram:
       name
@@ -129,7 +158,7 @@ export function buildSyndicateCard(
         .join("")
         .toUpperCase() || "?",
     colour: entry.colour ?? "var(--text-muted)",
-    backgroundColour: entry.backgroundColour ?? "var(--ui-panel-bg)",
+    backgroundColour: entry.backgroundColour ?? "var(--ui-control-bg)",
     daily:
       inv && dailyField && kind !== "aligned" && kind !== "milestone"
         ? dailyPool(inv, inv[dailyField], fresh)
@@ -141,7 +170,7 @@ export function buildSyndicateCard(
     return { ...base, kind: "wiki", description: entry.description, rankCount };
   }
   const affiliation = affiliationOf(inv, tag);
-  if (!affiliation) return { ...base, kind: "notJoined" };
+  if (!affiliation) return { ...base, kind: "notJoined", description: entry.description };
   if (kind === "rankless") {
     const status = simarisStatus(inv, lookup);
     const { standing, cap } = status;
@@ -183,7 +212,10 @@ export function buildSyndicateCard(
     ...base,
     kind: "ranked",
     level,
-    title: neutral ? null : (current?.title ?? null),
+    title:
+      neutral || !current
+        ? null
+        : displayRankTitle(current.title, rankLocale ?? wiki.current.data?.locale ?? "en"),
     neutral,
     negative,
     standing,

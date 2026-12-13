@@ -16,6 +16,7 @@
   } from "../../lib/syndicates/rankup.js";
   import { costCurrency } from "../../lib/syndicates/currency.js";
   import { localizeSyndicates } from "../../lib/syndicates/names.js";
+  import { displayRankTitle } from "../../lib/syndicates/overview.js";
   import { SYNDICATE_RANKS } from "../../data/syndicateRanks.js";
   import { componentOwnership, inventoryData, itemDb, syndicateNames } from "../../stores/data.js";
   import { activeItem } from "../../stores/modals.js";
@@ -24,6 +25,7 @@
     setSyndicateGoal,
     syndicateGoals,
   } from "../../stores/syndicateGoals.js";
+  import { syndicateWiki } from "../../stores/syndicateWiki.js";
   import ItemImage from "../ItemImage.svelte";
   import ItemTile from "../ItemTile.svelte";
   import ThemedButton from "../ThemedButton.svelte";
@@ -166,7 +168,10 @@
               <span class="font-semibold text-text-secondary">
                 {step.level === 0
                   ? $tr("syndicates.neutralRank")
-                  : $tr("syndicates.stepTitle", { level: String(step.level), title: step.title })}
+                  : $tr("syndicates.stepTitle", {
+                      level: String(step.level),
+                      title: displayRankTitle(step.title, $syndicateWiki.data?.locale ?? $locale),
+                    })}
               </span>
               <span class="text-text-muted">
                 {$tr("dailies.standing", {

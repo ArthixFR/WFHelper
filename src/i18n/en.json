@@ -2388,6 +2388,7 @@
   "syndicates.rankCount": "{count} ranks",
   "syndicates.rankTitle": "Rank {level} · {title}",
   "syndicates.notJoined": "Not joined",
+  "syndicates.kahlName": "Kahl's Garrison",
   "syndicates.milestone": "Rank {level} of {count} · ranks up by missions, not standing",
   "syndicates.balance": "standing balance",
   "syndicates.dailyLeft": "{amount} left today",

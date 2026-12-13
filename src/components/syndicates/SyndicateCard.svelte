@@ -24,7 +24,7 @@
     <SyndicateSummary {card} {resetIn} size={48}>
       <h3 class="m-0 text-base font-semibold text-text-heading">
         <button type="button" class="card-button" onclick={() => onOpen(card.tag)}
-          >{card.name}</button
+          >{card.nameKey ? $tr(card.nameKey) : card.name}</button
         >
         {#if $syndicateGoals[card.tag] != null}
           <span

@@ -4,6 +4,7 @@ import { SYNDICATE_RANKS } from "../../../../src/data/syndicateRanks.js";
 import {
   alignedPoolStrip,
   buildSyndicateCard,
+  displayRankTitle,
   filterSyndicates,
   tabCounts,
   tabOf,
@@ -56,7 +57,7 @@ const loka = entry("NewLokaSyndicate", "New Loka", "aligned");
 const ostrons = entry("CetusSyndicate", "Ostrons", "openWorld");
 const conclave = entry("ConclaveSyndicate", "Conclave", "other");
 const library = entry("LibrarySyndicate", "Céphalon Simaris", "rankless");
-const kahl = entry("KahlSyndicate", "Kahl's Garrison", "milestone");
+const kahl = entry("KahlSyndicate", "Garrison", "milestone");
 const nightcap = entry("NightcapJournalSyndicate", "Nightcap", "milestone");
 const entries = [loka, ostrons, conclave, library, kahl, nightcap];
 
@@ -79,7 +80,31 @@ describe("tabs and localized search", () => {
     expect(filterSyndicates(entries, "other", " CEPHa ")).toEqual([library]);
     expect(filterSyndicates(entries, "aligned", "on")).toEqual([ostrons, conclave, library, kahl]);
     expect(filterSyndicates(entries, "other", "Cetus")).toEqual([]);
+    expect(filterSyndicates(entries, "aligned", "kahl")).toEqual([kahl]);
   });
+  it.each(["Kahl's Garrison", "Kahls Garnison"])("displays and searches for %s", (kahlName) => {
+    expect(filterSyndicates(entries, "aligned", "kahl", kahlName)).toEqual([kahl]);
+    expect(filterSyndicates(entries, "aligned", kahlName, kahlName)).toEqual([kahl]);
+    expect(buildSyndicateCard(kahl, null, now, { kahlName })).toMatchObject({
+      name: kahlName,
+      monogram: "KG",
+    });
+  });
+  it("gives the card a translation key when the Kahl name has not been resolved", () => {
+    expect(buildSyndicateCard(kahl, null, now).nameKey).toBe("syndicates.kahlName");
+  });
+});
+
+it.each([
+  ["SURAH", "en", "Surah"],
+  ["FAMILY", "en", "Family"],
+  ["OLD MATE", "en", "Old Mate"],
+  ["Watcher", "en", "Watcher"],
+  ["A-2", "en", "A-2"],
+  ["123", "en", "123"],
+  ["İYİ IŞIK", "tr", "İyi Işık"],
+])("displays rank title %s in locale %s as %s", (title, locale, expected) => {
+  expect(displayRankTitle(title, locale)).toBe(expected);
 });
 
 describe("overview cards", () => {
@@ -103,7 +128,7 @@ describe("overview cards", () => {
     expect(card).toMatchObject({
       monogram: "NL",
       colour: "var(--text-muted)",
-      backgroundColour: "var(--ui-panel-bg)",
+      backgroundColour: "var(--ui-control-bg)",
     });
     expect(
       buildSyndicateCard(
@@ -117,12 +142,17 @@ describe("overview cards", () => {
       colour: "#abcdef",
       backgroundColour: "#111111",
     });
-    expect(buildSyndicateCard(kahl, null, now).monogram).toBe("KG");
   });
   it.each(entries)("distinguishes missing membership for $tag from rank zero", (row) => {
     const card = buildSyndicateCard(row, { Affiliations: [] }, now);
-    expect(card.kind).toBe("notJoined");
+    expect(card).toMatchObject({ kind: "notJoined", description: row.description });
     expect(card).not.toHaveProperty("fraction");
+  });
+  it("preserves a missing description for a not-joined syndicate", () => {
+    expect(buildSyndicateCard({ ...loka, description: null }, {}, now)).toMatchObject({
+      kind: "notJoined",
+      description: null,
+    });
   });
   it("uses the full neutral band and no individual pool for aligned cards", () => {
     expect(
@@ -189,8 +219,22 @@ describe("overview cards", () => {
     { level: 1, standing: 16000, shown: 11000, shownCap: 22000, standingToNext: 11000 },
     { level: 2, standing: 71000, shown: 44000, shownCap: 44000, standingToNext: 0 },
     { level: 3, standing: 106000, shown: 35000, shownCap: 70000, standingToNext: 35000 },
-    { level: 4, standing: 227956, shown: 86956, shownCap: 99000, standingToNext: 12044 },
-    { level: 5, standing: 340000, shown: 100000, shownCap: 132000, standingToNext: 0 },
+    {
+      level: 4,
+      title: "Surah",
+      standing: 227956,
+      shown: 86956,
+      shownCap: 99000,
+      standingToNext: 12044,
+    },
+    {
+      level: 5,
+      title: "Kin",
+      standing: 340000,
+      shown: 100000,
+      shownCap: 132000,
+      standingToNext: 0,
+    },
   ])("measures standing within rank $level", (rank) => {
     const maxRank = rank.level === 5;
     expect(

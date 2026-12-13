@@ -71,7 +71,7 @@
     {/if}
   </div>
 </div>
-{#if card.kind === "wiki"}
+{#if (card.kind === "wiki" || card.kind === "notJoined") && card.description}
   <p class="m-0 truncate" title={card.description}>{card.description}</p>
 {:else if card.kind === "milestone"}
   <p class="m-0" data-syndicate-rank={card.level}>
