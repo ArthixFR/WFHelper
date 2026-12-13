@@ -15,11 +15,17 @@
   let editedRunId = run.id;
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // Re-seed the input when a different run is shown.
+  // Re-seed the input when a different run is shown, or when mission tracking
+  // fills the open run's empty field.
   $: reseedFor(run.id, run.vitusActual);
 
   function reseedFor(id: string, vitusActual: number | null): void {
-    if (id === editedRunId) return;
+    if (id === editedRunId) {
+      if (vitusActual !== null && vitusInput === "" && saveTimer === null) {
+        vitusInput = String(vitusActual);
+      }
+      return;
+    }
     editedRunId = id;
     vitusInput = vitusActual !== null ? String(vitusActual) : "";
   }
@@ -116,6 +122,9 @@
       <span class="text-xs text-text-muted">{$t("arbi.vitus.enterAmount")}</span>
     {/if}
   </div>
+  {#if run.vitusSource === "mission-rewards"}
+    <p class="-mt-1 mb-3 text-xs text-text-muted">{$t("arbi.vitus.fromTracking")}</p>
+  {/if}
 
   <table class="w-full border-collapse text-sm">
     <thead>

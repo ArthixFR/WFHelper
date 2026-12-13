@@ -8,6 +8,8 @@ import type { ArbiParsedRun } from "./arbiRunParser";
 import type { ArbiRunEndReason, ArbiRunRecord } from "../config/shared/arbiTypes";
 import { ARBI_SPAWN_DATA_VERSION } from "../config/shared/arbiTypes";
 import { normalizeErrorMessage } from "../config/shared/errors";
+import type { MissionRewardSummary } from "../config/shared/missionRewardsTypes";
+import { findRunForSummary, vitusFromSummary } from "./arbiVitusLink";
 
 const log = withScope("arbiRunTracker");
 
@@ -63,6 +65,7 @@ const tracker = createRunTracker<ArbiParsedRun, ArbiRunEndReason, ArbiRunRecord>
   adoptAnnotations(winner, loser) {
     if (winner.vitusActual === null && loser.vitusActual !== null) {
       winner.vitusActual = loser.vitusActual;
+      if (loser.vitusSource) winner.vitusSource = loser.vitusSource;
     }
   },
 });
@@ -82,10 +85,31 @@ export const deleteRun = tracker.deleteRun;
 export const addImportedRunFromFile = tracker.addImportedRunFromFile;
 export const getRunLogPath = tracker.getRunLogPath;
 
+/** A manual entry; it replaces whatever mission tracking filled in. */
 export function setRunVitus(id: string, vitus: number | null): ArbiRunRecord | null {
   return tracker.updateRun(id, (run) => {
     run.vitusActual = vitus;
+    delete run.vitusSource;
   });
+}
+
+/** Fills Vitus from mission tracking into runs that have none yet; a manual entry
+ * always stays. Returns the runs it changed. */
+export function applyTrackedVitus(summaries: readonly MissionRewardSummary[]): ArbiRunRecord[] {
+  const runs = tracker.getRuns();
+  const changed: ArbiRunRecord[] = [];
+  for (const summary of summaries) {
+    const vitus = vitusFromSummary(summary);
+    if (vitus === null) continue;
+    const run = findRunForSummary(runs, summary);
+    if (!run || run.vitusActual !== null) continue;
+    run.vitusActual = vitus;
+    run.vitusSource = "mission-rewards";
+    changed.push(run);
+    log.info(`[Arbi] Vitus ${vitus} from mission tracking set on ${run.id} (${run.node})`);
+  }
+  if (changed.length > 0) tracker.saveIndex();
+  return changed;
 }
 
 const _gunzip = promisify(zlib.gunzip);

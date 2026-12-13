@@ -223,6 +223,7 @@
   "arbi.vitus.top": "{level}（前 {pct}%）",
   "arbi.vitus.bottom": "{level}（后 {pct}%）",
   "arbi.vitus.enterAmount": "输入你的生息精华数量以查看幸运评级",
+  "arbi.vitus.fromTracking": "已由任务追踪自动填写。输入其他数量即可替换。",
   "arbi.vitus.scenario.worstCase": "最差情况",
   "arbi.vitus.scenario.unlucky": "运气不佳",
   "arbi.vitus.scenario.belowAvg": "低于平均",

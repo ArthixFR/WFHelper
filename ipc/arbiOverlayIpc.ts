@@ -89,10 +89,21 @@ function hideArbiSummary(): void {
   arbiSummaryWindowsController.hideOverlayWindow();
 }
 
+/** Run the summary overlay last showed; its later updates repaint it in place. */
+let shownRunId: string | null = null;
+
+/** Repaints the summary when it still shows this run, without restarting its auto-hide. */
+export function refreshArbiSummary(run: ArbiRunRecord): void {
+  if (run.id !== shownRunId || !arbiSummaryWindowsController.isOverlayWindowVisible()) return;
+  const payload = buildArbiSummaryPayload(run);
+  if (payload) arbiSummaryWindowsController.sendOverlayEvent(ARBI_SUMMARY_DATA, payload);
+}
+
 export function maybeShowArbiSummary(run: ArbiRunRecord): void {
   if (!isArbiSummaryOverlayEnabled(ctx.overlaySettings)) return;
   const payload = buildArbiSummaryPayload(run);
   if (!payload) return;
+  shownRunId = run.id;
 
   log.info(
     `[ArbiSummary] showing overlay for ${payload.id} (${payload.node}, ${payload.rotations} rotations)`,

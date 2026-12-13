@@ -217,6 +217,7 @@
   "arbi.vitus.top": "{level} (Top {pct}%)",
   "arbi.vitus.bottom": "{level} (Bottom {pct}%)",
   "arbi.vitus.enterAmount": "Enter your vitus amount to see the luck rating",
+  "arbi.vitus.fromTracking": "Filled in from mission tracking. Type another amount to replace it.",
   "arbi.vitus.scenario.worstCase": "Worst Case",
   "arbi.vitus.scenario.unlucky": "Unlucky",
   "arbi.vitus.scenario.belowAvg": "Below Avg",

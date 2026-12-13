@@ -227,6 +227,7 @@
   "arbi.vitus.top": "{level} (Top {pct}%)",
   "arbi.vitus.bottom": "{level} (Untere {pct}%)",
   "arbi.vitus.enterAmount": "Gib deine Vitus-Menge ein, um die Glücksbewertung zu sehen",
+  "arbi.vitus.fromTracking": "Aus der Missionsverfolgung übernommen. Gib eine andere Menge ein, um sie zu ersetzen.",
   "arbi.vitus.scenario.worstCase": "Schlimmster Fall",
   "arbi.vitus.scenario.unlucky": "Pechvogel",
   "arbi.vitus.scenario.belowAvg": "Unterdurchschnitt",

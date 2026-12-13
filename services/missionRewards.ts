@@ -65,6 +65,8 @@ interface MissionRewardsDeps {
   currentInventory: () => unknown;
   readGameInventory: () => Promise<GameInventoryRead>;
   onChange: () => void;
+  /** A mission's rewards were just recorded. */
+  onSummary?: (summary: MissionRewardSummary) => void;
 }
 
 interface PendingBatch {
@@ -294,7 +296,7 @@ function recordSummary(
 ): void {
   const delta = diffInventorySnapshots(before, after);
   const readAt = Date.now();
-  appendSummary({
+  const summary: MissionRewardSummary = {
     id: `${batch.endedAt}-${readAt}`,
     endedAt: batch.endedAt,
     readAt,
@@ -305,7 +307,9 @@ function recordSummary(
     credits: delta.credits,
     endo: delta.endo,
     ...(baselineAt === null ? {} : { baselineAt }),
-  });
+  };
+  appendSummary(summary);
+  deps?.onSummary?.(summary);
   const total = delta.items.reduce((sum, item) => sum + item.count, 0);
   log.info(
     `[MissionRewards] ${batch.count} mission(s) from the ${source}: ${delta.items.length} item ` +

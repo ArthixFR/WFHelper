@@ -21,6 +21,14 @@ import { loadRegionTranslation, nodeLabel } from "../services/regionNames";
 
 let unsubscribeLines: (() => void) | null = null;
 let unsubscribeInventory: (() => void) | null = null;
+let summaryListener: ((summary: MissionRewardSummary) => void) | null = null;
+
+/** Called with each mission's rewards as they are recorded. */
+export function setSummaryListener(
+  listener: ((summary: MissionRewardSummary) => void) | null,
+): void {
+  summaryListener = listener;
+}
 
 function withNodeLabels(summaries: MissionRewardSummary[]): MissionRewardSummaryView[] {
   const translation = summaries.some((summary) => summary.node) ? loadRegionTranslation() : null;
@@ -99,6 +107,7 @@ export function register(): void {
     currentInventory: () => ctx.currentInventoryData,
     readGameInventory: () => readGameInventory(),
     onChange: () => broadcastToRenderers(MISSION_REWARDS_UPDATED, buildPayload()),
+    onSummary: (summary) => summaryListener?.(summary),
   });
   missionRewards.setTrackingEnabled(ctx.overlaySettings.missionTrackingEnabled === true);
   unsubscribeLines?.();

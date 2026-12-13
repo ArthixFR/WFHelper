@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { MissionRewardSummary } from "../../config/shared/missionRewardsTypes";
 import type { GameInventoryRead } from "../../services/gameMemoryInventory";
 
 let tmpDir = "";
@@ -48,6 +49,7 @@ const ARBI_FIXTURES = path.join(__dirname, "..", "fixtures", "arbi");
 interface Harness {
   readGameInventory: ReturnType<typeof vi.fn<() => Promise<GameInventoryRead>>>;
   onChange: ReturnType<typeof vi.fn<() => void>>;
+  onSummary: ReturnType<typeof vi.fn<(summary: MissionRewardSummary) => void>>;
   setCurrent(value: unknown): void;
   setMemory(value: GameInventoryRead): void;
 }
@@ -71,12 +73,14 @@ async function setup({
     return memory;
   });
   const onChange = vi.fn<() => void>();
-  missionRewards.init({ currentInventory: () => loaded, readGameInventory, onChange });
+  const onSummary = vi.fn<(summary: MissionRewardSummary) => void>();
+  missionRewards.init({ currentInventory: () => loaded, readGameInventory, onChange, onSummary });
   missionRewards.setTrackingEnabled(tracking);
   await vi.advanceTimersByTimeAsync(0);
   return {
     readGameInventory,
     onChange,
+    onSummary,
     setCurrent: (value) => (loaded = value),
     setMemory: (value) => (memory = value),
   };
@@ -151,6 +155,8 @@ describe("mission reward reads from game memory", () => {
     });
     expect(missionRewards.getStatus()).toEqual({ phase: "idle", pendingMissions: 0 });
     expect(fs.existsSync(path.join(tmpDir, "mission-history.json"))).toBe(true);
+    expect(h.onSummary).toHaveBeenCalledTimes(1);
+    expect(h.onSummary).toHaveBeenCalledWith(summary);
   });
 
   it("retries once a second after an empty read, before the copy leaves memory", async () => {

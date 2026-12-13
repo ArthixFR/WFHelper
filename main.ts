@@ -62,6 +62,8 @@ import * as windowSecurity from "./services/windowSecurity";
 
 const log = withScope("Main");
 
+/** Recorded missions checked at startup for arbitration runs still missing Vitus. */
+const ARBI_VITUS_BACKFILL_SUMMARIES = 500;
 const MAIN_WINDOW_ENTRY_FILE = path.join(app.getAppPath(), "renderer", "dist", "index.html");
 const OVERLAY_EDITOR_FRAME_URLS = new Set(
   OVERLAY_LAYOUT_KINDS.map((kind) => overlayPreviewUrl(app.getAppPath(), kind)),
@@ -139,6 +141,8 @@ import {
 } from "./config/shared/ipcChannels";
 import * as statsTracker from "./services/statsTracker";
 import * as arbiRunTracker from "./services/arbiRunTracker";
+import { recentSummaries } from "./services/missionRewardsHistory";
+import { MISSION_REWARDS_RECENT_LIMIT } from "./config/shared/missionRewardsTypes";
 import * as ptRunTracker from "./services/profitTakerTracker";
 import { setOcrDebugDumpsEnabled } from "./services/rewardScanDebug";
 import * as arbiIpc from "./ipc/arbiIpc";
@@ -547,6 +551,15 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
   popoutIpc.register();
   inventorySelectionIpc.register();
   missionRewardsIpc.register();
+  // Arbitration runs take their Vitus from mission tracking: rewards read after the
+  // run was saved here, those read before it when it saves, and past ones at start.
+  missionRewardsIpc.setSummaryListener((summary) => {
+    for (const run of arbiRunTracker.applyTrackedVitus([summary])) {
+      popoutIpc.broadcastToRenderers(ARBI_RUN_SAVED, run);
+      arbiOverlayIpc.refreshArbiSummary(run);
+    }
+  });
+  arbiRunTracker.applyTrackedVitus(recentSummaries(ARBI_VITUS_BACKFILL_SUMMARIES));
 
   const attachInventoryAfterHelperRun = (ok: boolean) => {
     if (!ok || ctx.currentInventoryPath || inventoryIpc.getInventorySource() !== "helper") return;
@@ -705,6 +718,8 @@ function initGameMonitoring(profileStage: ProfileStage): void {
     onRivenChatView: () => rivenOverlayIpc.onRivenChatView(),
     onRivenWeaponPath: (weaponPath: string) => rivenOverlayIpc.onRivenWeaponPath(weaponPath),
     onArbiRunSaved: (run) => {
+      // Fills the record in place, so the broadcast and summary already carry it.
+      arbiRunTracker.applyTrackedVitus(recentSummaries(MISSION_REWARDS_RECENT_LIMIT));
       popoutIpc.broadcastToRenderers(ARBI_RUN_SAVED, run);
       arbiOverlayIpc.maybeShowArbiSummary(run);
     },

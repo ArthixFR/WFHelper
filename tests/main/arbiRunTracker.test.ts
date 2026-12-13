@@ -357,6 +357,82 @@ describe("arbiRunTracker", () => {
     expect(tracker.deleteRun(run.id)).toBe(false);
   });
 
+  it("fills Vitus from mission tracking only where none was entered", async () => {
+    const endedAt = new Date("2026-11-20T21:30:00").getTime();
+    const base = {
+      startedAt: endedAt - 1_800_000,
+      endedAt,
+      missionName: "Arbitration: Casta Defense (Ceres)",
+      node: "Casta Defense (Ceres)",
+      missionType: "defense",
+      missionTypeRaw: "MT_DEFENSE",
+      solNode: "SolNode131",
+      durationSec: 1_800,
+      rotations: 10,
+      drones: 120,
+      totalEnemies: 2_400,
+      vitusActual: null,
+      logFile: null,
+      logSizeBytes: 0,
+      endReason: "mission-end",
+      source: "live",
+      stats: null,
+    };
+    fs.writeFileSync(
+      path.join(tmpDir, "arbi-runs.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        runs: [
+          { ...base, id: "2026-11-20_21-00-00" },
+          {
+            ...base,
+            id: "2026-11-19_21-00-00",
+            startedAt: base.startedAt - 86_400_000,
+            endedAt: endedAt - 86_400_000,
+            vitusActual: 50,
+          },
+        ],
+      }),
+    );
+    const rewards = (at: number, vitus: number) => ({
+      id: `${at}-1`,
+      endedAt: at + 3_000,
+      readAt: at + 6_000,
+      missionCount: 1,
+      missionType: "MT_DEFENSE",
+      node: "SolNode131_EliteAlert",
+      items: [{ uniqueName: "/Lotus/Types/Items/MiscItems/Elitium", count: vitus }],
+      credits: 0,
+      endo: 0,
+    });
+
+    const tracker = await freshTracker();
+    const changed = tracker.applyTrackedVitus([
+      rewards(endedAt, 37),
+      rewards(endedAt - 86_400_000, 41),
+    ]);
+    expect(changed.map((r) => r.id)).toEqual(["2026-11-20_21-00-00"]);
+    const byId = new Map(tracker.getRuns().map((r) => [r.id, r]));
+    expect(byId.get("2026-11-20_21-00-00")).toMatchObject({
+      vitusActual: 37,
+      vitusSource: "mission-rewards",
+    });
+    // A manual entry stays.
+    expect(byId.get("2026-11-19_21-00-00")?.vitusActual).toBe(50);
+    expect(byId.get("2026-11-19_21-00-00")?.vitusSource).toBeUndefined();
+
+    const persisted = JSON.parse(fs.readFileSync(path.join(tmpDir, "arbi-runs.json"), "utf-8"));
+    expect(persisted.runs.find((r: ArbiRunRecord) => r.id === "2026-11-20_21-00-00")).toMatchObject(
+      { vitusActual: 37, vitusSource: "mission-rewards" },
+    );
+
+    // Already filled, so a second pass changes nothing; a manual edit takes over.
+    expect(tracker.applyTrackedVitus([rewards(endedAt, 99)])).toEqual([]);
+    const edited = tracker.setRunVitus("2026-11-20_21-00-00", 40);
+    expect(edited?.vitusActual).toBe(40);
+    expect(edited?.vitusSource).toBeUndefined();
+  });
+
   it("sets, normalizes, and clears run tags; persists across reload", async () => {
     const tracker = await freshTracker();
     const saved = waitForRun(tracker);

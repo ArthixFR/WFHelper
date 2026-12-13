@@ -113,6 +113,8 @@ export interface ArbiRunRecord {
   drones: number;
   totalEnemies: number;
   vitusActual: number | null;
+  /** Set when vitusActual came from mission tracking; absent for a manual entry. */
+  vitusSource?: "mission-rewards";
   /** Filename within arbi-logs/, null once the raw log is deleted. */
   logFile: string | null;
   logSizeBytes: number;
