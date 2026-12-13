@@ -1,4 +1,5 @@
-﻿import { aggregateComponentOwnership } from "../../../config/shared/componentOwnership.js";
+import type { SyndicateMeta } from "../../../config/shared/syndicateTypes.js";
+import { aggregateComponentOwnership } from "../../../config/shared/componentOwnership.js";
 import { storeItemPath } from "../../../config/shared/itemPath.js";
 import { nextRotationAt } from "../../../config/shared/syndicateVendorRotation.js";
 import type {
@@ -15,6 +16,7 @@ import type { RawInventoryData, RawInventoryEntry } from "../../types/inventory.
 import { nextDailyResetUtc } from "../format.js";
 import { en, type MessageKey } from "../../i18n/en.js";
 import { alignedPoolStrip, buildSyndicateCard, displayRankTitle } from "./overview.js";
+import { planSteps, syndicateStatus } from "./rankup.js";
 
 export type DetailSection = "overview" | "ranks" | "offerings" | "vendor";
 
@@ -32,6 +34,64 @@ export function detailSections(
   if (entry.offerings.length) sections.push("offerings");
   if (vendors.some((vendor) => vendor.syndicateTag === entry.tag)) sections.push("vendor");
   return sections;
+}
+
+export function rankLadder(
+  entry: SyndicateWikiEntry,
+  meta: SyndicateMeta | undefined,
+  inv: RawInventoryData | null,
+  goal: number | undefined,
+) {
+  const ranks = [...entry.ranks];
+  if (entry.kind === "aligned" && !ranks.some((rank) => rank.level === 0)) {
+    ranks.push({
+      level: 0,
+      title: "",
+      minStanding: null,
+      maxStanding: null,
+      perks: null,
+      sigilUrl: null,
+      sigilFallbackUrl: null,
+    });
+    ranks.sort((a, b) => a.level - b.level);
+  }
+
+  const status = meta && inv ? syndicateStatus(inv, meta) : null;
+  const floor = Math.min(0, ranks[0]?.level ?? 0);
+  // Price already reached ranks from the bottom of the ladder, including
+  // the sacrifices for leaving negative ranks. Keep the player's actual
+  // standing and initiation status for the steps still ahead.
+  const history =
+    meta && floor < (status?.level ?? 0)
+      ? planSteps(
+          {
+            Affiliations: [{ Tag: meta.tag, Title: floor, Initiated: status?.initiated ?? false }],
+          },
+          meta,
+          status?.level ?? 0,
+        )
+      : [];
+  const future = meta ? planSteps(inv, meta, ranks[ranks.length - 1]?.level ?? 0) : [];
+
+  return ranks.map((rank, index) => {
+    const { level, minStanding, maxStanding } = rank;
+    // Positive ranks cost the previous band's width. Neutral starts at
+    // zero for display. Negative bands run up to zero from below.
+    const start = level < 0 ? maxStanding : level === 1 ? 0 : ranks[index - 1]?.minStanding;
+    const threshold =
+      entry.kind === "milestone" || level === 0 || minStanding === null || start == null
+        ? null
+        : minStanding - start;
+    const next = future.find((row) => row.level === level);
+    const upcoming = !!next && !!status;
+    return {
+      rank,
+      threshold,
+      step: next ?? history.find((row) => row.level === level),
+      planned: upcoming && goal != null && level <= goal,
+      targetable: upcoming && level > 0,
+    };
+  });
 }
 
 interface OfferingFilters {

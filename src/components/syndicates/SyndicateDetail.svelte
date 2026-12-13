@@ -12,7 +12,7 @@
   import HeaderTabs from "../HeaderTabs.svelte";
   import DetailHeader from "./DetailHeader.svelte";
   import DetailOverview from "./DetailOverview.svelte";
-  import SyndicatePlanner from "./SyndicatePlanner.svelte";
+  import DetailRanks from "./DetailRanks.svelte";
 
   let {
     card,
@@ -150,7 +150,7 @@
     {#if section === "overview"}
       <DetailOverview {entry} {card} {daily} {resetIn} />
     {:else if section === "ranks"}
-      <SyndicatePlanner tag={card.tag} />
+      <DetailRanks {entry} {card} />
     {:else}
       <h3>{tabs.find((tab) => tab.key === section)?.label}</h3>
     {/if}

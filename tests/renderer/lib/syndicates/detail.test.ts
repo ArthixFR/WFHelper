@@ -16,6 +16,7 @@ import {
   isOwned,
   offeringTypeCounts,
   ownedCount,
+  rankLadder,
   tradeInRows,
   tradeInTotal,
   vendorGroupTiming,
@@ -292,4 +293,82 @@ it("maps the six daily affiliation tags to their allied, opposed and enemy tags"
   }
   expect(alignmentOf(library.tag)).toBeNull();
   expect(alignmentOf("constructor")).toBeNull();
+});
+
+describe("rank ladder", () => {
+  const meta = SYNDICATE_RANKS.find((row) => row.tag === "ArbitersSyndicate")!;
+  const aligned: SyndicateWikiEntry = {
+    ...library,
+    kind: "aligned",
+    tag: meta.tag,
+    ranks: meta.titles.map(({ level, name, minStanding, maxStanding }) => ({
+      level,
+      title: name,
+      minStanding,
+      maxStanding,
+      perks: null,
+      sigilUrl: null,
+      sigilFallbackUrl: null,
+    })),
+  };
+  it("shows band widths and recovery costs even in wiki mode", () => {
+    const rows = rankLadder(aligned, meta, null, 3);
+    expect(rows.map((row) => row.rank.level)).toEqual([-2, -1, 0, 1, 2, 3, 4, 5]);
+    expect(rows.map((row) => row.threshold)).toEqual([
+      -44000,
+      -22000,
+      null,
+      5000,
+      22000,
+      44000,
+      70000,
+      99000,
+    ]);
+    expect(rows[2].step?.items).toEqual(meta.titles.find((t) => t.level === -1)?.sacrifice?.items);
+    expect(rows[3].step?.initiation).toBe(true);
+    expect(rows.some((row) => row.planned || row.targetable)).toBe(false);
+  });
+  it("marks only the selected steps, including recovery through Neutral", () => {
+    const inv = { Affiliations: [{ Tag: meta.tag, Title: -2, Standing: -71000, Initiated: true }] };
+    const rows = rankLadder(aligned, meta, inv, 2);
+    expect(rows.filter((row) => row.planned).map((row) => row.rank.level)).toEqual([-1, 0, 1, 2]);
+    expect(rows.filter((row) => row.targetable).map((row) => row.rank.level)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+    expect(rows[3].step?.initiation).toBe(false);
+  });
+  it("allows targets before joining and hides them at max rank", () => {
+    const first = rankLadder(aligned, meta, {}, undefined);
+    expect(first.some((row) => row.planned)).toBe(false);
+    expect(first[3].targetable).toBe(true);
+    const max = rankLadder(aligned, meta, { Affiliations: [{ Tag: meta.tag, Title: 5 }] }, 5);
+    expect(max.some((row) => row.planned || row.targetable)).toBe(false);
+  });
+  it("keeps the full threshold separate from what the player still needs", () => {
+    const cetus = SYNDICATE_RANKS.find((row) => row.tag === "CetusSyndicate")!;
+    const entry: SyndicateWikiEntry = {
+      ...aligned,
+      tag: cetus.tag,
+      kind: "openWorld",
+      ranks: aligned.ranks.filter((rank) => rank.level > 0),
+    };
+    const inv = { Affiliations: [{ Tag: cetus.tag, Title: 4, Standing: 200000 }] };
+    const rows = rankLadder(entry, cetus, inv, 5);
+    expect(rows).toHaveLength(5);
+    expect(rows[0].step?.credits).toBeGreaterThan(0);
+    expect(rows[4]).toMatchObject({
+      threshold: 99000,
+      planned: true,
+      step: { standingNeeded: 40000 },
+    });
+  });
+  it("omits milestone thresholds and leaves Simaris rankless", () => {
+    const milestone = { ...kahl, ranks: [{ ...aligned.ranks[2], minStanding: 0, maxStanding: 1 }] };
+    expect(rankLadder(milestone, undefined, {}, undefined)[0]).toMatchObject({
+      threshold: null,
+      targetable: false,
+      step: undefined,
+    });
+    expect(rankLadder(library, undefined, null, undefined)).toEqual([]);
+  });
 });
