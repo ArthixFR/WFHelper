@@ -12,14 +12,14 @@ import type {
 } from "./endlessRotationParser";
 
 /** WFCD keeps every arbitration's rewards in one table, whatever the node. */
-export const ARBITRATION_TABLE_PLACE = "Arbitrations";
+const ARBITRATION_TABLE_PLACE = "Arbitrations";
 const MAX_REWARDS_ONE_SECTION = 24;
 const MAX_REWARDS_PER_SECTION = 10;
 const ROTATIONS: readonly DropRotation[] = ["A", "B", "C"];
 /** Round 1 of a disruption pays A for 1-3 conduits and B for all four. */
 const DISRUPTION_FIRST_ROUND: readonly DropRotation[] = ["A", "A", "A", "B"];
 
-export interface LootRotationReward {
+interface LootRotationReward {
   /** English name: the key for the price lookup and every link. */
   item: string;
   /** The game-language name, when the game language changes it. */
@@ -31,7 +31,7 @@ export interface LootRotationReward {
   price: number | null;
 }
 
-export interface LootSection {
+interface LootSection {
   /** null for a mission that pays one reward from a single table. */
   rotation: DropRotation | null;
   rewards: LootRotationReward[];
@@ -87,7 +87,7 @@ export function tableCandidates(
   return out;
 }
 
-export interface PayloadDeps {
+interface PayloadDeps {
   /** "Mot (Void)" for "SolNode409", or null when the id is unknown. */
   regionLabel: (nodeId: string) => string | null;
   /** WFM slug for a tradable item name, else null. */

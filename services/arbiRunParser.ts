@@ -25,7 +25,7 @@ const AGENT_EXCLUDE =
 const DRONE = /OnAgentCreated.*?CorpusEliteShieldDroneAgent/;
 export const DEFENSE_REWARD = /Sys \[Info\]: Created \/Lotus\/Interface\/DefenseReward\.swf/;
 // Survival rotations pop their own reward UI every 5 minutes.
-export const SURVIVAL_REWARD = /Sys \[Info\]: Created \/Lotus\/Interface\/SurvivalReward\.swf/;
+const SURVIVAL_REWARD = /Sys \[Info\]: Created \/Lotus\/Interface\/SurvivalReward\.swf/;
 const MONITORED_TICKING = /AI \[Info\]: .*?MonitoredTicking (\d+)/;
 const WAVE_START_UNPAUSE = /WaveDefend\.lua: Starting wave (\d+)/;
 export const DEFENSE_WAVE = /WaveDefend\.lua: Defense wave: (\d+)/;

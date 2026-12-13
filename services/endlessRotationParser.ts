@@ -27,7 +27,7 @@ export type MissionKind =
   | "disruption"
   | "other";
 
-export type RewardRotation = "A" | "B" | "C";
+type RewardRotation = "A" | "B" | "C";
 
 /** Endless modes pay out A, A, B, C, then the cycle starts over. */
 const ROTATION_CYCLE: readonly RewardRotation[] = ["A", "A", "B", "C"];
@@ -159,7 +159,7 @@ export function disruptionRotation(round: number, conduits: number): RewardRotat
   return row[Math.min(Math.max(conduits, 1), 4) - 1];
 }
 
-export function missionKindFromRaw(mt: string): MissionKind {
+function missionKindFromRaw(mt: string): MissionKind {
   return MISSION_KIND_BY_MT[mt] ?? "other";
 }
 

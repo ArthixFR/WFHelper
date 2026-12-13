@@ -36,7 +36,7 @@ export const RIVEN_SIMILAR_ROLL_WEIGHTS = ["presence", "moderate", "strong"] as 
 export type RivenSimilarRollWeight = (typeof RIVEN_SIMILAR_ROLL_WEIGHTS)[number];
 /** Lowest match a partial listing needs to show under "Similar on WFM". */
 export const RIVEN_SIMILAR_MIN_MATCH_OPTIONS = [30, 50, 70] as const;
-export type RivenSimilarMinMatch = (typeof RIVEN_SIMILAR_MIN_MATCH_OPTIONS)[number];
+type RivenSimilarMinMatch = (typeof RIVEN_SIMILAR_MIN_MATCH_OPTIONS)[number];
 
 /** The trade toast has a fixed size: it keeps a saved position but never a scale. */
 export function isScalableOverlayWindow(key: OverlayWindowKey): boolean {
@@ -246,8 +246,8 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
 });
 
 /** Shortest and longest cap on the reward card; below the floor nobody can read it. */
-export const REWARD_OVERLAY_SECONDS_MIN = 5;
-export const REWARD_OVERLAY_SECONDS_MAX = 60;
+const REWARD_OVERLAY_SECONDS_MIN = 5;
+const REWARD_OVERLAY_SECONDS_MAX = 60;
 
 /** 0 (until the screen closes) or a whole number of seconds within the bounds. */
 export function normalizeRewardOverlaySeconds(value: unknown): number {
@@ -258,7 +258,7 @@ export function normalizeRewardOverlaySeconds(value: unknown): number {
   );
 }
 
-export const LOOT_ROTATION_SECONDS_MIN = 5;
+const LOOT_ROTATION_SECONDS_MIN = 5;
 // A survival rotation lasts five minutes, so a card can stay up until the next one.
 export const LOOT_ROTATION_SECONDS_MAX = 300;
 

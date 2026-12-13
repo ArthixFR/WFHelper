@@ -1,5 +1,5 @@
 /** The slice of the overlay windows controller the presenter drives. */
-export interface AppOverlayWindows {
+interface AppOverlayWindows {
   createOverlayWindow(): void;
   showOverlayWindowInactive(): void;
   hideOverlayWindow(): void;
