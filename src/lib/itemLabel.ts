@@ -7,3 +7,15 @@ export function itemLabel(
   if (!item) return "";
   return item.displayName || item.name || "";
 }
+
+// One shared collator: localeCompare builds a fresh one per call, which
+// dominates sorts over thousands of rows.
+const LABEL_COLLATOR = new Intl.Collator();
+
+/** Orders rows by the label the user sees, not the English join key. */
+export function compareItemLabels(
+  a: { name?: string | null; displayName?: string | null },
+  b: { name?: string | null; displayName?: string | null },
+): number {
+  return LABEL_COLLATOR.compare(itemLabel(a), itemLabel(b));
+}

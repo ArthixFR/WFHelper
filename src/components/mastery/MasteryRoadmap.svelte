@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { itemLabel } from "../../lib/itemLabel.js";
+  import { compareItemLabels, itemLabel } from "../../lib/itemLabel.js";
   import HeaderTabs from "../HeaderTabs.svelte";
   import ItemImage from "../ItemImage.svelte";
   import SearchBox from "../SearchBox.svelte";
@@ -72,12 +72,12 @@
     })
     .sort((a, b) => {
       if (sort === "xp") {
-        return b.masteryXpRemaining - a.masteryXpRemaining || a.name.localeCompare(b.name);
+        return b.masteryXpRemaining - a.masteryXpRemaining || compareItemLabels(a, b);
       }
       if (sort === "price") {
         return (
           (a.estimatedCost ?? Number.POSITIVE_INFINITY) -
-            (b.estimatedCost ?? Number.POSITIVE_INFINITY) || a.name.localeCompare(b.name)
+            (b.estimatedCost ?? Number.POSITIVE_INFINITY) || compareItemLabels(a, b)
         );
       }
       return 0;

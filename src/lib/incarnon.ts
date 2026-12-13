@@ -1,3 +1,4 @@
+import { compareItemLabels } from "./itemLabel.js";
 import type { ItemDbEntry, RawInventoryData } from "../types/inventory.js";
 import type { Translator } from "./i18n.js";
 import {
@@ -156,7 +157,7 @@ function compareWeapons(a: IncarnonWeapon, b: IncarnonWeapon): number {
   const slotA = a.slot ? SLOT_ORDER[a.slot] : 3;
   const slotB = b.slot ? SLOT_ORDER[b.slot] : 3;
   if (slotA !== slotB) return slotA - slotB;
-  return a.name.localeCompare(b.name);
+  return compareItemLabels(a, b);
 }
 
 /** Genesis weapons come from item DB adapters plus the Circuit rotation; native ones

@@ -1,3 +1,4 @@
+import { compareItemLabels } from "./itemLabel.js";
 import { fallbackNameFromUniqueName } from "../../config/shared/displayName.js";
 import type {
   MissionRewardsFailure,
@@ -82,7 +83,7 @@ export function buildRewardRows(
       (a, b) =>
         (b.platinum ?? -1) - (a.platinum ?? -1) ||
         (b.ducats ?? -1) - (a.ducats ?? -1) ||
-        a.name.localeCompare(b.name),
+        compareItemLabels(a, b),
     );
 }
 

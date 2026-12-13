@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { itemLabel } from "../../../src/lib/itemLabel";
+import { compareItemLabels, itemLabel } from "../../../src/lib/itemLabel";
 
 describe("itemLabel", () => {
   it("prefers the localized name and falls back to English", () => {
@@ -13,5 +13,21 @@ describe("itemLabel", () => {
     expect(itemLabel(undefined)).toBe("");
     expect(itemLabel({})).toBe("");
     expect(itemLabel({ name: "", displayName: "" })).toBe("");
+  });
+});
+
+describe("compareItemLabels", () => {
+  it("orders by the localized label the list shows, not the English name", () => {
+    const rows = [
+      { name: "Serration", displayName: "Einkerbung" },
+      { name: "Hornet Strike", displayName: "Hornissenstich" },
+      { name: "Vitality" },
+    ];
+
+    expect([...rows].sort(compareItemLabels).map(itemLabel)).toEqual([
+      "Einkerbung",
+      "Hornissenstich",
+      "Vitality",
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { locale, tr as t, type MessageKey } from "../../lib/i18n.js";
-  import { itemLabel } from "../../lib/itemLabel.js";
+  import { compareItemLabels, itemLabel } from "../../lib/itemLabel.js";
   import { activeWindow } from "../../lib/format.js";
   import { clockStore } from "../../lib/timers.js";
   import { HUB_NODE } from "../../../config/shared/relayNames.js";
@@ -90,10 +90,7 @@
           .toLocaleLowerCase($locale)
           .includes(search.trim().toLocaleLowerCase($locale));
       })
-      .sort(
-        (a, b) =>
-          Number(b.available) - Number(a.available) || a.name.localeCompare(b.name, $locale),
-      ),
+      .sort((a, b) => Number(b.available) - Number(a.available) || compareItemLabels(a, b)),
   );
   const shown = $derived(filtered.slice(0, limit));
   const wishCount = $derived(catalog.reduce((total, row) => total + row.quantity, 0));

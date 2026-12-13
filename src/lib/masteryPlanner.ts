@@ -1,3 +1,4 @@
+import { compareItemLabels } from "./itemLabel.js";
 import {
   componentUniqueNameAliases,
   ownedComponentCount,
@@ -210,9 +211,7 @@ function planPin(
       missing: Math.max(0, tally.needed - owned),
     };
   });
-  resources.sort(
-    (a, b) => b.missing - a.missing || b.needed - a.needed || a.name.localeCompare(b.name),
-  );
+  resources.sort((a, b) => b.missing - a.missing || b.needed - a.needed || compareItemLabels(a, b));
 
   const satisfied =
     components.filter((comp) => comp.missing === 0 && plannerPartState(comp) !== "blueprint")
@@ -263,9 +262,7 @@ export function buildMasteryPlan(
     ...row,
     missing: Math.max(0, row.needed - row.owned),
   }));
-  totalRows.sort(
-    (a, b) => b.missing - a.missing || b.needed - a.needed || a.name.localeCompare(b.name),
-  );
+  totalRows.sort((a, b) => b.missing - a.missing || b.needed - a.needed || compareItemLabels(a, b));
 
   return { items, totals: totalRows, totalCredits, craftableCount };
 }

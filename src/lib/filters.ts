@@ -1,4 +1,5 @@
 import type { MessageKey } from "./i18n.js";
+import { compareItemLabels } from "./itemLabel.js";
 import type {
   FilterControlId,
   FilterScope,
@@ -288,14 +289,14 @@ export function compareSharedFilterSort<T extends FilterableItem>(
   const direction = filters.sortDirection === "asc" ? 1 : -1;
 
   if (filters.sortBy === "name") {
-    return direction * compareNames(a.name, b.name);
+    return direction * compareItemLabels(a, b);
   }
 
   const aMetric = toMetric(a, filters.sortBy);
   const bMetric = toMetric(b, filters.sortBy);
   const numeric = compareNullableNumber(aMetric, bMetric, direction);
   if (numeric !== 0) return numeric;
-  return compareNames(a.name, b.name);
+  return compareItemLabels(a, b);
 }
 
 export function applySharedFiltersAndSort<T extends FilterableItem>(

@@ -1,3 +1,4 @@
+import { compareItemLabels } from "./itemLabel.js";
 import {
   componentUniqueNameAliases,
   ownedComponentCount,
@@ -479,7 +480,7 @@ function findUsedFor(
     });
   }
 
-  matches.sort((a, b) => a.name.localeCompare(b.name));
+  matches.sort((a, b) => compareItemLabels(a, b));
   return matches;
 }
 
