@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
+import { app } from "electron";
 import WebSocket, { type RawData } from "ws";
+import { getWfmClearanceHeaders } from "./wfmClient";
 
 const WFM_WS_URL = "wss://ws.warframe.market/socket";
 const WFM_WS_PROTOCOL = "wfm";
@@ -7,14 +9,26 @@ const WFM_WS_ORIGIN = "https://warframe.market";
 export const WFM_WS_TIMEOUT_MS = 15_000;
 const WFM_WS_MAX_PAYLOAD_BYTES = 1024 * 1024;
 
+function buildWfmWsUserAgent(): string {
+  return `WFHelper/${app.getVersion()}`;
+}
+
 function generateWfmWsId(): string {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
   return Array.from(crypto.randomBytes(11), (b) => chars[b % chars.length]).join("");
 }
 
-export function createWfmWebSocket(options: { handshakeTimeout?: number } = {}): WebSocket {
+export function createWfmWebSocket(
+  options: { handshakeTimeout?: number; headers?: Record<string, string> } = {},
+): WebSocket {
   return new WebSocket(WFM_WS_URL, WFM_WS_PROTOCOL, {
     origin: WFM_WS_ORIGIN,
+    // A Cloudflare clearance cookie only passes with the User-Agent that earned it.
+    headers: {
+      "User-Agent": buildWfmWsUserAgent(),
+      ...getWfmClearanceHeaders(),
+      ...options.headers,
+    },
     handshakeTimeout: options.handshakeTimeout,
     maxPayload: WFM_WS_MAX_PAYLOAD_BYTES,
     perMessageDeflate: false,
