@@ -27,6 +27,7 @@ export const OVERLAY_WINDOW_KEYS = [
   "arbiSummary",
   "tradeNotification",
   "lootRotation",
+  "damageCap",
 ] as const;
 export type OverlayWindowKey = (typeof OVERLAY_WINDOW_KEYS)[number];
 
@@ -111,6 +112,12 @@ export interface OverlaySettings {
   lootRotationStartSeconds: number;
   /** Seconds the card stays up after a rotation; 0 keeps it until the next card. */
   lootRotationRotationSeconds: number;
+  /** Hits past the damage cap, on a card that comes up at each capped hit. */
+  damageCapOverlayEnabled: boolean;
+  /** Seconds the card stays up after the last capped hit; 0 keeps it until the mission ends. */
+  damageCapSeconds: number;
+  /** Keep only the local player's hits; off shows the squad's with their names (host only). */
+  damageCapOnlyMine: boolean;
   arbiTrackingEnabled: boolean;
   /** Read the game's resident inventory after each mission; a missing key is off. */
   missionTrackingEnabled: boolean;
@@ -208,6 +215,10 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   lootRotationOverlayEnabled: true,
   lootRotationStartSeconds: 30,
   lootRotationRotationSeconds: 45,
+  // Off by default: the game logs only part of the capped hits.
+  damageCapOverlayEnabled: false,
+  damageCapSeconds: 20,
+  damageCapOnlyMine: true,
   arbiTrackingEnabled: true,
   missionTrackingEnabled: false,
   autoInventorySyncEnabled: true,
@@ -289,6 +300,10 @@ export const isArbiSummaryOverlayEnabled = (s: OverlayToggleSettings) =>
   isOverlayToggleEnabled(s, "arbiSummaryOverlayEnabled");
 export const isLootRotationOverlayEnabled = (s: OverlayToggleSettings) =>
   isOverlayToggleEnabled(s, "lootRotationOverlayEnabled");
+/** Off unless turned on, unlike the toggles above. */
+export const isDamageCapOverlayEnabled = (
+  s: Partial<Pick<OverlaySettings, "damageCapOverlayEnabled">> | null | undefined,
+) => s?.damageCapOverlayEnabled === true;
 
 /** The mode a reward, planner or riven overlay opens in, and returns to once closed. */
 export function overlaysStartInteractive(

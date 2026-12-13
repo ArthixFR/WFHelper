@@ -16,6 +16,7 @@ interface MainProcessContext {
   tradeNotificationWindow: BrowserWindow | null;
   arbiSummaryWindow: BrowserWindow | null;
   lootRotationWindow: BrowserWindow | null;
+  damageCapWindow: BrowserWindow | null;
   appOverlayWindow: BrowserWindow | null;
   currentInventoryPath: string | null;
   currentInventoryData: InventoryData;
@@ -42,6 +43,7 @@ type PresenceKey =
   | "tradeNotificationWindow"
   | "arbiSummaryWindow"
   | "lootRotationWindow"
+  | "damageCapWindow"
   | "appOverlayWindow"
   | "currentInventoryPath"
   | "watcher";
@@ -61,6 +63,7 @@ const presenceKeys: ReadonlySet<ContextKey> = new Set<PresenceKey>([
   "tradeNotificationWindow",
   "arbiSummaryWindow",
   "lootRotationWindow",
+  "damageCapWindow",
   "appOverlayWindow",
   "currentInventoryPath",
   "watcher",
@@ -81,6 +84,7 @@ const state: MainProcessContext = {
   tradeNotificationWindow: null,
   arbiSummaryWindow: null,
   lootRotationWindow: null,
+  damageCapWindow: null,
   appOverlayWindow: null,
   currentInventoryPath: null,
   currentInventoryData: null,

@@ -49,6 +49,8 @@ function liveWindow(kind: OverlayLayoutKind) {
       return ctx.tradeNotificationWindow;
     case "lootRotation":
       return ctx.lootRotationWindow;
+    case "damageCap":
+      return ctx.damageCapWindow;
   }
 }
 

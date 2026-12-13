@@ -3,6 +3,8 @@
 
   import { MISSION_REWARDS_PAGE_SIZE } from "../../config/shared/missionRewardsTypes.js";
   import HeaderTabs from "../components/HeaderTabs.svelte";
+  import DamageCapHitList from "../components/missions/DamageCapHitList.svelte";
+  import MissionDamageCap from "../components/missions/MissionDamageCap.svelte";
   import MissionMeta from "../components/missions/MissionMeta.svelte";
   import MissionRewardBody from "../components/missions/MissionRewardBody.svelte";
   import MissionRewardList from "../components/missions/MissionRewardList.svelte";
@@ -12,6 +14,7 @@
   import ThemedButton from "../components/ThemedButton.svelte";
   import ThemedPanel from "../components/ThemedPanel.svelte";
   import { CREDITS_ICON_URL, PLATINUM_ICON_URL, STAT_ICON_URLS } from "../lib/assetUrls.js";
+  import { matchDamageCapMissions } from "../lib/damageCap.js";
   import { formatNumber } from "../lib/format.js";
   import { locale, tr, type MessageKey } from "../lib/i18n.js";
   import { getPlatform, invoke, on } from "../lib/ipc.js";
@@ -38,6 +41,7 @@
   import { priceCacheRevision } from "../stores/pricing.js";
   import { relicDb } from "../stores/relics.js";
   import type {
+    DamageCapState,
     MissionRewardSummaryView,
     MissionRewardsPage,
     MissionRewardsQuery,
@@ -63,6 +67,8 @@
   let appliedSearch = $state("");
   let expanded = $state<Record<string, boolean>>({});
   let showPeriodItems = $state(false);
+  let showPeriodCapped = $state(false);
+  let damageCap = $state<DamageCapState | null>(null);
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   const period = $derived($periodStore);
@@ -84,11 +90,26 @@
   const latestRows = $derived(latest ? buildRewardRows(latest.items, sources) : []);
   const periodRows = $derived(page ? buildRewardRows(page.totals.items, sources) : []);
   const periodTotals = $derived(rewardRowTotals(periodRows));
+  // Capped hits come from EE.log, not the inventory read: paired by mission end.
+  const damageCapBySummary = $derived(
+    matchDamageCapMissions(latest ? [latest, ...summaries] : summaries, damageCap?.history ?? []),
+  );
+  const latestDamageCap = $derived(latest ? (damageCapBySummary.get(latest.id) ?? []) : []);
   const entries = $derived(
     summaries.map((summary) => {
       const rows = buildRewardRows(summary.items, sources);
-      return { summary, rows, totals: rewardRowTotals(rows) };
+      const capped = damageCapBySummary.get(summary.id) ?? [];
+      return { summary, rows, totals: rewardRowTotals(rows), capped };
     }),
+  );
+  // Every capped hit of the missions listed below, strongest first.
+  const periodCapped = $derived(
+    entries
+      .flatMap((entry) => {
+        const mission = missionName(entry.summary, $tr("common.unknown"));
+        return entry.capped.flatMap((capped) => capped.hits.map((hit) => ({ hit, mission })));
+      })
+      .sort((a, b) => b.hit.base - a.hit.base),
   );
   const VALUE_CELLS: {
     attr: string;
@@ -191,6 +212,12 @@
   });
 
   onMount(() => on("mission-rewards-updated", () => refresh()));
+  onMount(() => {
+    invoke("getDamageCap")
+      .then((state) => (damageCap = state))
+      .catch((err: unknown) => log.warn("[Missions] damage cap load failed:", err));
+    return on("damage-cap-updated", (state) => (damageCap = state));
+  });
 
   onDestroy(() => {
     if (searchTimer) clearTimeout(searchTimer);
@@ -228,6 +255,14 @@
       ? $tr("missions.itemTypeCountOne", { count: "1" })
       : $tr("missions.itemTypeCount", { count: String(entry.summary.items.length) })}
   </span>
+  {#if entry.capped.length > 0}
+    {@const cappedCount = entry.capped.reduce((sum, mission) => sum + mission.count, 0)}
+    <span class="shrink-0 text-xs tabular-nums text-warning" data-mission-capped-count>
+      {cappedCount === 1
+        ? $tr("missions.damageCap.hitsOne", { count: cappedCount })
+        : $tr("missions.damageCap.hits", { count: cappedCount })}
+    </span>
+  {/if}
   {#each VALUE_CELLS as cell (cell.attr)}
     <span class={cell.className} {...{ [cell.attr]: "" }}>
       {cell.value(entry).toLocaleString($locale)}<img
@@ -302,6 +337,9 @@
             <MissionMeta mission={latest} />
           </div>
           <MissionRewardBody mission={latest} rows={latestRows} />
+          {#if latestDamageCap.length > 0}
+            <MissionDamageCap missions={latestDamageCap} />
+          {/if}
         </ThemedPanel>
       </article>
 
@@ -366,6 +404,25 @@
               <MissionRewardList rows={periodRows} class="max-h-[420px] overflow-y-auto" />
             {/if}
           {/if}
+          {#if periodCapped.length > 0}
+            <button
+              type="button"
+              class="flex cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 text-xs text-text-secondary hover:text-accent"
+              aria-expanded={showPeriodCapped}
+              title={$tr("missions.damageCap.hint")}
+              data-missions-capped-toggle
+              onclick={() => (showPeriodCapped = !showPeriodCapped)}
+            >
+              {@render chevron(showPeriodCapped, false)}
+              {$tr("missions.damageCap.periodToggle", {
+                count: formatNumber(periodCapped.length, $locale),
+              })}
+            </button>
+            {#if showPeriodCapped}
+              <!-- A little room between the text and the scrollbar. -->
+              <DamageCapHitList rows={periodCapped} class="max-h-[420px] overflow-y-auto px-2" />
+            {/if}
+          {/if}
         </ThemedPanel>
       </div>
 
@@ -380,7 +437,8 @@
           {#each entries as entry (entry.summary.id)}
             {@const summary = entry.summary}
             {@const open = expanded[summary.id] === true}
-            {@const expandable = entry.rows.length > 0 || summary.missionCount > 1}
+            {@const expandable =
+              entry.rows.length > 0 || summary.missionCount > 1 || entry.capped.length > 0}
             <li data-mission-entry={summary.id}>
               <ThemedPanel className="flex flex-col">
                 {#if !expandable}
@@ -408,6 +466,9 @@
                     data-mission-detail={summary.id}
                   >
                     <MissionRewardBody mission={summary} rows={entry.rows} variant="entry" />
+                    {#if entry.capped.length > 0}
+                      <MissionDamageCap missions={entry.capped} />
+                    {/if}
                   </div>
                 {/if}
               </ThemedPanel>

@@ -8,6 +8,7 @@ export const OVERLAY_LAYOUT_KINDS = [
   "arbiSummary",
   "tradeNotification",
   "lootRotation",
+  "damageCap",
 ] as const;
 export type OverlayLayoutKind = (typeof OVERLAY_LAYOUT_KINDS)[number];
 export interface OverlayFieldStyle {
@@ -68,6 +69,12 @@ type OverlayFieldLabelKey =
   | "overlayEditor.field.nextRotation"
   | "overlayEditor.field.nextMilestone"
   | "overlayEditor.field.sectionTitle"
+  | "overlayEditor.field.hitCount"
+  | "overlayEditor.field.hitRecord"
+  | "overlayEditor.field.hitDamage"
+  | "overlayEditor.field.hitSource"
+  | "overlayEditor.field.hitPlayer"
+  | "overlayEditor.field.hitType"
   | "overlayEditor.field.dropChance"
   | "common.ducats"
   | "common.foundry"
@@ -200,7 +207,8 @@ export interface OverlayDescriptor {
     | "setup.dummy.rivenRightLabel"
     | "common.arbitrationSummary"
     | "settings.tradeDetectedOverlay"
-    | "overlay.loot.title";
+    | "overlay.loot.title"
+    | "overlay.damageCap.title";
   kind: OverlayLayoutKind;
   canvas: { width: number; height: number };
   fields: readonly string[];
@@ -368,6 +376,12 @@ const fieldLabelKeys = {
   nextMilestone: "overlayEditor.field.nextMilestone",
   sectionTitle: "overlayEditor.field.sectionTitle",
   chance: "overlayEditor.field.dropChance",
+  hitCount: "overlayEditor.field.hitCount",
+  hitRecord: "overlayEditor.field.hitRecord",
+  hitDamage: "overlayEditor.field.hitDamage",
+  hitSource: "overlayEditor.field.hitSource",
+  hitPlayer: "overlayEditor.field.hitPlayer",
+  hitType: "overlayEditor.field.hitType",
 } as const;
 function fieldLabels(fields: readonly string[]): OverlayDescriptor["labels"] {
   const result: OverlayDescriptor["labels"] = {};
@@ -571,6 +585,18 @@ const lootRotationFields = [
   "emptyText",
   "dragHint",
 ] as const;
+const damageCapFields = [
+  "panelLabel",
+  "node",
+  "closeButton",
+  "hitCount",
+  "hitRecord",
+  "hitDamage",
+  "hitSource",
+  "hitPlayer",
+  "hitType",
+  "dragHint",
+] as const;
 const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
   reward: {
     kind: "reward",
@@ -696,6 +722,16 @@ const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
       { value: "disruption", key: "arbi.type.disruption" },
     ],
     defaultSelectedField: "itemName",
+    previewCounts: [1],
+  },
+  damageCap: {
+    kind: "damageCap",
+    titleKey: "overlay.damageCap.title",
+    canvas: { width: 300, height: 300 },
+    fields: damageCapFields,
+    labels: fieldLabels(damageCapFields),
+    variants: [{ value: "summary", key: "overlayEditor.preview.summary" }],
+    defaultSelectedField: "hitDamage",
     previewCounts: [1],
   },
 };

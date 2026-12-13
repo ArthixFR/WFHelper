@@ -185,6 +185,8 @@ import {
   MISSION_REWARDS_GET,
   MISSION_REWARDS_PAGE,
   MISSION_REWARDS_UPDATED,
+  DAMAGE_CAP_GET,
+  DAMAGE_CAP_UPDATED,
 } from "./config/shared/ipcChannels";
 
 // invoke() is typed any; this wrapper pins each call's args+return to its IpcInvokeMap entry so drift fails typecheck.
@@ -413,6 +415,11 @@ try {
     onMissionRewardsUpdated: ipcDataBridge<IpcEventMap["mission-rewards-updated"]>(
       ipcRenderer,
       MISSION_REWARDS_UPDATED,
+    ),
+    getDamageCap: inv<"getDamageCap">(DAMAGE_CAP_GET),
+    onDamageCapUpdated: ipcDataBridge<IpcEventMap["damage-cap-updated"]>(
+      ipcRenderer,
+      DAMAGE_CAP_UPDATED,
     ),
 
     workbenchGetState: inv<"workbenchGetState">(WORKBENCH_GET_STATE),

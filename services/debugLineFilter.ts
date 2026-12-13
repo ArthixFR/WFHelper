@@ -39,6 +39,24 @@ const FILTER_SUBSTRINGS_LOWER = [
   "disruption: total artifacts complete this round",
   "completed defense for artifact",
   "endless mission reward given",
+  // Damage cap card: the six-line block the game writes per hit on a dead enemy.
+  // Only these blocks use these lines, so the volume stays low.
+  "game [info]: damaging dead avatar:",
+  "game [info]: dd.healthdamage=",
+  "game [info]: source: ",
+  "game [info]: source obj type: ",
+  " - dmg pct: ",
+  // A damage number past the cap overflows; logged for living enemies too.
+  "got negative amount damage in process text",
+  "sys [error]: from source ",
+  "sys [info]: to affected entity ",
+  // Who owns each avatar, so a host can tell its own capped hits from the squad's.
+  // A few thousand lines over a whole evening of play.
+  "sys [info]: logged in ",
+  " - new avatar: ",
+  "setting owner player to ",
+  "setting owner avatar to ",
+  "got creator change. oldcreator:",
 ] as const;
 
 // Match eeLogMonitor's picker cooldown because the game repeats these lines.

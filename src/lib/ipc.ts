@@ -109,6 +109,8 @@ const eventApiMap: Record<
     window.api.onMissionRewardsUpdated(
       cb as (payload: IpcEventMap["mission-rewards-updated"]) => void,
     ),
+  "damage-cap-updated": (cb) =>
+    window.api.onDamageCapUpdated(cb as (payload: IpcEventMap["damage-cap-updated"]) => void),
   "warframe-ui-scale-updated": (cb) =>
     window.api.onWarframeUiScaleUpdated(
       cb as (scale: IpcEventMap["warframe-ui-scale-updated"]) => void,

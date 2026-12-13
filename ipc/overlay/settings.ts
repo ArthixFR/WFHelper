@@ -308,6 +308,12 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
         candidate.lootRotationRotationSeconds,
         normalizeLootRotationSeconds(defaults.lootRotationRotationSeconds, 45),
       ),
+      damageCapOverlayEnabled: booleanSetting("damageCapOverlayEnabled"),
+      damageCapSeconds: normalizeLootRotationSeconds(
+        candidate.damageCapSeconds,
+        normalizeLootRotationSeconds(defaults.damageCapSeconds, 20),
+      ),
+      damageCapOnlyMine: booleanSetting("damageCapOnlyMine"),
       arbiTrackingEnabled: booleanSetting("arbiTrackingEnabled"),
       missionTrackingEnabled: booleanSetting("missionTrackingEnabled"),
       autoInventorySyncEnabled: booleanSetting("autoInventorySyncEnabled"),

@@ -1,0 +1,49 @@
+/** Hits past the damage cap, shared by the main process, the overlay and the app. */
+
+/** The int32 ceiling the game clamps a hit to. */
+export const DAMAGE_CAP = 2_147_483_647;
+/** Hits kept per mission; the count and the record still cover every hit. */
+export const DAMAGE_CAP_HITS_PER_MISSION = 50;
+/** Missions with capped hits kept in the history. */
+export const DAMAGE_CAP_HISTORY_LIMIT = 100;
+
+export interface DamageCapHit {
+  /** Epoch ms when the app read the hit. */
+  at: number;
+  /** What the hit would have done without the cap; the cap itself when not exact. */
+  base: number;
+  /** False when the log only showed the hit went past the cap, not by how much. */
+  exact: boolean;
+  /** "explosion", "electricity"…: the damage type key, null when unknown. */
+  damageType: string | null;
+  /** Readable name of what dealt it: a warframe, a weapon, a companion. */
+  sourceLabel: string;
+  /** Unique name of the source item, when the log gave one. */
+  sourceType: string | null;
+  /** Player who dealt it; only the host's log carries other players' hits. */
+  player: string | null;
+  /** True for the local player's hits, false for a teammate's, null when unknown. */
+  mine: boolean | null;
+}
+
+export interface DamageCapMission {
+  id: string;
+  startedAt: number;
+  /** Null while the mission runs. */
+  endedAt: number | null;
+  node: string | null;
+  nodeLabel: string | null;
+  missionName: string | null;
+  /** Every capped hit seen, including those past the kept list. */
+  count: number;
+  /** Highest real damage of the mission. */
+  maxBase: number;
+  /** Newest first, at most DAMAGE_CAP_HITS_PER_MISSION. */
+  hits: DamageCapHit[];
+}
+
+export interface DamageCapState {
+  current: DamageCapMission | null;
+  /** Ended missions with at least one capped hit, newest first. */
+  history: DamageCapMission[];
+}

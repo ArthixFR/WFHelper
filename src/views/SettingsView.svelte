@@ -255,6 +255,7 @@
     { key: "rivenRight", labelKey: "settings.overlayScaleRivenRight" },
     { key: "arbiSummary", labelKey: "settings.overlayScaleArbiSummary" },
     { key: "lootRotation", labelKey: "settings.overlayScaleLootRotation" },
+    { key: "damageCap", labelKey: "settings.overlayScaleDamageCap" },
   ];
   let windowScales: Partial<Record<OverlayWindowKey, number>> = {};
   let rewardEditorOpen = false;
@@ -316,6 +317,9 @@
     "lootRotationOverlayEnabled",
     "lootRotationStartSeconds",
     "lootRotationRotationSeconds",
+    "damageCapOverlayEnabled",
+    "damageCapSeconds",
+    "damageCapOnlyMine",
     "arbiTrackingEnabled",
     "missionTrackingEnabled",
     "autoInventorySyncEnabled",
@@ -376,6 +380,11 @@
       key: "lootRotationOverlayEnabled",
       labelKey: "settings.lootRotationOverlay",
       dataSetting: "lootRotationOverlay",
+    },
+    {
+      key: "damageCapOverlayEnabled",
+      labelKey: "settings.damageCapOverlay",
+      dataSetting: "damageCapOverlay",
     },
   ];
 
@@ -1339,6 +1348,31 @@
                   />
                 </SettingsRow>
               {/each}
+              <SettingsRow
+                label={$tr("settings.damageCapSeconds")}
+                hint={$tr("settings.damageCapSecondsHint")}
+                dataSetting="damage-cap-seconds"
+                inputRow
+              >
+                <input
+                  type="number"
+                  min="0"
+                  max={LOOT_ROTATION_SECONDS_MAX}
+                  step="1"
+                  bind:value={form.damageCapSeconds}
+                  on:change={autoSave}
+                  disabled={!form.damageCapOverlayEnabled}
+                  class="settings-input"
+                />
+              </SettingsRow>
+              <!-- Also filters the Missions tab, so it stays live with the card off. -->
+              <SettingsRow
+                label={$tr("settings.damageCapOnlyMine")}
+                hint={$tr("settings.damageCapOnlyMineHint")}
+                dataSetting="damage-cap-only-mine"
+              >
+                <input type="checkbox" bind:checked={form.damageCapOnlyMine} on:change={autoSave} />
+              </SettingsRow>
             </div>
           </SettingsSection>
 

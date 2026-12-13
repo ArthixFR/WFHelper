@@ -312,6 +312,10 @@ export interface PreloadAPI {
   onMissionRewardsUpdated: (
     callback: (payload: IpcEventMap["mission-rewards-updated"]) => void,
   ) => () => void;
+  getDamageCap: () => Promise<IpcInvokeMap["getDamageCap"]["return"]>;
+  onDamageCapUpdated: (
+    callback: (payload: IpcEventMap["damage-cap-updated"]) => void,
+  ) => () => void;
   workbenchGetState: () => Promise<IpcInvokeMap["workbenchGetState"]["return"]>;
   workbenchPreviewPlan: (
     plan: IpcInvokeMap["workbenchPreviewPlan"]["args"][0],

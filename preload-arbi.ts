@@ -7,6 +7,10 @@ import {
   ARBI_SUMMARY_DATA,
   ARBI_SUMMARY_OPEN_DETAILS,
   ARBI_SUMMARY_READY,
+  DAMAGE_CAP_CLOSE,
+  DAMAGE_CAP_DATA,
+  DAMAGE_CAP_INTERACTION,
+  DAMAGE_CAP_READY,
   LOOT_ROTATION_CLOSE,
   LOOT_ROTATION_DATA,
   LOOT_ROTATION_INTERACTION,
@@ -52,6 +56,23 @@ contextBridge.exposeInMainWorld("lootRotation", {
     onArbiIpc(LOOT_ROTATION_DATA, (_event: unknown, payload: unknown) => cb(payload)),
   onInteraction: (cb: (state: unknown) => void) =>
     onArbiIpc(LOOT_ROTATION_INTERACTION, (_event: unknown, state: unknown) => cb(state)),
+  onThemeVars: (cb: (vars: unknown) => void) =>
+    onArbiIpc(OVERLAY_THEME_VARS, (_event: unknown, vars: unknown) => cb(vars)),
+  onMessages: (cb: (messages: unknown) => void) =>
+    onArbiIpc(OVERLAY_MESSAGES, (_event: unknown, messages: unknown) => cb(messages)),
+});
+
+// The damage cap card shares this preload too; main checks every sender.
+contextBridge.exposeInMainWorld("damageCap", {
+  ready: () => ipcRenderer.send(DAMAGE_CAP_READY),
+  close: () => ipcRenderer.send(DAMAGE_CAP_CLOSE),
+  moveBy: (dx: number, dy: number) => ipcRenderer.send(OVERLAY_DRAG_MOVE, { dx, dy }),
+  getThemeVars: () => ipcRenderer.invoke(OVERLAY_GET_THEME_VARS),
+  getMessages: () => ipcRenderer.invoke(OVERLAY_GET_MESSAGES),
+  onData: (cb: (payload: unknown) => void) =>
+    onArbiIpc(DAMAGE_CAP_DATA, (_event: unknown, payload: unknown) => cb(payload)),
+  onInteraction: (cb: (state: unknown) => void) =>
+    onArbiIpc(DAMAGE_CAP_INTERACTION, (_event: unknown, state: unknown) => cb(state)),
   onThemeVars: (cb: (vars: unknown) => void) =>
     onArbiIpc(OVERLAY_THEME_VARS, (_event: unknown, vars: unknown) => cb(vars)),
   onMessages: (cb: (messages: unknown) => void) =>

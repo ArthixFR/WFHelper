@@ -102,4 +102,31 @@ describe("DebugLineGate", () => {
     ).toBe(false);
   });
 
+  it("forwards the whole damage block the damage cap card needs", () => {
+    const gate = new DebugLineGate();
+    const lines = [
+      "Game [Info]: Damaging dead avatar: RifleSpacemanAvatar3727",
+      "Game [Info]: dd.healthDamage=2147483520, instant kill: 0, base amount: 8.60401e+09 (8.60401e+09)",
+      "Game [Info]: Source: SentinelAvatar3705",
+      "Game [Info]: Source obj type: /Lotus/Types/Sentinels/SentinelPowersuits/NautilusPrimeSentinelPowerSuit",
+      "Game [Info]: DT_EXPLOSION - dmg pct: 1",
+      "Sys [Error]: GOT NEGATIVE AMOUNT DAMAGE IN PROCESS TEXT: -2147419520",
+      "Sys [Error]: From source VoidCloneSentinelAvatar7085 and object TazronWeapon",
+      "Sys [Info]: To affected entity InfestedUndazoa1999Avatar7058",
+    ];
+    expect(lines.filter((line) => !gate.wants(line, 0))).toEqual([]);
+    expect(gate.wants("Game [Info]: Has ragdoll: 0", 0)).toBe(false);
+  });
+
+  it("forwards the avatar ownership lines that tell a host's hits from the squad's", () => {
+    const gate = new DebugLineGate();
+    const lines = [
+      "Sys [Info]: Logged in ArthixFR",
+      "Game [Info]: Oxysifyy - new avatar: TennoAvatar12575",
+      "Sys [Info]: LotusSentinelAvatar SentinelAvatar12555 setting owner player to ArthixFR",
+      "Sys [Info]: LotusSentinelAvatar SentinelAvatar12555 setting owner Avatar to TennoAvatar12554",
+      "Sys [Info]: LotusSentinelAvatar with ID 13037 got creator change. OldCreator: NULL, NewCreator: TennoAvatar12554",
+    ];
+    expect(lines.filter((line) => !gate.wants(line, 0))).toEqual([]);
+  });
 });

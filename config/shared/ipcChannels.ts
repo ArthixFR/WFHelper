@@ -211,6 +211,13 @@ export const LOOT_ROTATION_DATA = "loot-rotation-data";
 export const LOOT_ROTATION_READY = "loot-rotation-ready";
 export const LOOT_ROTATION_CLOSE = "loot-rotation-close";
 export const LOOT_ROTATION_INTERACTION = "loot-rotation-interaction";
+export const DAMAGE_CAP_DATA = "damage-cap-data";
+export const DAMAGE_CAP_READY = "damage-cap-ready";
+export const DAMAGE_CAP_CLOSE = "damage-cap-close";
+export const DAMAGE_CAP_INTERACTION = "damage-cap-interaction";
+/** Main window: the running mission and the history, and their updates. */
+export const DAMAGE_CAP_GET = "damage-cap:get";
+export const DAMAGE_CAP_UPDATED = "damage-cap-updated";
 
 export const PT_GET_RUNS = "pt:get-runs";
 export const PT_REFRESH_RUNS = "pt:refresh-runs";

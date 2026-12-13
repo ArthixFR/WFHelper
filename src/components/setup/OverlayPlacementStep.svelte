@@ -86,6 +86,7 @@
     arbiSummary: "common.arbitrationSummary",
     tradeNotification: "settings.tradeDetectedOverlay",
     lootRotation: "overlay.loot.title",
+    damageCap: "overlay.damageCap.title",
   };
 
   let overlayStepIndex = $state(0);

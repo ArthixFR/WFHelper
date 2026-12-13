@@ -1,0 +1,202 @@
+:root {
+  --bg: color-mix(
+    in srgb,
+    var(--bg-deep, #060a12) var(--overlay-opacity-current, 100%),
+    transparent
+  );
+  --surface: color-mix(
+    in srgb,
+    var(--bg-surface, #111827) var(--overlay-opacity-current, 100%),
+    transparent
+  );
+  --border: var(--border-strong, rgba(79, 158, 255, 0.25));
+  --accent-bright: #7db8ff;
+  --text: var(--text-primary, #e8edf5);
+  --muted: var(--text-secondary, #a0aec0);
+  --text-dim: var(--text-muted, #5a6a82);
+  --warn: var(--warning, #f5a623);
+  --capped: #ff7a59;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* #panel paints the surface, never the page: a page background would leave a
+   dark box over the game when a keep-mapped window is blanked. */
+html,
+body {
+  background: transparent;
+  font-family: var(--font-body, "Barlow", "Segoe UI", system-ui, sans-serif);
+  font-size: var(--font-body-size, 0.92rem);
+  color: var(--text);
+  height: 100%;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#panel {
+  width: 100%;
+  max-height: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+#header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem 0.4rem;
+  background: var(--surface);
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+}
+
+#panel-label {
+  font-family: var(--font-display, "Rajdhani", sans-serif);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--capped);
+}
+
+#node {
+  font-family: var(--font-display, "Rajdhani", sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+#btn-close {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 0.15rem;
+  /* Not visibility: a keep-mapped hide blanks the page with visibility:hidden on
+     the root, and a child set back to visible would stay on screen over the game. */
+  opacity: 0;
+  pointer-events: none;
+}
+
+.is-interactive #btn-close {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#btn-close:hover {
+  color: var(--text);
+}
+
+#summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.7rem 0.3rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+#record {
+  font-family: var(--font-display, "Rajdhani", sans-serif);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--warn);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#hits {
+  list-style: none;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0 0.35rem 0.35rem;
+}
+
+#hits li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.18rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+}
+
+#hits li:nth-child(odd) {
+  background: color-mix(in oklab, var(--surface) 70%, transparent);
+}
+
+#hits li.is-new .hit-damage {
+  animation: flash 1.2s ease-out;
+}
+
+.hit-damage {
+  color: var(--capped);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hit-who {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.hit-source {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hit-player {
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent-bright);
+  font-size: 0.75rem;
+}
+
+.hit-type {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+@keyframes flash {
+  from {
+    color: #fff;
+  }
+}
+
+#footer {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  background: var(--surface);
+}
+
+#footer:has(#hint:empty) {
+  display: none;
+}
+
+.is-overlay-dragging,
+.is-overlay-dragging * {
+  cursor: grabbing !important;
+}

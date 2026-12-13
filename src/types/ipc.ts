@@ -738,6 +738,10 @@ export interface IpcInvokeMap {
     args: [query: MissionRewardsQuery];
     return: MissionRewardsPage | null;
   };
+  getDamageCap: {
+    args: [];
+    return: DamageCapState;
+  };
   refreshPtRuns: {
     args: [];
     return: PtRunsPayload;
@@ -937,6 +941,13 @@ export type {
   MissionRewardsQuery,
 } from "../../config/shared/missionRewardsTypes.js";
 
+import type { DamageCapState } from "../../config/shared/damageCapTypes.js";
+export type {
+  DamageCapHit,
+  DamageCapMission,
+  DamageCapState,
+} from "../../config/shared/damageCapTypes.js";
+
 type WfmTradeMatchEvent = TradeMatchPayload;
 
 interface TradeRecordedEvent {
@@ -960,6 +971,7 @@ export interface IpcEventMap {
   "arbi-open-run": string;
   "pt-run-saved": PtRunRecord;
   "mission-rewards-updated": MissionRewardsPayload;
+  "damage-cap-updated": DamageCapState;
   "warframe-ui-scale-updated": number | null;
   "riven-similar-auctions": boolean;
   "notification-history-added": NotificationEntry;
