@@ -92,8 +92,10 @@ describe("tabs and localized search", () => {
       monogram: "KG",
     });
   });
-  it("gives the card a translation key when the Kahl name has not been resolved", () => {
-    expect(buildSyndicateCard(kahl, null, now).nameKey).toBe("syndicates.kahlName");
+  it("falls back to the export name when no translated Kahl name is supplied", () => {
+    const card = buildSyndicateCard(kahl, null, now);
+    expect(card).toMatchObject({ name: "Garrison", monogram: "G" });
+    expect(card).not.toHaveProperty("nameKey");
   });
 });
 

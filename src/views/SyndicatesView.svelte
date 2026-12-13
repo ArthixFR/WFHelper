@@ -72,7 +72,8 @@
       label: $tr("syndicates.otherTab", { count: formatNumber(counts.other, $locale) }),
     },
   ]);
-  const matches = $derived(filterSyndicates(entries, tab, query));
+  const kahlName = $derived($tr("syndicates.kahlName"));
+  const matches = $derived(filterSyndicates(entries, tab, query, kahlName));
   // Only the countdown changes between UTC resets.
   const today = $derived(resetAt - DAY_MS);
   const pool = $derived(
@@ -81,7 +82,7 @@
   let lookup = $state<Awaited<ReturnType<typeof loadEnemyInfo>>["findEnemyByType"]>();
   const cards = $derived(
     (selected ? [selected] : matches).map((entry) =>
-      buildSyndicateCard(entry, inv, today, { mtime: $inventoryModifiedAt, lookup }),
+      buildSyndicateCard(entry, inv, today, { mtime: $inventoryModifiedAt, lookup, kahlName }),
     ),
   );
   const needsCodex = $derived(

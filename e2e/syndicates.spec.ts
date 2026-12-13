@@ -56,10 +56,15 @@ test.describe("Syndicates", () => {
   const cards = () => view().locator("[data-syndicate-card]");
   const card = (tag: string) => view().locator(`[data-syndicate-card="${tag}"]`);
   const tab = (key: string) => view().locator(`[data-tour-tab="${key}"]`);
+  const backButton = () => view().locator("[data-syndicate-back]");
+
+  async function openDetail(tag: string) {
+    await card(tag).getByRole("button").click();
+    return view().locator(`[data-syndicate-detail="${tag}"]`);
+  }
 
   async function openPlanner(tag = "ArbitersSyndicate") {
-    await card(tag).getByRole("button").click();
-    const detail = view().locator(`[data-syndicate-detail="${tag}"]`);
+    const detail = await openDetail(tag);
     const planner = detail.locator(`[data-syndicate-planner="${tag}"]`);
     await expect(planner).toBeVisible();
     return { detail, planner };
@@ -75,7 +80,7 @@ test.describe("Syndicates", () => {
     await openView(page, "syndicates");
     await expect(view()).toBeVisible({ timeout: 30_000 });
     // Reset the live stores as well as the persisted state without reloading Electron.
-    const back = view().locator("[data-syndicate-back]");
+    const back = backButton();
     if (await back.isVisible()) await back.click();
     await tab("aligned").click({ timeout: 30_000 });
     const clear = view().getByRole("button", { name: "Clear all targets" });
@@ -122,6 +127,13 @@ test.describe("Syndicates", () => {
     await expect(simaris.locator("[data-simaris-target]")).toContainText("Not accepted");
     await expect(simaris.locator("[data-syndicate-rank]")).toHaveCount(0);
     await expect(simaris).not.toContainText("Rank 0");
+
+    const kahlHeading = card("KahlSyndicate").getByRole("heading", { level: 3 });
+    await expect(kahlHeading).toHaveText("Kahl's Garrison");
+    const kahlName = await kahlHeading.innerText();
+    const detail = await openDetail("KahlSyndicate");
+    await expect(detail.getByRole("heading", { level: 2 })).toHaveText(kahlName);
+    await backButton().click();
   });
 
   test("Escape and Back return to the scrolled Open worlds tab", async () => {
@@ -136,7 +148,7 @@ test.describe("Syndicates", () => {
     expect(scrollTop).toBeGreaterThan(0);
     const last = cards().last().getByRole("button");
     await last.click();
-    const back = view().locator("[data-syndicate-back]");
+    const back = backButton();
     await expect(back).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(tab("openWorlds")).toHaveAttribute("data-active");

@@ -93,7 +93,6 @@ interface CardExtras {
 interface CardBase {
   tag: string;
   name: string;
-  nameKey: typeof kahlNameKey | null;
   sigilUrl: string | null;
   monogram: string;
   colour: string;
@@ -148,7 +147,6 @@ export function buildSyndicateCard(
   const base: CardBase = {
     tag,
     name,
-    nameKey: tag === "KahlSyndicate" && kahlName === undefined ? kahlNameKey : null,
     sigilUrl: syndicateSigilUrl(tag),
     monogram:
       name
