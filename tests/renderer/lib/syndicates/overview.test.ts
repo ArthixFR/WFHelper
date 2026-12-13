@@ -23,6 +23,7 @@ function entry(tag: string, name: string, kind: SyndicateWikiEntry["kind"]): Syn
     maxStanding,
     perks: null,
     sigilUrl: null,
+    sigilFallbackUrl: null,
   }));
   return {
     tag,
@@ -45,6 +46,7 @@ function entry(tag: string, name: string, kind: SyndicateWikiEntry["kind"]): Syn
             maxStanding: null,
             perks: null,
             sigilUrl: null,
+            sigilFallbackUrl: null,
           }))
         : ranks,
     tradeIns: [],
