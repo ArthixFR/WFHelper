@@ -2,6 +2,7 @@
   import { FORMA_ICON_URL } from "../lib/assetUrls.js";
   import { reportDegradedIcon } from "../stores/devMode.js";
   import { tr } from "../lib/i18n.js";
+  import { invoke } from "../lib/ipc.js";
 
   export let src: string | null = null;
   export let alt = "";
@@ -15,6 +16,9 @@
   let failed = false;
   let useFormaFallback = false;
   let useFallbackSrc = false;
+  // Upstream copy of a mirror icon the mirror has not deployed yet.
+  let upstreamSrc: string | null = null;
+  let triedUpstream = false;
 
   const imageBase = "h-auto w-auto object-contain [image-rendering:auto]";
   const placeholderBase = "flex h-12 w-12 items-center justify-center text-text-muted opacity-30";
@@ -27,12 +31,29 @@
     failed = false;
     useFormaFallback = false;
     useFallbackSrc = false;
+    upstreamSrc = null;
+    triedUpstream = false;
   }
-  $: effectiveSrc = useFormaFallback
-    ? FORMA_ICON_URL
-    : useFallbackSrc
-      ? fallbackSrc
-      : src || (isFormaIcon ? FORMA_ICON_URL : null);
+  $: effectiveSrc =
+    upstreamSrc ??
+    (useFormaFallback
+      ? FORMA_ICON_URL
+      : useFallbackSrc
+        ? fallbackSrc
+        : src || (isFormaIcon ? FORMA_ICON_URL : null));
+
+  async function loadUpstream(failedUrl: string, forSrc: string | null): Promise<void> {
+    let source: string | null;
+    try {
+      source = await invoke("getIconSource", failedUrl);
+    } catch {
+      source = null;
+    }
+    // The card may have moved on to another item while main answered.
+    if (src !== forSrc) return;
+    if (source) upstreamSrc = source;
+    else failed = true;
+  }
 
   $: mergedImageClass = `${imageBase} ${cls}`.trim();
   $: mergedPlaceholderClass = `${placeholderBase} ${cls}`.trim();
@@ -49,6 +70,11 @@
     }
     if (fallbackSrc && !useFallbackSrc && fallbackSrc !== src) {
       useFallbackSrc = true;
+      return;
+    }
+    if (!triedUpstream && effectiveSrc) {
+      triedUpstream = true;
+      void loadUpstream(effectiveSrc, src);
       return;
     }
 

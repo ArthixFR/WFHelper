@@ -29,6 +29,7 @@ import {
   INVENTORY_STATUS_UPDATED,
   DB_GET_RELIC_DATABASE,
   DB_GET_RELIC_DATA_INFO,
+  ICON_SOURCE_GET,
   DROP_SEARCH,
   DROP_ITEM_SOURCES,
   SPAWN_NODES_GET,
@@ -241,6 +242,12 @@ function register(): void {
   );
   handleAuthorized(DB_GET_RELIC_DATA_INFO, assertMainRendererSender, () =>
     relicService.getRelicDataInfo(),
+  );
+
+  // Answers only URLs the main process mirrored itself, so the renderer cannot
+  // use it to reach any other address.
+  handleAuthorized(ICON_SOURCE_GET, assertMainRendererSender, (_event, mirrorUrl: unknown) =>
+    itemDb.iconSourceForMirrorUrl(mirrorUrl),
   );
 
   handleAuthorized(LINUX_DISPLAY_GET, assertMainRendererSender, () => linuxDisplay.info());

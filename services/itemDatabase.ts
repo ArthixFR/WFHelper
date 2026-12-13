@@ -12,7 +12,13 @@ import { normalizeWfmSlug } from "../config/shared/wfm";
 import type { MarketAcquisition } from "../config/shared/marketAcquisition";
 import { WIKI_ITEM_ART } from "../config/shared/wikiItemArt";
 import { WIKI_MOD_ART, WIKI_MOD_ART_BY_NAME } from "../config/shared/wikiModArt";
-import { readPepDict, readPepExport, readWfcdItems, type WfcdItem } from "./bundledGameData";
+import {
+  readPepDict,
+  readPepExport,
+  readWfcdItems,
+  scanPepExport,
+  type WfcdItem,
+} from "./bundledGameData";
 import { getGameLocale, isLocalizingNames, localizeName } from "./gameLocale";
 import * as publicExportSource from "./publicExportSource";
 import { correctedDropRarity } from "./relicRarity";
@@ -30,11 +36,17 @@ const log = withScope("itemDatabase");
 // Source image URLs are rewritten to the WFHelper icon mirror before they reach the renderer.
 const WFCD_CDN = "https://cdn.warframestat.us/img/";
 const BROWSE_WF = "https://browse.wf";
+const DE_PUBLIC_EXPORT = "https://content.warframe.com/PublicExport";
 const ICON_MIRROR_BASE_URL = (
   process.env.WFHELPER_ICON_MIRROR_URL || "https://assets.wfhelper.com"
 ).replace(/\/+$/, "");
 const IMAGE_LOG_CATEGORY_LIMIT = 5;
 const IMAGE_LOG_SAMPLE_LIMIT = 5;
+
+// Mirror URL -> the upstream URL it was hashed from. The mirror is only as fresh
+// as its last deploy, so an icon added by a game update after it 404s there
+// until the next one; the renderer then loads the upstream copy instead.
+const mirrorSources = new Map<string, string>();
 
 export function toIconMirrorUrl(sourceUrl: string | null | undefined): string | null {
   const trimmed = typeof sourceUrl === "string" ? sourceUrl.trim() : "";
@@ -48,10 +60,53 @@ export function toIconMirrorUrl(sourceUrl: string | null | undefined): string | 
 
     const ext = path.extname(parsed.pathname).toLowerCase();
     const hash = crypto.createHash("sha256").update(trimmed).digest("hex").slice(0, 24);
-    return `${ICON_MIRROR_BASE_URL}/icons/${hash}${ext && ext.length <= 8 ? ext : ".png"}`;
+    const mirrorUrl = `${ICON_MIRROR_BASE_URL}/icons/${hash}${ext && ext.length <= 8 ? ext : ".png"}`;
+    mirrorSources.set(mirrorUrl, trimmed);
+    return mirrorUrl;
   } catch {
     return null;
   }
+}
+
+// Texture path -> DE content hash. The bundled table is parsed only once a mirror
+// icon has failed; the live overlay tops it up with textures newer than it.
+let bundledTextureHashes: Map<string, string> | null = null;
+let overlayTextureHashes: { images: Record<string, string>; byPath: Map<string, string> } | null =
+  null;
+
+function textureHash(texturePath: string): string | null {
+  const images = publicExportSource.getOverlay()?.images;
+  if (images && overlayTextureHashes?.images !== images) {
+    const byPath = new Map<string, string>();
+    for (const location of Object.values(images)) {
+      const [pathPart, hash] = location.split("!");
+      if (pathPart && hash) byPath.set(pathPart, hash);
+    }
+    overlayTextureHashes = { images, byPath };
+  }
+  const live = images ? overlayTextureHashes?.byPath.get(texturePath) : undefined;
+  if (live) return live;
+
+  if (!bundledTextureHashes) {
+    bundledTextureHashes = new Map();
+    for (const [pathPart, value] of Object.entries(scanPepExport("ExportImages") || {})) {
+      const hash = (value as { contentHash?: unknown } | null)?.contentHash;
+      if (typeof hash === "string" && hash) bundledTextureHashes.set(pathPart, hash);
+    }
+  }
+  return bundledTextureHashes.get(texturePath) ?? null;
+}
+
+/** Where to load a mirror icon from when the mirror lacks it; null for any other URL. */
+export function iconSourceForMirrorUrl(mirrorUrl: unknown): string | null {
+  const source = typeof mirrorUrl === "string" ? mirrorSources.get(mirrorUrl) : undefined;
+  if (!source) return null;
+  // browse.wf lags DE on freshly added textures, and those are exactly the ones
+  // the mirror lacks, so DE's own copy goes first whenever its hash is known.
+  if (!source.startsWith(`${BROWSE_WF}/`)) return source;
+  const texturePath = source.slice(BROWSE_WF.length);
+  const hash = textureHash(texturePath);
+  return hash ? `${DE_PUBLIC_EXPORT}${texturePath}!${hash}` : source;
 }
 
 function buildWfcdImageUrl(imageName: string | null | undefined): string | null {

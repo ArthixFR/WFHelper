@@ -48,6 +48,9 @@ export interface PreloadAPI {
   getWorldState: () => Promise<IpcInvokeMap["getWorldState"]["return"]>;
   getRelicDatabase: () => Promise<IpcInvokeMap["getRelicDatabase"]["return"]>;
   getRelicDataInfo: () => Promise<IpcInvokeMap["getRelicDataInfo"]["return"]>;
+  getIconSource: (
+    mirrorUrl: IpcInvokeMap["getIconSource"]["args"][0],
+  ) => Promise<IpcInvokeMap["getIconSource"]["return"]>;
   getWfmItems: () => Promise<IpcInvokeMap["getWfmItems"]["return"]>;
   wfmSignIn: (
     creds: IpcInvokeMap["wfmSignIn"]["args"][0],

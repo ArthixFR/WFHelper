@@ -287,6 +287,10 @@ export interface IpcInvokeMap {
     args: [];
     return: RelicDataInfo;
   };
+  getIconSource: {
+    args: [mirrorUrl: string];
+    return: string | null;
+  };
   getWfmItems: {
     args: [];
     return: WfmItemsLookup;

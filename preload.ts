@@ -19,6 +19,7 @@ import {
   DB_GET_WORLD_STATE,
   DB_GET_RELIC_DATABASE,
   DB_GET_RELIC_DATA_INFO,
+  ICON_SOURCE_GET,
   RELIC_DB_UPDATED,
   DROP_SEARCH,
   DROP_ITEM_SOURCES,
@@ -217,6 +218,7 @@ try {
     getWorldState: inv<"getWorldState">(DB_GET_WORLD_STATE),
     getRelicDatabase: inv<"getRelicDatabase">(DB_GET_RELIC_DATABASE),
     getRelicDataInfo: inv<"getRelicDataInfo">(DB_GET_RELIC_DATA_INFO),
+    getIconSource: inv<"getIconSource">(ICON_SOURCE_GET),
     getWfmItems: inv<"getWfmItems">(DB_GET_WFM_ITEMS),
 
     wfmSignIn: inv<"wfmSignIn">(WFM_SIGNIN),
