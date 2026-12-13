@@ -325,9 +325,10 @@ describe("weapon names of a localized client", () => {
     expect(
       findWeaponInText("Fusil Machine De\nMort Feva-toxiata\n+56,9% de Vitesse de\nRecharge"),
     ).toBe("Deth Machine Rifle");
-    expect(
-      findWeaponByLabelLine(["S'EQUIPE SUR", "Fusil Machine De", "Mort Prime"]),
-    ).toEqual({ name: "Deth Machine Rifle Prime", exact: true });
+    expect(findWeaponByLabelLine(["S'EQUIPE SUR", "Fusil Machine De", "Mort Prime"])).toEqual({
+      name: "Deth Machine Rifle Prime",
+      exact: true,
+    });
   });
 
   it("knows no localized names while the game language is English", () => {

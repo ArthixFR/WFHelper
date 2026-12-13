@@ -750,7 +750,9 @@
         {$tr("stats.timeframe")}:
         <ThemedSelect bind:value={chartDays}>
           {#each TIMEFRAME_OPTIONS as days}
-            <option value={days}>{days === ALL_TIME ? $tr("analysis.range.all") : `${days}d`}</option>
+            <option value={days}
+              >{days === ALL_TIME ? $tr("analysis.range.all") : `${days}d`}</option
+            >
           {/each}
         </ThemedSelect>
       </label>

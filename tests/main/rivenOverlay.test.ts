@@ -1793,9 +1793,7 @@ describe("rollRescanReason", () => {
       { name: "Ammo Maximum", positive: true, value: 108.2 },
       { name: "Multishot", positive: false, value: 55.5 },
     ];
-    expect(rollRescanReason(rolled, [currentCard], 4)).toBe(
-      "reads 3 stat(s) but its values fit 4",
-    );
+    expect(rollRescanReason(rolled, [currentCard], 4)).toBe("reads 3 stat(s) but its values fit 4");
     expect(rollRescanReason(rolled, [currentCard], 3)).toBeNull();
   });
 });
