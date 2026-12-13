@@ -82,7 +82,11 @@ const vendor: SyndicateVendor = {
   syndicateTag: kahl.tag,
   groups: [],
 };
-const vendors = [vendor, { ...vendor, id: "b", syndicateTag: null }, { ...vendor, id: "c" }];
+const vendors = [
+  vendor,
+  { ...vendor, id: "b", syndicateTag: null },
+  { ...vendor, id: "c", name: "Other" },
+];
 
 it("uses sourced earning instructions and falls back to the syndicate kind", () => {
   expect(earningKey(library)).toBe("syndicates.earn.LibrarySyndicate");
@@ -260,6 +264,48 @@ it("exposes the inventory reward through the existing Simaris card", () => {
   expect(buildSyndicateCard(library, inv, now, { mtime: now })).toMatchObject({
     target: { rewardStanding: 7500 },
   });
+});
+
+it("merges same-name manifests within a syndicate by cadence in source order", () => {
+  const yonta = { ...vendor, name: "Archimedean Yonta", syndicateTag: "ZarimanSyndicate" };
+  const price = { ...icon, itemType: "a", name: "A", count: 1 };
+  const item = { ...mod, quantity: 1, purchaseLimit: null, prices: [price] };
+  const weekly = {
+    id: "pool",
+    cadence: { kind: "rotating", periodHours: 168, anchor: "2026-12-14T00:00:00Z" } as const,
+    offeredPerCycle: null,
+    items: [item],
+  };
+  const rotating = {
+    ...weekly,
+    cadence: { kind: "rotating", periodHours: 8, anchor: null } as const,
+    items: [{ ...item, prices: [price, { ...price, itemType: "b", name: "B" }] }],
+  };
+  const fixed = {
+    ...weekly,
+    id: "always",
+    cadence: { kind: "static" } as const,
+    offeredPerCycle: 1,
+  };
+  const manifests = [
+    { ...yonta, groups: [weekly, fixed] },
+    { ...yonta, id: "b", groups: [rotating, fixed] },
+    { ...yonta, id: "c", syndicateTag: library.tag, groups: [weekly] },
+  ];
+  const blocks = vendorsFor({ vendors: manifests }, yonta.syndicateTag);
+  expect(blocks).toHaveLength(1);
+  const [block] = blocks;
+  expect(block.groups.map((group) => group.cadence)).toEqual([
+    weekly.cadence,
+    fixed.cadence,
+    rotating.cadence,
+  ]);
+  expect(new Set(block.groups.map((group) => group.key)).size).toBe(3);
+  expect(block.groups.map((group) => group.items.length)).toEqual([1, 2, 1]);
+  expect(block.groups[1].offeredPerCycle).toBe(2);
+  expect(fixed.offeredPerCycle).toBe(1);
+  expect(fixed.items).toHaveLength(1);
+  expect(vendorCurrencies(block).map((currency) => currency.name)).toEqual(["A", "B"]);
 });
 
 it("lists each currency once across groups and reads its inventory balance", () => {

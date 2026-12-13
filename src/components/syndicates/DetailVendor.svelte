@@ -44,13 +44,13 @@
             </span>
           {/each}
         </header>
-        {#each vendor.groups as group (group.id)}
+        {#each vendor.groups as group (group.key)}
           {@const label = cadenceLabel(group.cadence)}
           {@const timing = vendorGroupTiming(group.cadence, $clock)}
           {@const cycleCount = vendorCycleCount(group)}
           <section data-vendor-group={group.id} class="grid gap-2">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span data-vendor-cadence>
+              <h4 data-vendor-cadence class="m-0 text-sm font-semibold text-text-primary">
                 {#if label.kind === "static"}
                   {$tr("world.nightwaveAlways")}
                 {:else if label.kind === "weekly"}
@@ -60,7 +60,7 @@
                     hours: label.kind === "daily" ? 24 : label.periodHours,
                   })}
                 {/if}
-              </span>
+              </h4>
               {#if timing.kind === "rotating" && timing.nextAt !== null}
                 {#key timing.cycle}
                   <span role="timer" data-vendor-countdown class="tabular-nums text-accent">

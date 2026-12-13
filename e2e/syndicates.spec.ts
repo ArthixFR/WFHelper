@@ -170,6 +170,7 @@ test.describe("Syndicates", () => {
   test("Holdfasts show a weekly countdown and untimed eight-hour commissions", async () => {
     await tab("openWorlds").click();
     const panel = await selectSection(await openDetail("ZarimanSyndicate"), "vendor");
+    await expect(panel.locator("[data-syndicate-vendor] h3")).toHaveText("Archimedean Yonta");
     const weekly = panel.locator('[data-vendor-group="weeklyLimits"]');
     await expect(weekly.locator("[data-vendor-cadence]")).toHaveText(
       "Rotates weekly, Monday 00:00 UTC",

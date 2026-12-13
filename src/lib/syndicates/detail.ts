@@ -231,8 +231,36 @@ export function dailyCapInfo(
   };
 }
 
+type VendorBlock = Omit<SyndicateVendor, "groups"> & {
+  groups: (SyndicateVendorGroup & { key: string })[];
+};
+
 export function vendorsFor(data: Pick<SyndicateWikiData, "vendors">, tag: string) {
-  return data.vendors.filter((vendor) => vendor.syndicateTag === tag);
+  const blocks = new Map<string, VendorBlock>();
+  for (const vendor of data.vendors) {
+    if (vendor.syndicateTag !== tag) continue;
+    let block = blocks.get(vendor.name);
+    if (!block) {
+      block = { ...vendor, groups: [] };
+      blocks.set(vendor.name, block);
+    }
+    for (const group of vendor.groups) {
+      // Group IDs are local to a manifest. Keep them for hooks and key rows by schedule.
+      const { cadence } = group;
+      const key = cadence.kind === "static" ? "static" : `${cadence.periodHours}:${cadence.anchor}`;
+      const existing = block.groups.find((candidate) => candidate.key === key);
+      if (!existing) {
+        block.groups.push({ ...group, key, items: [...group.items] });
+        continue;
+      }
+      existing.items.push(...group.items);
+      existing.offeredPerCycle =
+        existing.offeredPerCycle === null || group.offeredPerCycle === null
+          ? null
+          : existing.offeredPerCycle + group.offeredPerCycle;
+    }
+  }
+  return [...blocks.values()];
 }
 
 export function vendorCurrencies(vendor: SyndicateVendor) {

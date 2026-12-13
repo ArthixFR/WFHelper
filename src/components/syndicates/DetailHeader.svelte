@@ -41,7 +41,7 @@
     class="flex flex-col gap-3 p-4 text-sm text-text-secondary tabular-nums [overflow-wrap:anywhere]"
     style:background={`linear-gradient(110deg, color-mix(in srgb, ${card.colour} 13%, transparent), transparent 75%)`}
   >
-    <SyndicateSummary card={summary} {resetIn} size={72}>
+    <SyndicateSummary card={summary} {resetIn} size={72} detail>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 class="m-0 text-xl font-semibold text-text-heading">
           {card.name}
@@ -79,8 +79,5 @@
           {entry.description}
         </p>{/if}
     </SyndicateSummary>
-    {#if summary.daily && !summary.daily.spent}
-      <span class="-mt-2 text-right text-xs">{$tr("dailies.resetsIn", { time: resetIn })}</span>
-    {/if}
   </div>
 </ThemedPanel>

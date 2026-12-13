@@ -42,22 +42,6 @@
       }),
     })),
   );
-  let nav: HTMLDivElement;
-
-  // HeaderTabs exposes its keys on the buttons but has no tab attribute props.
-  $effect(() => {
-    for (const { key } of tabs) {
-      const button = nav.querySelector<HTMLButtonElement>(`[data-tour-tab="${key}"]`);
-      if (!button) continue;
-      button.dataset.syndicateSectionTab = key;
-      button.id = `syndicate-tab-${key}`;
-      button.setAttribute("role", "tab");
-      button.setAttribute("aria-selected", String(key === section));
-      button.setAttribute("aria-controls", "syndicate-panel");
-      button.tabIndex = key === section ? 0 : -1;
-    }
-  });
-
   function select(key: string) {
     const next = sections.find((value) => value === key);
     if (!next) return;
@@ -88,7 +72,7 @@
     }
     event.preventDefault();
     select(sections[next]);
-    nav.querySelector<HTMLButtonElement>(`[data-tour-tab="${sections[next]}"]`)?.focus();
+    document.getElementById(`syndicate-tab-${sections[next]}`)?.focus();
   }
 
   function modalOpen() {
@@ -133,14 +117,21 @@
   </button>
   <DetailHeader {entry} {card} {resetIn} {daily} />
   <div
-    bind:this={nav}
     role="tablist"
     tabindex="-1"
     aria-label={card.name}
     onkeydown={navigate}
     class="sticky top-0 z-10 border-b border-border-subtle bg-bg-surface"
   >
-    <HeaderTabs options={tabs} activeKey={section} onSelect={select} />
+    <HeaderTabs
+      options={tabs}
+      activeKey={section}
+      onSelect={select}
+      tabAttribute="data-syndicate-section-tab"
+      idPrefix="syndicate-tab-"
+      controls="syndicate-panel"
+      tabRole
+    />
   </div>
   <div
     role="tabpanel"
