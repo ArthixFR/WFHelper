@@ -1,6 +1,26 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import HeaderTabs from "../components/HeaderTabs.svelte";
+  import SearchBox from "../components/SearchBox.svelte";
+  import SyndicateCard from "../components/syndicates/SyndicateCard.svelte";
+  import { loadEnemyInfo } from "../lib/enemies/enemyInfoLazy.js";
+  import { clockStore } from "../lib/timers.js";
+  import {
+    alignedPoolStrip,
+    buildSyndicateCard,
+    filterSyndicates,
+    tabCounts,
+    type SyndicateTab,
+  } from "../lib/syndicates/overview.js";
+  import { ensureSyndicateWiki, syndicateWiki } from "../stores/syndicateWiki.js";
   import { CREDITS_ICON_URL } from "../lib/assetUrls.js";
-  import { formatNumber, formatOwnedNeeded } from "../lib/format.js";
+  import {
+    DAY_MS,
+    formatNumber,
+    formatOwnedNeeded,
+    nextDailyResetUtc,
+    timeTo,
+  } from "../lib/format.js";
   import { locale, tr, type MessageKey } from "../lib/i18n.js";
   import { send } from "../lib/ipc.js";
   import { buildWikiUrl } from "../lib/wikiUrl.js";
@@ -17,7 +37,13 @@
   import { costCurrency } from "../lib/syndicates/currency.js";
   import { localizeSyndicates } from "../lib/syndicates/names.js";
   import { SYNDICATE_RANKS } from "../data/syndicateRanks.js";
-  import { componentOwnership, inventoryData, itemDb, syndicateNames } from "../stores/data.js";
+  import {
+    componentOwnership,
+    inventoryData,
+    inventoryModifiedAt,
+    itemDb,
+    syndicateNames,
+  } from "../stores/data.js";
   import { activeItem } from "../stores/modals.js";
   import {
     clearSyndicateGoals,
@@ -28,8 +54,76 @@
   import ItemTile from "../components/ItemTile.svelte";
   import ThemedButton from "../components/ThemedButton.svelte";
   import ThemedPanel from "../components/ThemedPanel.svelte";
-  import WikiButton from "../components/WikiButton.svelte";
   import type { SyndicateKind, SyndicateMeta } from "../../config/shared/syndicateTypes.js";
+
+  onMount(() => {
+    void ensureSyndicateWiki();
+  });
+
+  function asTab(key: string | null): SyndicateTab {
+    return key === "openWorlds" || key === "other" ? key : "aligned";
+  }
+
+  let tab = $state(asTab(localStorage.getItem("syndicates-tab")));
+  function setTab(key: string) {
+    tab = asTab(key);
+    try {
+      localStorage.setItem("syndicates-tab", tab);
+    } catch {
+      // The preference is optional.
+    }
+  }
+
+  const inv = $derived($inventoryData);
+  const clock = clockStore(1000);
+  const resetAt = $derived(nextDailyResetUtc(new Date($clock)).getTime());
+  const resetIn = $derived(timeTo(new Date(resetAt), $clock));
+  let query = $state("");
+  const entries = $derived($syndicateWiki.data?.syndicates ?? []);
+  const counts = $derived(tabCounts(entries));
+  const tabs = $derived([
+    {
+      key: "aligned",
+      label: $tr("syndicates.alignedTab", { count: formatNumber(counts.aligned, $locale) }),
+    },
+    {
+      key: "openWorlds",
+      label: $tr("syndicates.openWorldsTab", { count: formatNumber(counts.openWorlds, $locale) }),
+    },
+    {
+      key: "other",
+      label: $tr("syndicates.otherTab", { count: formatNumber(counts.other, $locale) }),
+    },
+  ]);
+  const matches = $derived(filterSyndicates(entries, tab, query));
+  // Only the countdown changes between UTC resets.
+  const today = $derived(resetAt - DAY_MS);
+  const pool = $derived(
+    tab === "aligned" ? alignedPoolStrip(inv, today, $inventoryModifiedAt) : null,
+  );
+  let lookup = $state<Awaited<ReturnType<typeof loadEnemyInfo>>["findEnemyByType"]>();
+  const overview = $derived(
+    matches.map((entry) =>
+      buildSyndicateCard(entry, inv, today, { mtime: $inventoryModifiedAt, lookup }),
+    ),
+  );
+  const needsCodex = $derived(
+    overview.some((card) => card.kind === "rankless" && card.target?.enemyTypes.length),
+  );
+  $effect(() => {
+    if (!needsCodex || lookup) return;
+    void loadEnemyInfo()
+      .then((module) => {
+        lookup = module.findEnemyByType;
+      })
+      .catch(() => {
+        // Keep the generic synthesis label if the optional Codex chunk fails.
+      });
+  });
+
+  function openSyndicate(_tag: string) {
+    // Detail navigation follows in item 3.
+  }
 
   const GROUPS: { kind: SyndicateKind; labelKey: MessageKey }[] = [
     { kind: "normal", labelKey: "syndicates.groupNormal" },
@@ -37,10 +131,9 @@
     { kind: "other", labelKey: "syndicates.groupOther" },
   ];
 
-  interface SyndicateCard {
+  interface PlannerCard {
     meta: SyndicateMeta;
     status: SyndicateStatus;
-    percent: number;
     targets: number[];
     goal: number | null;
     steps: RankUpStep[];
@@ -49,15 +142,13 @@
   const syndicates = $derived(localizeSyndicates(SYNDICATE_RANKS, $syndicateNames));
   const NAME_BY_TAG = $derived(new Map(syndicates.map((meta) => [meta.tag, meta.name])));
 
-  const inv = $derived($inventoryData);
   const db = $derived($itemDb);
   // One ownership source for rows, totals and the item modal.
   const owned = $derived($componentOwnership);
 
   const cards = $derived(
-    syndicates.map((meta): SyndicateCard => {
+    syndicates.map((meta): PlannerCard => {
       const status = syndicateStatus(inv, meta);
-      const span = status.tierEnd - status.tierStart;
       const goal = $syndicateGoals[meta.tag] ?? null;
       const reachable = goal !== null && goal > status.level ? goal : null;
       const top = meta.titles.reduce((max, title) => Math.max(max, title.level), 0);
@@ -66,10 +157,6 @@
       return {
         meta,
         status,
-        percent:
-          span > 0
-            ? Math.min(100, Math.max(0, ((status.standing - status.tierStart) / span) * 100))
-            : 100,
         targets,
         goal: reachable,
         steps: reachable === null ? [] : planSteps(inv, meta, reachable),
@@ -123,20 +210,60 @@
 
 <section class="view active" data-syndicates-view>
   <div class="view-header">
-    <h2>{$tr("common.syndicates")}</h2>
-    <span class="text-xs text-text-muted">{$tr("syndicates.hint")}</span>
-    <div class="ml-auto flex items-center gap-2">
+    <div>
+      <h2>{$tr("common.syndicates")}</h2>
+      <span class="text-sm text-text-secondary"
+        >{$tr(inv ? "syndicates.overviewHint" : "syndicates.wikiHint")}</span
+      >
+    </div>
+    <SearchBox bind:value={query} placeholder={$tr("syndicates.search")} class="w-64 max-w-full" />
+  </div>
+
+  {#if $syndicateWiki.status === "error"}
+    <div class="flex items-center gap-3" role="alert">
+      {$tr("syndicates.loadError")}
+      <ThemedButton onClick={ensureSyndicateWiki}>{$tr("common.retry")}</ThemedButton>
+    </div>
+  {:else if $syndicateWiki.status !== "ready"}
+    <p role="status">{$tr("syndicates.loading")}</p>
+  {:else}
+    <div class="mb-3 flex border-b border-border-subtle">
+      <HeaderTabs options={tabs} activeKey={tab} onSelect={setTab} />
+    </div>
+    {#if pool}
+      <ThemedPanel className="mb-3 px-4 py-2 text-sm tabular-nums">
+        <span class:text-text-muted={pool.spent} class:text-text-heading={!pool.spent}>
+          {$tr("syndicates.sharedPool", {
+            amount: pool.remaining.toLocaleString($locale),
+            time: resetIn,
+          })}
+        </span>
+      </ThemedPanel>
+    {/if}
+    {#if !overview.length && query.trim()}
+      <div class="flex flex-wrap items-center gap-3 [overflow-wrap:anywhere]" role="status">
+        {$tr("syndicates.noMatches", { query: query.trim() })}
+        <ThemedButton onClick={() => (query = "")}>{$tr("syndicates.clear")}</ThemedButton>
+      </div>
+    {:else}
+      <div class="overview-grid grid auto-rows-fr gap-3" data-count={overview.length}>
+        {#each overview as card (card.tag)}
+          <SyndicateCard {card} {resetIn} onOpen={openSyndicate} />
+        {/each}
+      </div>
+    {/if}
+  {/if}
+
+  {#if inv && !query.trim()}
+    <div class="view-header mt-6">
+      <div>
+        <h2>{$tr("syndicates.planner")}</h2>
+        <span class="text-xs text-text-muted">{$tr("syndicates.hint")}</span>
+      </div>
       <ThemedButton disabled={!hasGoals} onClick={clearSyndicateGoals}>
         {$tr("syndicates.clearGoals")}
       </ThemedButton>
     </div>
-  </div>
-
-  {#if !inv}
-    <div class="empty-state" data-syndicates-empty>
-      <p>{$tr("syndicates.noData")}</p>
-    </div>
-  {:else}
     <!-- No overflow here: an own scrollport would capture the sticky totals
          panel, which has to stick against #content instead. -->
     <div class="grid grid-cols-1 gap-3 p-1 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -149,51 +276,9 @@
                 {$tr(group.labelKey)}
               </h3>
               {#each rows as card (card.meta.tag)}
-                <article data-syndicate-card={card.meta.tag}>
+                <article data-syndicate-planner={card.meta.tag}>
                   <ThemedPanel className="flex flex-col gap-2 p-3">
-                    <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      <span class="text-sm font-semibold text-text-primary">{card.meta.name}</span>
-                      <span class="text-xs text-text-muted">
-                        {#if card.status.title}
-                          {$tr("browse.rankValue", { value: String(card.status.level) })} ·
-                          {card.status.title}
-                        {:else}
-                          {$tr("syndicates.unranked")}
-                        {/if}
-                      </span>
-                      <div class="ml-auto flex items-center gap-2">
-                        {#if card.status.dailyRemaining !== null}
-                          <span class="text-xs text-text-muted" data-syndicate-daily>
-                            {card.status.dailyRemaining > 0
-                              ? $tr("dailies.standingLeft", {
-                                  amount: formatNumber(card.status.dailyRemaining, $locale),
-                                })
-                              : $tr("syndicates.dailyCapped")}
-                          </span>
-                        {/if}
-                        <WikiButton wikiUrl={null} fallbackName={card.meta.wikiPage} />
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                      <div class="standing-track h-1.5 flex-1 rounded-full">
-                        <div
-                          class="standing-fill h-full rounded-full"
-                          style="width:{card.percent}%"
-                        ></div>
-                      </div>
-                      <span class="whitespace-nowrap text-xs text-text-muted">
-                        {#if card.status.nextLevel === null}
-                          {$tr("syndicates.maxRank")}
-                        {:else}
-                          {$tr("syndicates.toNextRank", {
-                            amount: formatNumber(card.status.standingToNext, $locale),
-                            level: String(card.status.nextLevel),
-                          })}
-                        {/if}
-                      </span>
-                    </div>
-
+                    <span class="text-sm font-semibold text-text-primary">{card.meta.name}</span>
                     {#if card.targets.length > 0}
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-xs text-text-muted">{$tr("syndicates.target")}</span>
@@ -386,10 +471,26 @@
 </section>
 
 <style>
-  .standing-track {
-    background: color-mix(in srgb, var(--text-muted) 25%, transparent);
+  .overview-grid {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
   }
-  .standing-fill {
-    background: var(--accent);
+  section {
+    container-type: inline-size;
+  }
+
+  /* Keep the full tabs balanced as more columns fit. */
+  @container (61.5rem <= width < 82.25rem) {
+    .overview-grid[data-count="4"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 82.25rem) {
+    .overview-grid[data-count="6"] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .overview-grid[data-count="4"],
+    .overview-grid[data-count="12"] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 </style>

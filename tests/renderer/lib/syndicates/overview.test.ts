@@ -135,7 +135,8 @@ describe("overview cards", () => {
     ).toMatchObject({
       kind: "ranked",
       level: 0,
-      title: "Neutral",
+      title: null,
+      neutral: true,
       tierStart: -5000,
       tierEnd: 5000,
       fraction: 0.5,
@@ -154,6 +155,7 @@ describe("overview cards", () => {
     ).toMatchObject({
       level: -1,
       title: "Condemned",
+      neutral: false,
       negative: true,
       standing: -16000,
       fraction: 0.5,
@@ -217,9 +219,18 @@ describe("overview cards", () => {
       cap: 125000,
       fraction: 0.5,
       daily: { remaining: 600 },
+      scanStatus: "notAccepted",
       target: { enemyName: null, scans: null, scansRequired: 4, accepted: false },
     });
     expect(card).not.toHaveProperty("level");
+    expect(
+      buildSyndicateCard(
+        library,
+        { ...inv, LibraryActiveDailyTaskInfo: { ...offer, Scans: 0 } },
+        now,
+        fresh,
+      ),
+    ).toMatchObject({ scanStatus: "accepted" });
     expect(
       buildSyndicateCard(
         library,
@@ -228,10 +239,12 @@ describe("overview cards", () => {
         { ...fresh, lookup: () => ({ name: "Charger" }) },
       ),
     ).toMatchObject({
+      scanStatus: "scanned",
       target: { enemyName: "Charger", scans: 3, scansRequired: 4, accepted: true },
     });
     expect(buildSyndicateCard(library, inv, now, { mtime: midnight - 1 })).toMatchObject({
       target: null,
+      scanStatus: "notAccepted",
       daily: { remaining: 16000 },
     });
   });
@@ -257,6 +270,7 @@ it("trusts daily pools from midnight UTC onward and resets stale or undated snap
   });
   expect(buildSyndicateCard(ostrons, inv, now, fresh)).toMatchObject({
     level: 0,
+    neutral: false,
     fraction: 0.5,
     daily: { remaining: 0, cap: 23500, spent: true },
   });

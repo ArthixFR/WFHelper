@@ -85,11 +85,13 @@ export type SyndicateCard = CardBase &
         cap: number;
         fraction: number;
         target: ReturnType<typeof simarisStatus>["target"];
+        scanStatus: "notAccepted" | "accepted" | "scanned";
       }
     | {
         kind: "ranked";
         level: number;
-        title: string;
+        title: string | null;
+        neutral: boolean;
         negative: boolean;
         standing: number;
         tierStart: number;
@@ -139,14 +141,17 @@ export function buildSyndicateCard(
   const affiliation = affiliationOf(inv, tag);
   if (!affiliation) return { ...base, kind: "notJoined" };
   if (kind === "rankless") {
-    const { standing, cap, target } = simarisStatus(inv, lookup);
+    const status = simarisStatus(inv, lookup);
+    const { standing, cap } = status;
+    const target = fresh ? status.target : null;
     return {
       ...base,
       kind,
       standing,
       cap,
       fraction: progress(standing, 0, cap),
-      target: fresh ? target : null,
+      target,
+      scanStatus: !target?.accepted ? "notAccepted" : target.scans ? "scanned" : "accepted",
     };
   }
   const level = toFiniteNumber(affiliation.Title) ?? 0;
@@ -171,11 +176,13 @@ export function buildSyndicateCard(
     ranks.find((rank) => rank.level === level + 1)?.minStanding ??
     tierStart;
   const standing = toFiniteNumber(affiliation.Standing) ?? 0;
+  const neutral = kind === "aligned" && level === 0;
   return {
     ...base,
     kind: "ranked",
     level,
-    title: kind === "aligned" && level === 0 ? "Neutral" : (current?.title ?? ""),
+    title: neutral ? null : (current?.title ?? null),
+    neutral,
     negative: level < 0,
     standing,
     tierStart,
