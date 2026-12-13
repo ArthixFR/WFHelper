@@ -150,17 +150,22 @@ function buildEntry(
     // The inventory has a Kahl pool, but both milestone ladders advance without standing.
     dailyField: milestone ? null : (dailyField ?? meta?.dailyField ?? null),
     ranks: titles
-      .map<SyndicateWikiRank>((t) => ({
-        level: t.level,
-        title:
-          localizedDictValue(t.name) ??
-          meta?.titles.find((r) => r.level === t.level)?.name ??
-          String(t.level),
-        minStanding: milestone ? null : t.minStanding,
-        maxStanding: milestone ? null : t.maxStanding,
-        perks: localizedDictValue(t.description),
-        sigilUrl: t.icon ? "https://browse.wf" + t.icon : null,
-      }))
+      .map<SyndicateWikiRank>((t) => {
+        const upstream = t.icon ? "https://browse.wf" + t.icon : null;
+        const sigilUrl = toIconMirrorUrl(upstream);
+        return {
+          level: t.level,
+          title:
+            localizedDictValue(t.name) ??
+            meta?.titles.find((r) => r.level === t.level)?.name ??
+            String(t.level),
+          minStanding: milestone ? null : t.minStanding,
+          maxStanding: milestone ? null : t.maxStanding,
+          perks: localizedDictValue(t.description),
+          sigilUrl,
+          sigilFallbackUrl: sigilUrl && upstream !== sigilUrl ? upstream : null,
+        };
+      })
       .sort((a, b) => a.level - b.level),
     tradeIns: (row?.medallions ?? []).map<SyndicateTradeIn>(({ itemType, standing }) => {
       const { name, iconUrl } = resolveItem(itemType);

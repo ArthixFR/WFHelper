@@ -152,6 +152,58 @@ function collectCodexIconUrls(urls) {
   if (Array.isArray(sources)) for (const source of sources) addUrl(urls, source);
 }
 
+// Calendar packs and 3-day boosters live in ExportBoosterPacks/ExportBundles
+// rather than itemDatabase; mirror them so calendar chips load from assets.wfhelper.com.
+function collectCalendarRewardUrls(urls) {
+  const pepRoot = path.join(repoRoot, "node_modules", "warframe-public-export-plus");
+  for (const file of ["ExportBoosterPacks.json", "ExportBundles.json"]) {
+    const filePath = path.join(pepRoot, file);
+    if (!fs.existsSync(filePath)) continue;
+    const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+    for (const [key, entry] of Object.entries(data)) {
+      if (!/Calendar|Booster3Day|Resource(?:Amount|DropChance)3Day/.test(key)) continue;
+      if (typeof entry?.icon === "string" && entry.icon.trim()) {
+        const icon = entry.icon.trim();
+        addUrl(urls, icon.startsWith("http") ? icon : `https://browse.wf${icon}`);
+      }
+    }
+  }
+}
+
+// Syndicate sigils and vendor pack art need their own entries to load from the mirror.
+function collectSyndicateSigilUrls(urls) {
+  const pepRoot = path.join(repoRoot, "node_modules", "warframe-public-export-plus");
+  const readExport = (file) => {
+    const filePath = path.join(pepRoot, file);
+    return fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf-8")) : {};
+  };
+  const addIcon = (icon) => {
+    if (typeof icon === "string" && icon) addUrl(urls, `https://browse.wf${icon}`);
+  };
+  const storeItems = new Set();
+  for (const syndicate of Object.values(readExport("ExportSyndicates.json"))) {
+    addIcon(syndicate.icon);
+    for (const title of syndicate.titles ?? []) addIcon(title.icon);
+    for (const favour of syndicate.favours ?? []) storeItems.add(favour.storeItem);
+  }
+  for (const vendor of Object.values(readExport("ExportVendors.json"))) {
+    for (const offer of vendor.items ?? []) {
+      storeItems.add(offer.storeItem);
+      for (const price of offer.itemPrices ?? []) storeItems.add(price.ItemType);
+    }
+  }
+
+  const packIcons = new Map();
+  for (const file of ["ExportBundles.json", "ExportBoosterPacks.json"]) {
+    for (const [uniqueName, entry] of Object.entries(readExport(file))) {
+      if (typeof entry?.icon === "string" && entry.icon) packIcons.set(uniqueName, entry.icon);
+    }
+  }
+  for (const storeItem of storeItems) {
+    addIcon(packIcons.get(storeItem) ?? packIcons.get(storeItem.replace("/StoreItems/", "/")));
+  }
+}
+
 function collectRelicDatabaseUrls(urls) {
   const relicService = requireCompiled("services/relicService.js");
   const relicDb = relicService.getRelicDatabase();
@@ -232,6 +284,8 @@ await loadOverlayFromDE();
 collectItemDatabaseUrls(urls);
 collectRelicDatabaseUrls(urls);
 collectCodexIconUrls(urls);
+collectCalendarRewardUrls(urls);
+collectSyndicateSigilUrls(urls);
 
 const entries = [...urls].sort().map((sourceUrl) => {
   const parsed = new URL(sourceUrl);

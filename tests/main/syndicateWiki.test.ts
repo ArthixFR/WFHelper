@@ -9,6 +9,7 @@ import { getSyndicateWiki } from "../../services/syndicateWiki";
 import { SYNDICATE_RANKS } from "../../src/data/syndicateRanks";
 
 const portrait = "/Lotus/Types/Items/ShipDecos/ZarimanApartment/ZARxMomPortrait";
+const kinSigil = "https://browse.wf/Lotus/Interface/Icons/Syndicates/SyndicateOstronRankSigilE.png";
 
 beforeAll(() => buildDatabase());
 afterEach(() => setGameLocale(DEFAULT_GAME_LOCALE));
@@ -58,7 +59,8 @@ it("groups the planner rows and adds rankless and milestone syndicates", () => {
   expect(entry("CetusSyndicate").ranks[4]).toMatchObject({
     title: "KIN",
     perks: expect.any(String),
-    sigilUrl: expect.stringContaining("https://browse.wf/Lotus/"),
+    sigilUrl: toIconMirrorUrl(kinSigil),
+    sigilFallbackUrl: kinSigil,
   });
   expect(entry("ConclaveSyndicate").kind).toBe("other");
   expect(entry("TauFornaxSyndicate")).toMatchObject({
@@ -74,6 +76,20 @@ it("groups the planner rows and adds rankless and milestone syndicates", () => {
   });
   expect(entry("TauFornaxSyndicate").ranks).toHaveLength(5);
   expect(entry("HighMoonSyndicate").dailyBin).toBe("HIGHMOON");
+});
+
+it("omits the rank sigil fallback when the icon mirror is disabled", () => {
+  vi.stubEnv("WFHELPER_ICON_MIRROR_DISABLED", "1");
+  try {
+    buildDatabase();
+    expect(entry("CetusSyndicate").ranks[4]).toMatchObject({
+      sigilUrl: kinSigil,
+      sigilFallbackUrl: null,
+    });
+  } finally {
+    vi.unstubAllEnvs();
+    buildDatabase();
+  }
 });
 
 it("keeps Simaris rankless and suppresses standing for both milestone ladders", () => {

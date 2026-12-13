@@ -11,8 +11,10 @@ export interface SyndicateWikiRank {
   maxStanding: number | null;
   /** Localized rank description. */
   perks: string | null;
-  /** Remote browse.wf rank sigil. */
+  /** Rank sigil on the WFHelper icon mirror. */
   sigilUrl: string | null;
+  /** Raw browse.wf sigil, for when the mirror has not got it yet. */
+  sigilFallbackUrl: string | null;
 }
 
 export interface SyndicateTradeIn {
