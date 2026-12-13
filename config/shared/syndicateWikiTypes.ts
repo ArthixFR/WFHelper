@@ -24,6 +24,8 @@ export interface SyndicateTradeIn {
   name: string;
   /** Item database artwork. */
   iconUrl: string | null;
+  /** Raw upstream icon for when the mirror lacks it, or null when absent or equal to iconUrl. */
+  iconFallbackUrl: string | null;
   /** Standing earned per item. */
   standing: number;
 }
@@ -45,6 +47,8 @@ export interface SyndicateOffering {
   name: string;
   /** Item database artwork. */
   iconUrl: string | null;
+  /** Raw upstream icon for when the mirror lacks it, or null when absent or equal to iconUrl. */
+  iconFallbackUrl: string | null;
   /** Offering filter group. */
   category: SyndicateOfferingCategory;
   /** Standing spent per purchase. */
@@ -111,6 +115,8 @@ export interface SyndicateVendorItem {
   name: string;
   /** Item database artwork. */
   iconUrl: string | null;
+  /** Raw upstream icon for when the mirror lacks it, or null when absent or equal to iconUrl. */
+  iconFallbackUrl: string | null;
   /** Units received per purchase. */
   quantity: number;
   /** Fixed costs only, since random price ranges depend on live stock. */
@@ -121,6 +127,8 @@ export interface SyndicateVendorItem {
     name: string;
     /** Currency artwork. */
     iconUrl: string | null;
+    /** Raw upstream icon for when the mirror lacks it, or null when absent or equal to iconUrl. */
+    iconFallbackUrl: string | null;
     /** Units spent per purchase. */
     count: number;
   }[];

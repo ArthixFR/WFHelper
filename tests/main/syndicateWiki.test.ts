@@ -22,6 +22,16 @@ function offering(tag: string, itemType: string) {
   return entry(tag).offerings.find((o) => o.itemType === itemType);
 }
 
+function wikiItems() {
+  const { syndicates, vendors } = getSyndicateWiki();
+  const vendorItems = vendors.flatMap((vendor) => vendor.groups.flatMap((group) => group.items));
+  return [
+    ...syndicates.flatMap((row) => [...row.tradeIns, ...row.offerings]),
+    ...vendorItems,
+    ...vendorItems.flatMap((item) => item.prices),
+  ];
+}
+
 it("groups the planner rows and adds rankless and milestone syndicates", () => {
   const wiki = getSyndicateWiki();
   expect(wiki.locale).toBe("en");
@@ -92,6 +102,33 @@ it("omits the rank sigil fallback when the icon mirror is disabled", () => {
   }
 });
 
+it("provides a distinct HTTPS fallback for every mirrored wiki item icon", () => {
+  const items = wikiItems();
+  const missing = items.filter((item) => item.iconUrl && !item.iconFallbackUrl);
+  expect([...new Set(missing.map((item) => item.itemType))].sort()).toEqual([]);
+  for (const { itemType, iconUrl, iconFallbackUrl } of items) {
+    if (iconUrl) {
+      expect(iconFallbackUrl, itemType).not.toBe(iconUrl);
+      expect(new URL(iconFallbackUrl!).protocol, itemType).toBe("https:");
+    } else {
+      expect(iconFallbackUrl, itemType).toBeNull();
+    }
+  }
+});
+
+it("omits wiki item icon fallbacks when the icon mirror is disabled", () => {
+  vi.stubEnv("WFHELPER_ICON_MIRROR_DISABLED", "1");
+  try {
+    buildDatabase();
+    for (const { itemType, iconFallbackUrl } of wikiItems()) {
+      expect(iconFallbackUrl, itemType).toBeNull();
+    }
+  } finally {
+    vi.unstubAllEnvs();
+    buildDatabase();
+  }
+});
+
 it("keeps Simaris rankless and suppresses standing for both milestone ladders", () => {
   const simaris = entry("LibrarySyndicate");
   expect(simaris).toMatchObject({
@@ -146,8 +183,28 @@ it("refreshes cached item names and icons after an item database rebuild", () =>
     expect(offering("ZarimanSyndicate", portrait)).toMatchObject({
       name: "Test Portrait",
       iconUrl: toIconMirrorUrl("https://browse.wf" + icon),
+      iconFallbackUrl: "https://browse.wf" + icon,
     });
     expect(getSyndicateWiki()).toBe(after);
+  } finally {
+    overlay.mockRestore();
+    buildDatabase();
+  }
+});
+
+it("prefers the DE texture over browse.wf for an offering's icon fallback", () => {
+  const icon = "/Lotus/Interface/Icons/TestPortrait.png";
+  const texture = "/Lotus/Interface/Icons/Test Portrait.jpg!00_123abc";
+  const overlay = vi.spyOn(publicExportSource, "getOverlay").mockReturnValue({
+    exports: { ExportCustoms: { [portrait]: { name: "Test Portrait", icon } } },
+    images: { [portrait]: texture },
+  });
+  try {
+    buildDatabase();
+    expect(lookupItem(portrait)?.browseWfUrl).toBe("https://browse.wf" + icon);
+    expect(offering("ZarimanSyndicate", portrait)?.iconFallbackUrl).toBe(
+      "https://content.warframe.com/PublicExport" + encodeURI(texture),
+    );
   } finally {
     overlay.mockRestore();
     buildDatabase();
@@ -168,6 +225,7 @@ it("serves mirrored pack art through the wiki fallback", () => {
   const source = packIconSource("/Lotus/Types/StoreItems/Packages/SyndicateArmorPackSM");
   expect(source).toEqual(expect.any(String));
   expect(pack?.iconUrl).toBe(toIconMirrorUrl(source));
+  expect(pack?.iconFallbackUrl).toBe(source);
 });
 
 it.each([
