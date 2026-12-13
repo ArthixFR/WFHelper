@@ -949,7 +949,7 @@
                   {@const pinned = pinnedSet.has(pinKey)}
                   <div
                     class="item-card group {item.status === 'missing'
-                      ? 'opacity-60'
+                      ? 'opacity-75'
                       : item.status === 'mastered'
                         ? 'border-success/25'
                         : item.status === 'progress'
