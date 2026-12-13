@@ -793,6 +793,8 @@
   "common.mastered": "Mastered",
   "common.parentItemOwned": "Parent item owned",
   "common.parentOwned": "Parent owned",
+  "common.masteredShort": "M",
+  "common.parentOwnedShort": "P",
   "common.parentReadyToClaim": "Parent item finished in the foundry and ready to claim",
   "common.mastery": "Mastery",
   "common.moreCount": "+{count} more",

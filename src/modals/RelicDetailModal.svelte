@@ -363,12 +363,14 @@
               {#if $showMasteredBadges && marks.mastered}<span
                   class="detail-tag mastered shrink-0"
                   data-item-mark="mastered"
-                  title={$tr("common.mastered")}>{$tr("common.mastered")}</span
+                  title={$tr("common.mastered")}
+                  aria-label={$tr("common.mastered")}>{$tr("common.masteredShort")}</span
                 >{/if}
               {#if $showOwnedParentBadges && marks.crafted}<span
                   class="detail-tag crafted shrink-0"
                   data-item-mark="crafted"
-                  title={$tr("common.parentItemOwned")}>{$tr("common.parentOwned")}</span
+                  title={$tr("common.parentItemOwned")}
+                  aria-label={$tr("common.parentItemOwned")}>{$tr("common.parentOwnedShort")}</span
                 >{/if}
             </span>
             <span class="text-right text-xs text-text-secondary">{reward.chance}%</span>
