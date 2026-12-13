@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { withCommunitySyndicates } from "../../src/data/syndicateCommunity.js";
 import { SYNDICATE_RANKS } from "../../src/data/syndicateRanks.js";
 import generated from "../../src/data/syndicateRanks.json";
+import de from "../../src/i18n/de.json";
+import en from "../../src/i18n/en.json";
+import ko from "../../src/i18n/ko.json";
+import zh from "../../src/i18n/zh.json";
 import { costCurrency, FORNAX_BIT_ITEM } from "../../src/lib/syndicates/currency.js";
 import { planSteps, syndicateStatus } from "../../src/lib/syndicates/rankup.js";
 import type { SyndicateMeta } from "../../config/shared/syndicateTypes.js";
@@ -36,6 +40,14 @@ function fornax(): SyndicateMeta {
 }
 
 describe("community syndicates", () => {
+  it("uses a shared Bits totals note across syndicates in every locale", () => {
+    const key = "syndicates.totalsIncludesBits";
+    expect(en[key]).not.toContain("Fornax");
+    expect(de[key]).not.toContain("Fornax");
+    expect(ko[key]).not.toContain("포르낙스");
+    expect(zh[key]).not.toContain("熔城");
+  });
+
   it("lists the Cleaving Glaive with its own daily pool and Bits costs", () => {
     const meta = glaive();
     expect(meta).toMatchObject({
