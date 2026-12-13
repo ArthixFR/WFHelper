@@ -169,8 +169,13 @@ function renderSlotValues(container, price, ducats) {
   }
 }
 
+// displayName is the game-language name; name stays English for prices.
+function shownName(entry) {
+  return (entry && (entry.displayName || entry.name)) || "";
+}
+
 function partTooltip(part) {
-  const name = part.name || t("overlay.reward.partFallback");
+  const name = shownName(part) || t("overlay.reward.partFallback");
   const counts = `${formatCount(part.ownedCount)}/${formatCount(part.requiredCount)}`;
   const building = part.building === true ? ` ${t("overlay.reward.partInFoundry")}` : "";
   const reward = part.isReward ? ` ${t("overlay.reward.partIsReward")}` : "";
@@ -206,7 +211,7 @@ function appendSetParts(container, parts) {
     } else {
       const fallback = document.createElement("span");
       fallback.className = "slot-set-part-fallback";
-      fallback.textContent = String(part.name || "?")
+      fallback.textContent = String(shownName(part) || "?")
         .charAt(0)
         .toUpperCase();
       iconBox.appendChild(fallback);
@@ -286,7 +291,7 @@ function renderSlot(index) {
   }
 
   slotEl.classList.add("has-item");
-  nameEl.textContent = item.name;
+  nameEl.textContent = shownName(item);
   nameEl.className = "slot-name";
   rarityEl.textContent = rarityLabel(item.rarity);
   rarityEl.className = `slot-rarity ${rarityClass(item.rarity)}`;
@@ -356,7 +361,7 @@ function updateBestPick() {
   if (bestIndex >= 0) {
     slotElement(bestIndex).classList.add("best-slot");
     const name = document.createElement("span");
-    name.textContent = `${slotState[bestIndex].item.name} - `;
+    name.textContent = `${shownName(slotState[bestIndex].item)} - `;
     bestEl.appendChild(name);
     appendCurrencyValue(
       bestEl,
@@ -597,7 +602,7 @@ function renderPlannerCards() {
       const name = document.createElement("span");
       name.className = "plan-reward-name reward-field-hidden";
       name.dataset.rewardField = `reward${index}Name`;
-      name.textContent = reward.name || "-";
+      name.textContent = shownName(reward) || "-";
       name.title = name.textContent;
       const chance = document.createElement("span");
       chance.className = "plan-reward-chance reward-field-hidden";

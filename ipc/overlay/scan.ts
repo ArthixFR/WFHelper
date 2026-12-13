@@ -74,6 +74,8 @@ type RewardItem = {
 
 type SetPartProgress = {
   name: string;
+  /** The name in the game's language, only when it differs from English. */
+  displayName?: string;
   imageUrl: string | null;
   ownedCount: number;
   requiredCount: number;
@@ -185,8 +187,10 @@ function setProgress(
     owned += Math.min(count, needed);
     completeSets = Math.min(completeSets, Math.floor(count / needed));
     const componentEntry = itemDatabase.lookupItem(component.uniqueName);
+    const partName = component.name || componentEntry?.name || "Part";
     parts.push({
-      name: component.name || componentEntry?.name || "Part",
+      name: partName,
+      ...itemDatabase.localizedNameFields(component.uniqueName, componentEntry?.name || partName),
       imageUrl: componentEntry?.imageUrl || null,
       ownedCount: count,
       requiredCount: needed,
@@ -265,8 +269,15 @@ function enrichRewardItems(items: unknown[], inventoryData: InventoryData): unkn
     const vaulted =
       typeof rawVaulted === "boolean" && !isFormaReward(item.name) ? rawVaulted : undefined;
 
+    // `name` stays English for prices and matching; the card shows displayName.
+    const localized =
+      uniqueName && typeof item.name === "string"
+        ? itemDatabase.localizedNameFields(uniqueName, item.name)
+        : {};
+
     return {
       ...rest,
+      ...localized,
       ...(uniqueName ? { uniqueName } : {}),
       ducats,
       partOwnedCount,
