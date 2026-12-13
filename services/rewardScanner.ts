@@ -1,5 +1,7 @@
 import fs from "node:fs";
+import { getGameLocale, onGameLocaleChange } from "./gameLocale";
 import { withScope } from "./logger";
+import { withLocalizedRewardNames } from "./rewardOcrNames";
 import { createEraOcr, createRewardOcrRunner } from "./rewardScannerOcr";
 import { recognizeRewardStripOnnx, rewardOcrOnnxAvailable } from "./rewardOcrOnnx";
 import { SCANNER_TUNING } from "./rewardScannerSupport";
@@ -36,11 +38,28 @@ const { runOCR, runOCRBuffer, runOCRStructuredBuffer } = createRewardOcrRunner({
 let relicItems: SortedItem[] = [];
 let sortedItems: SortedItem[] = [];
 
+// Longest spelling first: the band pass lets a longer name claim its phrase.
+function rebuildMatchPool(): void {
+  const pool = withLocalizedRewardNames(relicItems);
+  const spelling = (item: SortedItem) => item.ocrName || item.name;
+  sortedItems = pool.sort((a, b) => spelling(b).length - spelling(a).length);
+  const localized = pool.length - relicItems.length;
+  log.info(
+    `[RewardScanner] Item list updated: ${relicItems.length} items` +
+      (localized > 0 ? `, ${localized} localized spellings (${getGameLocale()})` : ""),
+  );
+}
+
 export function setRelicItems(items: SortedItem[]): void {
   relicItems = Array.isArray(items) ? items : [];
-  sortedItems = [...relicItems].sort((a, b) => b.name.length - a.name.length);
-  log.info(`[RewardScanner] Item list updated: ${relicItems.length} items`);
+  rebuildMatchPool();
 }
+
+// The client prints names in the game language the user picked, so a change of
+// it swaps the localized half of the pool.
+onGameLocaleChange(() => {
+  if (relicItems.length > 0) rebuildMatchPool();
+});
 
 const eraOcr = createEraOcr({
   runOCR,

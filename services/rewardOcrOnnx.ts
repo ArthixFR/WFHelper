@@ -2,6 +2,7 @@
 
 import { withScope } from "./logger";
 import { normalizeErrorMessage } from "../config/shared/errors";
+import { foldDiacritics } from "../config/shared/textNormalize";
 import { ocrStripTargetWidth, otsuThreshold } from "./rewardScannerImage";
 import { paddleRecognizerAvailable, recognizePaddleCrops, type RgbCrop } from "./rivenOcrOnnx";
 import { loadSharp } from "./sharpRuntime";
@@ -94,9 +95,10 @@ export function splitStripRows(mono: Uint8Array, width: number, height: number):
   return out.filter((seg) => seg.y2 - seg.y1 + 1 >= MIN_LINE_HEIGHT).sort((a, b) => a.y1 - b.y1);
 }
 
-/** Restore spaces lost by the CH model at item-name case boundaries. */
+/** Restore spaces lost by the CH model at item-name case boundaries. Accents
+ *  fold first: a localized name would otherwise split at each of them. */
 export function cleanOnnxRowText(text: string): string {
-  return String(text || "")
+  return foldDiacritics(text)
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[^A-Za-z0-9 &'-]/g, " ")
     .replace(/\s+/g, " ")

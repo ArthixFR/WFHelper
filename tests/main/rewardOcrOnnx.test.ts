@@ -74,6 +74,11 @@ describe("cleanOnnxRowText", () => {
     expect(cleanOnnxRowText("一——二 Epitaph Prime Receiver")).toBe("Epitaph Prime Receiver");
   });
 
+  it("keeps the letters of an accented localized name", () => {
+    expect(cleanOnnxRowText("Nova Prime - Systèmes (Schéma)")).toBe("Nova Prime - Systemes Schema");
+    expect(cleanOnnxRowText("RhinoPrimeChâssis")).toBe("Rhino Prime Chassis");
+  });
+
   it("keeps ampersands and already-spaced names", () => {
     expect(cleanOnnxRowText("Cobra & Crane Prime Blueprint")).toBe("Cobra & Crane Prime Blueprint");
     expect(cleanOnnxRowText("Wukong Prime Chassis")).toBe("Wukong Prime Chassis");

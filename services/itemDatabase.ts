@@ -1094,9 +1094,14 @@ function localizeItemName(
   if (nameKey) return localizeName(nameKey, english);
   const result = itemsByUniqueName[resultTypeByBlueprint[uniqueName]];
   if (!result) return english;
+  return localizedBlueprintName(localizeName(result.nameKey, result.name));
+}
+
+/** "<item> Blueprint" in the active game language, in DE's own word order. */
+export function localizedBlueprintName(localizedItemName: string): string {
   return localizeName(BLUEPRINT_PATTERN_KEY, BLUEPRINT_PATTERN_EN).replace(
     "|ITEM|",
-    localizeName(result.nameKey, result.name),
+    localizedItemName,
   );
 }
 

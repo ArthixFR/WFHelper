@@ -440,3 +440,38 @@ describe("era ambiguity counts the forms the detector accepts", () => {
     expect(detectRelicEraFromTileLabelText("Axi A12 Relic").era).toBe("axi");
   });
 });
+
+describe("localized spellings", () => {
+  const POOL = [
+    { name: "Rhino Prime Chassis Blueprint" },
+    { name: "Rhino Prime Blueprint" },
+    { name: "Rhino Prime Chassis Blueprint", ocrName: "Rhino Prime - Châssis" },
+    { name: "Rhino Prime Blueprint", ocrName: "Rhino Prime (Schéma)" },
+  ];
+
+  it("reports the English name for a localized read", () => {
+    const hit = matchSingleRewardTextDetailed("RHINO PRIME - CHÂSSIS", POOL);
+    expect(hit.item?.name).toBe("Rhino Prime Chassis Blueprint");
+    expect(hit.mode).toBe("exact");
+  });
+
+  it("ranks one item once however many of its spellings matched", () => {
+    const ranked = rankRewardCandidatesDetailed("Rhino Prime Chassis", POOL, 4);
+    const names = ranked.map((entry) => entry.item?.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names[0]).toBe("Rhino Prime Chassis Blueprint");
+  });
+
+  it("keeps an accent-free English read on its old path", () => {
+    // A u-umlaut for a "B" is noise in an English read; the plain read wins.
+    const hit = matchSingleRewardTextDetailed("Rhino Primeülueprint", POOL);
+    expect(hit.item?.name).toBe("Rhino Prime Blueprint");
+  });
+});
+
+describe("localized era labels", () => {
+  it("reads a French relic tile", () => {
+    expect(detectRelicEraFromTileLabelText("Relique Méso V6 [Éclatante]").era).toBe("meso");
+    expect(detectRelicEraFromTileLabelText("RELIQUE AXI A12").era).toBe("axi");
+  });
+});

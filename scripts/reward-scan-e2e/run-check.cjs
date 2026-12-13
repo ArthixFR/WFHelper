@@ -66,6 +66,18 @@ const SCREENS = [
       3: "Yareli Prime Chassis Blueprint",
     },
   },
+  // The clean screen in French: the client's own names still report English.
+  {
+    file: "synthetic-fr.png",
+    synthetic: true,
+    gameLocale: "fr",
+    expect: {
+      0: "Vadarya Prime Stock",
+      1: "Perigale Prime Blueprint",
+      2: "Pangolin Prime Handle",
+      3: "Yareli Prime Chassis Blueprint",
+    },
+  },
   {
     file: "real-4p.png",
     expect: {
@@ -163,6 +175,20 @@ const SCREENS = [
       1: "Bronco Prime Receiver",
       2: "Paris Prime Lower Limb",
       3: "Vadarya Prime Barrel",
+    },
+  },
+  // A French client at 90% interface scale: localized names ("Orthos Prime -
+  // Manche", "Trumna Prime (Schema)") with status tags above each card.
+  {
+    file: "real-full-4p-fr-ui90.png",
+    publicFixture: true,
+    gameLocale: "fr",
+    warframeUiScale: 0.9,
+    expect: {
+      0: "Trumna Prime Blueprint",
+      1: "Orthos Prime Handle",
+      2: "Kestrel Prime Blade",
+      3: "Orthos Prime Blueprint",
     },
   },
   {
@@ -298,9 +324,23 @@ function parseImageArg(argv) {
   return resolved;
 }
 
+// The client settings a screenshot was taken with: its game language and its
+// interface scale as a fraction (0.9 for 90%), when they are not the defaults.
+function parseOptionArg(argv, flag) {
+  const at = argv.indexOf(flag);
+  if (at === -1) return undefined;
+  const value = argv[at + 1];
+  if (!value) throw new Error(`${flag} needs a value`);
+  return value;
+}
+
 (async () => {
   const readerFilter = parseReaderFilter(process.env.REWARD_SCAN_READERS);
   const singleImage = parseImageArg(process.argv.slice(2));
+  const singleImageClient = {
+    gameLocale: parseOptionArg(process.argv.slice(2), "--game-locale"),
+    warframeUiScale: Number(parseOptionArg(process.argv.slice(2), "--ui-scale")) || undefined,
+  };
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "wfh-scan-e2e-"));
   console.log(`Scan diagnostics (retained on failure): ${workDir}`);
   const screenDir = path.join(workDir, "screens");
@@ -388,7 +428,7 @@ function parseImageArg(argv) {
   const failures = [];
   let gatingRuns = 0;
 
-  async function scanImage(imgPath, scannerPath, reader) {
+  async function scanImage(imgPath, scannerPath, reader, client = {}) {
     // retries cover the relic item list still loading at boot
     for (let attempt = 0; attempt < 15; attempt++) {
       let result;
@@ -396,6 +436,8 @@ function parseImageArg(argv) {
         result = await app.evaluate(
           async ({ nativeImage }, p) => {
             const scanner = process.mainModule.require(p.scannerPath);
+            // The client language picks the OCR engine and the localized names.
+            process.mainModule.require(p.localePath).setGameLocale(p.gameLocale);
             const image = nativeImage.createFromPath(p.imgPath);
             if (image.isEmpty()) return { error: "image failed to load" };
             // same frame is scanned once per reader, and the dedup cache would
@@ -409,10 +451,17 @@ function parseImageArg(argv) {
                 sourceId: null,
                 sourceDisplayId: null,
               },
-              { reader: p.reader },
+              { reader: p.reader, warframeUiScale: p.warframeUiScale },
             );
           },
-          { imgPath, scannerPath, reader },
+          {
+            imgPath,
+            scannerPath,
+            reader,
+            gameLocale: client.gameLocale || "en",
+            warframeUiScale: client.warframeUiScale,
+            localePath: path.join(path.dirname(scannerPath), "gameLocale.js"),
+          },
         );
       } catch (err) {
         if (!/has been closed|Target closed/i.test(String(err))) throw err;
@@ -435,7 +484,7 @@ function parseImageArg(argv) {
 
     if (singleImage) {
       for (const reader of readerFilter ? [...readerFilter] : KNOWN_READERS) {
-        const result = await scanImage(singleImage, scannerPath, reader);
+        const result = await scanImage(singleImage, scannerPath, reader, singleImageClient);
         console.log(
           `[${path.basename(singleImage)}][${reader}] strategy=${result?.meta?.strategy ?? "none"}`,
         );
@@ -473,7 +522,7 @@ function parseImageArg(argv) {
       }
       for (const reader of readers) {
         if (!screen.info) gatingRuns += 1;
-        const result = await scanImage(screenPath, scannerPath, reader);
+        const result = await scanImage(screenPath, scannerPath, reader, screen);
         const bySlot = new Map((result?.items || []).map((it) => [it.slotIndex, it.name]));
         console.log(
           `[${screen.file}][${reader}] strategy=${result?.meta?.strategy ?? "none"} items=` +

@@ -1,7 +1,11 @@
 import { levenshteinDistance } from "./rewardScannerUtils";
 import { normalizeOcrPhrase } from "../config/shared/ocrPhrase";
 import { hasQuantityPrefix, stripQuantityPrefix } from "../config/shared/quantityPrefix";
-import { normalizeForOcr, normalizeForSearch } from "../config/shared/textNormalize";
+import {
+  foldDiacritics,
+  normalizeForOcr,
+  normalizeForSearch,
+} from "../config/shared/textNormalize";
 
 export const MAX_REWARD_SLOTS = 4;
 const EXACT_MATCH_SKIP_OVERLAP_COUNT = 3;
@@ -46,8 +50,25 @@ function isUsefulPartialRewardText(text: string): boolean {
 }
 
 export interface SortedItem {
+  /** English name: the join key every result is reported under. */
   name: string;
+  /** The game client's own spelling when it differs; only matching reads it. */
+  ocrName?: string;
   [key: string]: unknown;
+}
+
+/** The spelling the capture is compared against. */
+function matchName(item: SortedItem): string {
+  return item.ocrName || item.name;
+}
+
+// A localized spelling carries accents and DE's punctuation (the dash and the
+// bracketed blueprint word of French part names) that no capture reproduces
+// reliably, so it is compared on its letters and digits alone, folded alike.
+function looseRewardPhrase(value: string): string {
+  return normalizeForSearch(foldDiacritics(value))
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
 interface MatchEntry {
@@ -157,19 +178,31 @@ export function matchItemsDetailed(
   }
 
   const words = buildWordSet(text);
+  const looseText = looseRewardPhrase(ocrText);
+  const looseWords = buildWordSet(looseText);
   const found: MatchEntry[] = [];
+  // Keyed by the English name, so one item cannot fill two slots by being read
+  // once under each of its spellings.
   const usedNames = new Set<string>();
   const overlapThreshold = Math.max(Number(threshold) || 0, OVERLAP_CONFIDENCE_FLOOR);
 
+  // English names keep the exact form they always had; a localized one is
+  // compared in the folded space on both sides.
+  const formsOf = (item: SortedItem) =>
+    item.ocrName
+      ? { name: looseRewardPhrase(item.ocrName), haystack: looseText, wordSet: looseWords }
+      : { name: normalizeForSearch(item.name), haystack: text, wordSet: words };
+
   for (const item of sortedItems) {
     if (found.length >= MAX_REWARD_SLOTS) break;
-    const normalizedName = normalizeForSearch(item.name);
-    if (!normalizedName || usedNames.has(normalizedName)) continue;
+    const key = normalizeForSearch(item.name);
+    const { name: normalizedName, haystack } = formsOf(item);
+    if (!normalizedName || usedNames.has(key)) continue;
 
-    const idx = findRewardPhrasePosition(text, normalizedName);
+    const idx = findRewardPhrasePosition(haystack, normalizedName);
     if (idx >= 0) {
       found.push({ item, pos: idx, confidence: 1, mode: "exact" });
-      usedNames.add(normalizedName);
+      usedNames.add(key);
     }
   }
 
@@ -180,23 +213,24 @@ export function matchItemsDetailed(
   if (shouldRunOverlapPass) {
     for (const item of sortedItems) {
       if (found.length >= MAX_REWARD_SLOTS) break;
-      const normalizedName = normalizeForSearch(item.name);
-      if (!normalizedName || usedNames.has(normalizedName)) continue;
+      const key = normalizeForSearch(item.name);
+      const { name: normalizedName, haystack, wordSet } = formsOf(item);
+      if (!normalizedName || usedNames.has(key)) continue;
 
       const itemWords = normalizedName.split(" ").filter((w) => w.length > 2);
       if (itemWords.length === 0) continue;
 
-      const matchedWords = itemWords.filter((w) => words.has(w)).length;
+      const matchedWords = itemWords.filter((w) => wordSet.has(w)).length;
       if (matchedWords < MIN_MATCHED_WORDS_FOR_OVERLAP) continue;
 
       const ratio = matchedWords / itemWords.length;
       if (ratio < overlapThreshold) continue;
 
-      const firstWord = itemWords.find((w) => words.has(w)) || "";
-      const pos = firstWord ? text.indexOf(firstWord) : text.length;
+      const firstWord = itemWords.find((w) => wordSet.has(w)) || "";
+      const pos = firstWord ? haystack.indexOf(firstWord) : haystack.length;
 
       found.push({ item, pos, confidence: ratio, mode: "overlap" });
-      usedNames.add(normalizedName);
+      usedNames.add(key);
     }
   }
 
@@ -222,8 +256,13 @@ function similarityScore(a: string, b: string): number {
   return Math.max(0, 1 - distance / Math.max(a.length, b.length, 1));
 }
 
-function normalizeRewardWord(word: string): string {
-  const normalized = normalizeForSearch(word).replace(/[^a-z0-9]/g, "");
+// An English read drops an accented glyph (a "B" read as a u-umlaut is noise);
+// a localized read keeps the letter under the accent.
+function normalizeRewardWord(word: string, fold: boolean): string {
+  const normalized = normalizeForSearch(fold ? foldDiacritics(word) : word).replace(
+    /[^a-z0-9]/g,
+    "",
+  );
   if (!normalized) return "";
   return REWARD_TOKEN_ALIASES[normalized] || normalized;
 }
@@ -232,10 +271,10 @@ function normalizeRewardWord(word: string): string {
 // Blueprint", so the spacing is collapsed before anything compares the two.
 const QUANTITY_PREFIX_SPACING = /^(\d+)\s+x(?=\s|$)/;
 
-function normalizeRewardText(text: string): string {
+function normalizeRewardText(text: string, fold = false): string {
   return String(text || "")
     .split(/\s+/)
-    .map((word) => normalizeRewardWord(word))
+    .map((word) => normalizeRewardWord(word, fold))
     .filter(Boolean)
     .join(" ")
     .trim()
@@ -275,8 +314,9 @@ function cachedName(cache: Map<string, string>, name: string, build: () => strin
   return value;
 }
 
+// Names always fold: an English one has nothing to fold, a localized one must.
 function normalizedItemName(name: string): string {
-  return cachedName(normalizedNameCache, name, () => normalizeRewardText(name));
+  return cachedName(normalizedNameCache, name, () => normalizeRewardText(name, true));
 }
 
 function foldedItemName(name: string): string {
@@ -296,7 +336,7 @@ function dropQuantityPrefixMismatches(
   const countedSeen = new Set<string>();
   for (const entry of ranked) {
     if (!entry.item) continue;
-    const name = normalizedItemName(entry.item.name);
+    const name = normalizedItemName(matchName(entry.item));
     const bareName = stripQuantityPrefix(name);
     if (!bareName) continue;
     const counted = bareName !== name;
@@ -364,27 +404,30 @@ function boostUniqueStructuralCandidate(
   if (textWords.length < 2) return;
   if (ranked.some((entry) => entry.mode === "exact")) return;
 
-  // Key by name so duplicate pool entries cannot fake ambiguity.
-  const prefixHits = new Map<string, SingleItemMatchResult>();
-  const containsHits = new Map<string, SingleItemMatchResult>();
-  const subsequenceHits = new Map<string, SingleItemMatchResult>();
+  // Key by the English name so duplicate pool entries, or one item under two
+  // spellings, cannot fake ambiguity.
+  type Hit = { entry: SingleItemMatchResult; normalizedName: string };
+  const prefixHits = new Map<string, Hit>();
+  const containsHits = new Map<string, Hit>();
+  const subsequenceHits = new Map<string, Hit>();
   const thinSubsequence = new Set<string>();
   for (const entry of ranked) {
     if (!entry.item) continue;
-    const normalizedName = normalizedItemName(entry.item.name);
+    const key = entry.item.name;
+    const normalizedName = normalizedItemName(matchName(entry.item));
     if (entry.mode === "substring" && normalizedName.startsWith(`${text} `)) {
-      prefixHits.set(normalizedName, entry);
+      prefixHits.set(key, { entry, normalizedName });
     } else if (entry.mode === "substring" && containsRewardPhrase(text, normalizedName)) {
-      containsHits.set(normalizedName, entry);
+      containsHits.set(key, { entry, normalizedName });
     } else {
       const nameWords = normalizedName.split(" ").filter((word) => word.length > 1);
       if (nameWords.length <= textWords.length) continue;
       if (!isOrderedWordSubsequence(textWords, nameWords)) continue;
       // Thin evidence bars a name from winning, never from competing: culling it
       // here would leave a rival alone in the tier and make it look unique.
-      subsequenceHits.set(normalizedName, entry);
+      subsequenceHits.set(key, { entry, normalizedName });
       if (textWords.length / nameWords.length < MIN_SUBSEQUENCE_WORD_RATIO) {
-        thinSubsequence.add(normalizedName);
+        thinSubsequence.add(key);
       }
     }
   }
@@ -394,8 +437,10 @@ function boostUniqueStructuralCandidate(
   const tier = [prefixHits, containsHits, subsequenceHits].find((hits) => hits.size > 0);
   if (!tier || tier.size !== 1) return;
 
-  const [name, target] = tier.entries().next().value as [string, SingleItemMatchResult];
-  if (!target.item || thinSubsequence.has(name)) return;
+  const [key, hit] = tier.entries().next().value as [string, Hit];
+  const target = hit.entry;
+  const name = hit.normalizedName;
+  if (!target.item || thinSubsequence.has(key)) return;
   if (target.confidence >= UNIQUE_STRUCTURAL_CONFIDENCE) return;
   target.confidence = UNIQUE_STRUCTURAL_CONFIDENCE;
   target.item.confidence = target.confidence;
@@ -407,18 +452,42 @@ export function rankRewardCandidatesDetailed(
   sortedItems: SortedItem[],
   limit = 5,
 ): SingleItemMatchResult[] {
-  const text = normalizeRewardText(ocrText);
-  if (!text) {
+  // The plain read keeps every English heuristic as it was; the folded one exists
+  // for localized names and only differs when the capture held an accent.
+  const reads = new Set(
+    [normalizeRewardText(ocrText), normalizeRewardText(ocrText, true)].filter(Boolean),
+  );
+  if (reads.size === 0) {
     return [{ item: null, confidence: 0, score: 0, mode: "none" }];
   }
 
+  const ranked = [...reads].flatMap((text) => rankNormalizedRead(text, sortedItems));
+  ranked.sort(
+    (a, b) =>
+      b.score - a.score ||
+      b.confidence - a.confidence ||
+      (b.item ? matchName(b.item).length : 0) - (a.item ? matchName(a.item).length : 0),
+  );
+  // One item can rank under its English and its localized spelling; keep its best.
+  const seen = new Set<string>();
+  const unique = ranked.filter((entry) => {
+    const key = entry.item?.name ?? "";
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return unique.slice(0, Math.max(1, limit));
+}
+
+function rankNormalizedRead(text: string, sortedItems: SortedItem[]): SingleItemMatchResult[] {
   const textWords = text.split(" ").filter((word) => word.length > 1);
   const foldedText = foldOcrConfusions(text);
   const textHasQuantity = hasQuantityPrefix(text);
   const ranked: SingleItemMatchResult[] = [];
 
   for (const item of sortedItems) {
-    const normalizedName = normalizedItemName(item.name);
+    const spelling = matchName(item);
+    const normalizedName = normalizedItemName(spelling);
     if (!normalizedName) continue;
 
     // Disjoint score bands: exact > substring > fuzzy, so a fuzzy near-miss on a
@@ -433,7 +502,7 @@ export function rankRewardCandidatesDetailed(
       continue;
     }
 
-    const foldedName = foldedItemName(item.name);
+    const foldedName = foldedItemName(spelling);
     if (foldedText && foldedText === foldedName) {
       // Scored just under a literal hit so the untouched spelling still wins.
       ranked.push({
@@ -536,14 +605,7 @@ export function rankRewardCandidatesDetailed(
 
   const survivors = dropQuantityPrefixMismatches(ranked, text);
   boostUniqueStructuralCandidate(survivors, text, textWords);
-
-  survivors.sort(
-    (a, b) =>
-      b.score - a.score ||
-      b.confidence - a.confidence ||
-      (b.item?.name.length || 0) - (a.item?.name.length || 0),
-  );
-  return survivors.slice(0, Math.max(1, limit));
+  return survivors;
 }
 
 export function matchSingleRewardTextDetailed(

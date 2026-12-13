@@ -120,6 +120,35 @@
       "height": 607,
       "sha256": "7c9e07be5ea4fce9a423e35932e2a6bdd8426999fb8c3b9bcc899e7922bb98ad",
       "unmaskedPixelsVerified": true
+    },
+    {
+      "file": "real-full-4p-fr-ui90.png",
+      "masks": [
+        {
+          "left": 84,
+          "top": 38,
+          "width": 173,
+          "height": 46
+        },
+        {
+          "left": 578,
+          "top": 501,
+          "width": 770,
+          "height": 30
+        }
+      ],
+      "expected": [
+        "Trumna Prime Blueprint",
+        "Orthos Prime Handle",
+        "Kestrel Prime Blade",
+        "Orthos Prime Blueprint"
+      ],
+      "width": 1919,
+      "height": 1079,
+      "gameLanguage": "fr",
+      "interfaceScale": 0.9,
+      "sha256": "77e312917cea52fe0b445945ccd843475c4e47d4e49350f093d64af4605986e1",
+      "unmaskedPixelsVerified": true
     }
   ]
 }
