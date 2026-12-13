@@ -42,7 +42,7 @@
       {/if}
       <p class="m-0">
         {$translate(earningKey(entry), {
-          name: card.nameKey ? $translate(card.nameKey) : card.name,
+          name: card.name,
         })}
       </p>
       {#if entry.tag === "LibrarySyndicate"}

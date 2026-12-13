@@ -58,10 +58,7 @@
   </ThemedPanel>
 {:else}
   <div class="ranks-grid grid gap-4 text-sm text-text-secondary">
-    <article
-      data-syndicate-planner={entry.tag}
-      aria-label={card.nameKey ? $tr(card.nameKey) : card.name}
-    >
+    <article data-syndicate-planner={entry.tag} aria-label={card.name}>
       <ThemedPanel className="flex flex-col gap-2 p-3">
         {#if entry.kind === "milestone"}
           <p class="m-0">

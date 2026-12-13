@@ -136,7 +136,7 @@
     bind:this={nav}
     role="tablist"
     tabindex="-1"
-    aria-label={card.nameKey ? $tr(card.nameKey) : card.name}
+    aria-label={card.name}
     onkeydown={navigate}
     class="sticky top-0 z-10 border-b border-border-subtle bg-bg-surface"
   >

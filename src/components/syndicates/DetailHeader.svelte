@@ -44,7 +44,7 @@
     <SyndicateSummary card={summary} {resetIn} size={72}>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 class="m-0 text-xl font-semibold text-text-heading">
-          {card.nameKey ? $tr(card.nameKey) : card.name}
+          {card.name}
         </h2>
         <span class="rounded bg-[var(--ui-control-bg)] px-2 py-1 text-xs"
           >{$tr(`syndicates.kind.${entry.kind}`)}</span
