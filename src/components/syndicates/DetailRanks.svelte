@@ -6,13 +6,13 @@
   import { buildWikiUrl } from "../../lib/wikiUrl.js";
   import { buildParsedItemFromDb } from "../../lib/parsedItemFromDb.js";
   import type { SyndicateWikiEntry } from "../../../config/shared/syndicateWikiTypes.js";
-  import { creditsRow, type RankUpStep } from "../../lib/syndicates/rankup.js";
+  import { creditsRow } from "../../lib/syndicates/rankup.js";
   import {
     groupRanks,
     rankLadder,
     earningKey,
     isRankReached,
-    paidCostParts,
+    paidCostText,
   } from "../../lib/syndicates/detail.js";
   import { simarisStatus } from "../../lib/syndicates/simaris.js";
   import { costCurrency } from "../../lib/syndicates/currency.js";
@@ -44,12 +44,6 @@
     if (have === null) return formatNumber(needed, $locale);
     const pair = formatOwnedNeeded(have, needed, $locale);
     return pair.needed + "\n" + $tr("syndicates.haveAmount", { amount: pair.owned });
-  }
-
-  function paidCostText(step: RankUpStep, currencyLabel: string): string {
-    return paidCostParts(step, currencyLabel, db)
-      .map(({ amount, label }) => `${formatNumber(amount, $locale)} ${label}`)
-      .join(", ");
   }
 
   function currencyIcon(iconItemType: string | null): string | null {
@@ -160,11 +154,12 @@
                   </span>
                 {/if}
                 {#if reached && level > 0 && !step.costUnknown}
-                  <p class="m-0 text-xs text-text-muted" data-syndicate-paid={level}>
-                    {$tr("syndicates.paidCost", {
-                      items: paidCostText(step, $tr(costCurrency(meta).labelKey)),
-                    })}
-                  </p>
+                  {@const items = paidCostText(step, $tr(costCurrency(meta).labelKey), db, $locale)}
+                  {#if items !== null}
+                    <p class="m-0 text-xs text-text-muted" data-syndicate-paid={level}>
+                      {$tr("syndicates.paidCost", { items })}
+                    </p>
+                  {/if}
                 {:else}
                   {#if step.initiation}<span class="text-xs text-warning"
                       >{$tr("syndicates.initiationIncluded")}</span

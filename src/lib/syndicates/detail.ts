@@ -17,7 +17,7 @@ import type {
   VendorCadence,
 } from "../../../config/shared/syndicateWikiTypes.js";
 import type { ItemDbEntry, RawInventoryData, RawInventoryEntry } from "../../types/inventory.js";
-import { DAY_MS, nextDailyResetUtc } from "../format.js";
+import { DAY_MS, formatNumber, nextDailyResetUtc } from "../format.js";
 import { en, type MessageKey } from "../../i18n/en.js";
 import { alignedPoolStrip, buildSyndicateCard, displayRankTitle } from "./overview.js";
 import { planSteps, syndicateStatus, type RankUpStep, type SyndicateStatus } from "./rankup.js";
@@ -58,6 +58,17 @@ export function paidCostParts(
   return [{ amount: step.credits, label: currencyLabel, itemType: null }, ...parts];
 }
 
+export function paidCostText(
+  step: Pick<RankUpStep, "credits" | "items">,
+  currencyLabel: string,
+  db: Record<string, Pick<ItemDbEntry, "displayName">>,
+  locale: string,
+): string | null {
+  const parts = paidCostParts(step, currencyLabel, db);
+  if (parts.length === 0) return null;
+  return parts.map(({ amount, label }) => `${formatNumber(amount, locale)} ${label}`).join(", ");
+}
+
 export function groupRanks(rows: ReturnType<typeof rankLadder>, current: number | null) {
   return {
     ladder: rows.filter(({ rank }) => rank.level >= 0),
@@ -88,13 +99,12 @@ export function rankLadder(
 
   const status: SyndicateStatus | null = meta && inv ? syndicateStatus(inv, meta) : null;
   const floor = Math.min(0, ranks[0]?.level ?? 0);
-  // Price past ranks from the bottom of the ladder. Keep the player's actual
-  // standing and initiation status for the steps still ahead.
+  // Price past ranks from before the player joined so rank 1 includes initiation.
   const history: RankUpStep[] =
     meta && floor < (status?.level ?? 0)
       ? planSteps(
           {
-            Affiliations: [{ Tag: meta.tag, Title: floor, Initiated: status?.initiated ?? false }],
+            Affiliations: [{ Tag: meta.tag, Title: floor, Initiated: false }],
           },
           meta,
           status?.level ?? 0,

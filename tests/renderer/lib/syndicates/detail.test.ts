@@ -19,6 +19,7 @@ import {
   offeringTypeCounts,
   ownedCount,
   paidCostParts,
+  paidCostText,
   groupRanks,
   rankLadder,
   tradeInRows,
@@ -29,6 +30,7 @@ import {
   vendorsFor,
 } from "../../../../src/lib/syndicates/detail.js";
 import { buildSyndicateCard } from "../../../../src/lib/syndicates/overview.js";
+import { planSteps } from "../../../../src/lib/syndicates/rankup.js";
 
 const midnight = Date.UTC(2026, 11, 12);
 const now = midnight + 3600000;
@@ -463,15 +465,50 @@ describe("rank ladder", () => {
       expect(neutral?.step).toBeUndefined();
     }
   });
-  it("marks only the selected steps, including recovery through Neutral", () => {
+  it("marks selected recovery steps through Neutral without charging initiation again", () => {
     const inv = { Affiliations: [{ Tag: meta.tag, Title: -2, Standing: -71000, Initiated: true }] };
     const rows = rankLadder(aligned, meta, inv, 2);
     expect(rows.filter((row) => row.planned).map((row) => row.rank.level)).toEqual([-1, 0, 1, 2]);
     expect(rows.filter((row) => row.targetable).map((row) => row.rank.level)).toEqual([
       1, 2, 3, 4, 5,
     ]);
-    expect(rows[3].step?.initiation).toBe(false);
+    expect(rows.find(({ rank }) => rank.level === 1)?.step?.initiation).toBe(false);
   });
+  it.each([0, 200])(
+    "includes initiation in reached rank 1 with %s extra Alloy Plate in the sacrifice",
+    (extraAlloyPlate) => {
+      const [alloyPlate] = meta.initiation!.items;
+      const pricedMeta = {
+        ...meta,
+        titles: meta.titles.map((title) =>
+          title.level === 1 && title.sacrifice && extraAlloyPlate > 0
+            ? {
+                ...title,
+                sacrifice: {
+                  ...title.sacrifice,
+                  items: [...title.sacrifice.items, { ...alloyPlate, count: extraAlloyPlate }],
+                },
+              }
+            : title,
+        ),
+      };
+      const inv = {
+        Affiliations: [{ Tag: meta.tag, Title: 3, Standing: 80_000, Initiated: true }],
+      };
+      const rows = rankLadder(aligned, pricedMeta, inv, 5);
+      expect(rows.find(({ rank }) => rank.level === 1)?.step).toMatchObject({
+        initiation: true,
+        credits: 40_000,
+        items: [
+          { ...alloyPlate, count: 500 + extraAlloyPlate },
+          { name: "Gallium", count: 2 },
+        ],
+      });
+      const planned = rows.filter((row) => row.planned);
+      expect(planned.map(({ rank }) => rank.level)).toEqual([4, 5]);
+      expect(planned.map(({ step }) => step)).toEqual(planSteps(inv, meta, 5));
+    },
+  );
   it("allows targets before joining and hides them at max rank", () => {
     const first = rankLadder(aligned, meta, {}, undefined);
     expect(first.some((row) => row.planned)).toBe(false);
@@ -530,5 +567,9 @@ describe("paid rank costs", () => {
       { amount: 1000, label: "Salvage", itemType: "/Salvage" },
       { amount: 2, label: "Morphics", itemType: "/Morphics" },
     ]);
+  });
+
+  it("omits paid cost text for a free Ventkids rank", () => {
+    expect(paidCostText({ credits: 0, items: [] }, "Credits", {}, "en")).toBeNull();
   });
 });
