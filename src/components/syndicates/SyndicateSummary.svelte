@@ -116,7 +116,11 @@
   </div>
   {#if card.kind === "rankless"}
     <div class="flex flex-wrap justify-between gap-1 text-xs" data-simaris-target>
-      <span>{target?.enemyName ?? $tr("syndicates.synthesisTarget")}</span>
+      <span
+        >{target?.enemyName
+          ? $tr("syndicates.synthesisTargetNamed", { name: target.enemyName })
+          : $tr("syndicates.synthesisTarget")}</span
+      >
       <span>{scans}</span>
     </div>
   {/if}
