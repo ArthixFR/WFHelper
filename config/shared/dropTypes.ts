@@ -21,6 +21,10 @@ export interface DropRow {
   chance: number | null;
   kind: DropKind;
   sourceUrl?: string;
+  /** `item` in the game language; only set when it differs from English. */
+  itemDisplay?: string;
+  /** `place` in the game language, with rotation and level words still English. */
+  placeDisplay?: string;
 }
 
 export type DropSearchMode = "item" | "place" | "enemy";

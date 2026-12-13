@@ -10,6 +10,8 @@ import type {
   DropSearchResult,
 } from "../config/shared/dropTypes";
 import { normalizeErrorMessage } from "../config/shared/errors";
+import { foldDiacritics } from "../config/shared/textNormalize";
+import { withLocalizedNames } from "./dropLocalize";
 import { createJsonCache } from "./jsonCache";
 import { withScope } from "./logger";
 import { correctedDropRarity } from "./relicRarity";
@@ -353,26 +355,45 @@ function placeSearchField(row: DropRow): string {
   return row.kind === "dojo" ? `${row.place} Dojo` : row.place;
 }
 
-/** Substring search by item (default), place or enemy, ranked: prefix > word-start > contains. */
+function searchKey(value: string): string {
+  return foldDiacritics(value).toLowerCase();
+}
+
+/** Best match of the query in either spelling: 0 prefix, 1 word start, 2 inside. */
+function matchScore(fields: ReadonlyArray<string | undefined>, q: string): number | null {
+  let best: number | null = null;
+  for (const raw of fields) {
+    if (!raw) continue;
+    const field = searchKey(raw);
+    const idx = field.indexOf(q);
+    if (idx < 0) continue;
+    const score = idx === 0 ? 0 : /\s/.test(field[idx - 1] || "") ? 1 : 2;
+    if (best === null || score < best) best = score;
+  }
+  return best;
+}
+
+/** Substring search by item (default), place or enemy, ranked: prefix > word-start > contains.
+ *  The game-language names are searched too, so a player can type them as the game shows them. */
 export function searchDrops(
   query: string,
   mode: DropSearchMode = "item",
   limit = 300,
 ): DropSearchResult {
-  const q = String(query || "")
-    .trim()
-    .toLowerCase();
+  const q = searchKey(String(query || "").trim());
   if (!q) return { rows: [], total: 0 };
 
   const scored: Array<{ row: DropRow; score: number }> = [];
-  for (const row of rows) {
+  for (const source of rows) {
     // "enemy" is the place search narrowed to the enemy tables; a location
     // search already finds these rows, the mode just makes that discoverable.
-    if (mode === "enemy" && row.kind !== "enemy") continue;
-    const field = (mode === "item" ? row.item : placeSearchField(row)).toLowerCase();
-    const idx = field.indexOf(q);
-    if (idx < 0) continue;
-    const score = idx === 0 ? 0 : /\s/.test(field[idx - 1] || "") ? 1 : 2;
+    if (mode === "enemy" && source.kind !== "enemy") continue;
+    const row = withLocalizedNames(source);
+    const score =
+      mode === "item"
+        ? matchScore([row.item, row.itemDisplay], q)
+        : matchScore([placeSearchField(row), row.placeDisplay], q);
+    if (score === null) continue;
     scored.push({ row, score });
   }
 
@@ -397,6 +418,7 @@ export function dropsForItem(name: string): DropRow[] {
   if (!target) return [];
   return rows
     .filter((row) => row.item.toLowerCase().replace(STACK_PREFIX, "") === target)
+    .map(withLocalizedNames)
     .sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0) || a.place.localeCompare(b.place));
 }
 

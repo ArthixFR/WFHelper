@@ -4,7 +4,7 @@
 
   import { relicDb, relicOwnedCounts } from "../stores/relics.js";
   import { activeComponent, openRelicDetailed } from "../stores/modals.js";
-  import { dropRarityColour } from "../lib/dropDisplay.js";
+  import { dropRarityColour, dropRarityLabel } from "../lib/dropDisplay.js";
   import { fissureTierClass, RELIC_ICON_PATHS, RELIC_QUALITY_SHORT_KEY } from "../lib/relic.js";
   import { ownedRelicQualities, relicGroupForDisplayName } from "../lib/relic/relicInventory.js";
   import { sortRelicRewards } from "../../config/shared/relicRewardOrder.js";
@@ -151,7 +151,8 @@
             </span>
             <span class="flex items-center gap-2 shrink-0">
               {#if d.chance}<span class="text-accent text-xs">{d.chance.toFixed(1)}%</span>{/if}
-              {#if d.rarity}<span class="text-text-muted">({d.rarity})</span>{/if}
+              {#if d.rarity}<span class="text-text-muted">({dropRarityLabel(d.rarity, $tr)})</span
+                >{/if}
               <span class="text-xs text-text-muted leading-none" aria-hidden="true">
                 {openRelicKey === rg.key ? "v" : ">"}
               </span>
@@ -231,7 +232,7 @@
                       class="text-xs font-semibold shrink-0"
                       style="color:{dropRarityColour(r.rarity)}"
                     >
-                      {r.rarity}
+                      {dropRarityLabel(r.rarity, $tr)}
                     </span>
                   </div>
                 {/each}
@@ -245,7 +246,8 @@
             <span class="text-text-primary">{d.location}</span>
             {#if d.chance}<span class="shrink-0 text-xs text-accent">{d.chance.toFixed(1)}%</span
               >{/if}
-            {#if d.rarity}<span class="text-text-muted">({d.rarity})</span>{/if}
+            {#if d.rarity}<span class="text-text-muted">({dropRarityLabel(d.rarity, $tr)})</span
+              >{/if}
           </div>
         {/if}
       {/each}

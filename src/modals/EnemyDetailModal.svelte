@@ -4,7 +4,13 @@
   import EnemySpawnList from "../components/enemies/EnemySpawnList.svelte";
   import WikiButton from "../components/WikiButton.svelte";
   import { loadCodexScans } from "../lib/codexScansLazy.js";
-  import { dropRarityColour, formatDropChance } from "../lib/dropDisplay.js";
+  import {
+    dropItemLabel,
+    dropPlaceLabel,
+    dropRarityColour,
+    dropRarityLabel,
+    formatDropChance,
+  } from "../lib/dropDisplay.js";
   import { normalizeEnemyName } from "../lib/enemies/enemyName.js";
   import { loadEnemyInfo } from "../lib/enemies/enemyInfoLazy.js";
   // Aliased: a store named `tr` makes svelte-check flag every <tr> row as a lowercase component.
@@ -279,11 +285,11 @@
               <tbody>
                 {#each drops as row (row.item + "|" + row.place + "|" + row.kind + "|" + row.rarity + "|" + row.chance)}
                   <tr class="border-t border-border/60">
-                    <td class="px-2.5 py-1 text-text-primary">{row.item}</td>
-                    <td class="px-2.5 py-1 text-text-secondary">{row.place}</td>
+                    <td class="px-2.5 py-1 text-text-primary">{dropItemLabel(row)}</td>
+                    <td class="px-2.5 py-1 text-text-secondary">{dropPlaceLabel(row, $t)}</td>
                     <td class="whitespace-nowrap px-2.5 py-1 text-right">
                       <span class="font-semibold" style="color:{dropRarityColour(row.rarity)}"
-                        >{row.rarity}</span
+                        >{dropRarityLabel(row.rarity, $t)}</span
                       >
                       <span class="ml-1.5 text-accent">{formatDropChance(row.chance)}</span>
                     </td>

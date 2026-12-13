@@ -10,7 +10,13 @@
   import { canonicalSyndicateKey } from "../lib/bountyRewards.js";
   import { buildItemNameIndex } from "../lib/componentResolution.js";
   import { loadCodexScans } from "../lib/codexScansLazy.js";
-  import { dropRarityColour, formatDropChance } from "../lib/dropDisplay.js";
+  import {
+    dropItemLabel,
+    dropPlaceLabel,
+    dropRarityColour,
+    dropRarityLabel,
+    formatDropChance,
+  } from "../lib/dropDisplay.js";
   import { loadEnemyInfo } from "../lib/enemies/enemyInfoLazy.js";
   import {
     relicGroupForDisplayName,
@@ -430,10 +436,10 @@
                     <button
                       type="button"
                       class="cursor-pointer border-0 bg-transparent p-0 text-left text-text-primary hover:text-accent hover:underline"
-                      on:click={() => openItem(row.item)}>{row.item}</button
+                      on:click={() => openItem(row.item)}>{dropItemLabel(row)}</button
                     >
                   {:else}
-                    <span class="text-text-primary">{row.item}</span>
+                    <span class="text-text-primary">{dropItemLabel(row)}</span>
                   {/if}
                 </td>
                 <td class="px-3 py-1.5 text-text-secondary">
@@ -448,17 +454,17 @@
                       type="button"
                       class="cursor-pointer border-0 bg-transparent p-0 text-left text-text-secondary hover:text-accent hover:underline"
                       data-enemy-link={row.place}
-                      on:click={() => openEnemy(row.place)}>{row.place}</button
+                      on:click={() => openEnemy(row.place)}>{dropPlaceLabel(row, $t)}</button
                     >
                   {:else if placeRelic}
                     <button
                       type="button"
                       class="cursor-pointer border-0 bg-transparent p-0 text-left text-text-secondary hover:text-accent hover:underline"
                       data-relic-link={row.place}
-                      on:click={() => activeRelic.set(placeRelic)}>{row.place}</button
+                      on:click={() => activeRelic.set(placeRelic)}>{dropPlaceLabel(row, $t)}</button
                     >
                   {:else}
-                    <span>{row.place}</span>
+                    <span>{dropPlaceLabel(row, $t)}</span>
                   {/if}
                   {#if liveBounty}
                     <span class="text-accent"> &middot; {liveBounty}</span>
@@ -480,7 +486,7 @@
                     >
                   {:else}
                     <span class="font-semibold" style="color:{dropRarityColour(row.rarity)}"
-                      >{row.rarity}</span
+                      >{dropRarityLabel(row.rarity, $t)}</span
                     >
                     <span class="ml-1.5 text-accent">{formatDropChance(row.chance)}</span>
                   {/if}
