@@ -36,6 +36,7 @@ type OverlayCtx = {
   plannerOverlayWindow?: import("electron").BrowserWindow | null;
   overlayInteractionHotkeyRegistered: string | null;
   rivenRescanHotkeyRegistered: string | null;
+  appOverlayHotkeyRegistered?: string | null;
   overlayInteractiveMode: boolean;
 };
 
@@ -56,6 +57,7 @@ type OverlaySettingsControllerOptions = {
   onRelicRewardTrigger: (source?: string) => void;
   onToggleOverlayInteractionMode: (source?: string) => void;
   onRivenRescanTrigger: (source?: string) => void;
+  onToggleAppOverlay: (source?: string) => void;
   configureWarframeLifecycle: (enabled: boolean) => Promise<void>;
 };
 
@@ -118,6 +120,7 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
     onRelicRewardTrigger,
     onToggleOverlayInteractionMode,
     onRivenRescanTrigger,
+    onToggleAppOverlay,
   } = options;
 
   function normalizeFissureAlerts(
@@ -235,6 +238,11 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
       rivenRescanHotkey: normalizeHotkey(
         candidate.rivenRescanHotkey ?? defaults.rivenRescanHotkey,
         String(defaults.rivenRescanHotkey),
+      ),
+      appOverlayHotkeyEnabled: booleanSetting("appOverlayHotkeyEnabled"),
+      appOverlayHotkey: normalizeHotkey(
+        candidate.appOverlayHotkey ?? defaults.appOverlayHotkey,
+        String(defaults.appOverlayHotkey),
       ),
       worldNotificationsEnabled: booleanSetting("worldNotificationsEnabled"),
       cycleAlerts: normalizeCycleAlerts(candidate.cycleAlerts, defaults.cycleAlerts),
@@ -391,10 +399,21 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
     ctx.rivenRescanHotkeyRegistered = null;
   }
 
+  function unregisterAppOverlayHotkey(): void {
+    if (!ctx.appOverlayHotkeyRegistered) return;
+    try {
+      globalShortcut.unregister(ctx.appOverlayHotkeyRegistered);
+    } catch (err) {
+      log.warn("[AppOverlayHotkey] unregister failed:", normalizeErrorMessage(err));
+    }
+    ctx.appOverlayHotkeyRegistered = null;
+  }
+
   function unregisterOverlayHotkey(): void {
     unregisterOverlayTriggerHotkey();
     unregisterOverlayInteractionHotkey();
     unregisterRivenRescanHotkey();
+    unregisterAppOverlayHotkey();
   }
 
   function registerOverlayTriggerHotkey(): boolean {
@@ -481,6 +500,29 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
     }
   }
 
+  function registerAppOverlayHotkey(): boolean {
+    unregisterAppOverlayHotkey();
+
+    if (!ctx.overlaySettings.appOverlayHotkeyEnabled) return false;
+
+    const accelerator = String(ctx.overlaySettings.appOverlayHotkey || "");
+    if (!accelerator) return false;
+
+    try {
+      const ok = globalShortcut.register(accelerator, () => onToggleAppOverlay("hotkey"));
+      if (!ok) {
+        log.warn("[AppOverlayHotkey] register failed:", accelerator);
+        return false;
+      }
+      ctx.appOverlayHotkeyRegistered = accelerator;
+      log.info("[AppOverlayHotkey] registered:", accelerator);
+      return true;
+    } catch (err) {
+      log.warn("[AppOverlayHotkey] invalid shortcut:", accelerator, normalizeErrorMessage(err));
+      return false;
+    }
+  }
+
   // Hotkeys are only held while Warframe runs; main drives this via setHotkeysActive.
   let hotkeysActive = false;
 
@@ -492,7 +534,8 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
     const triggerOk = registerOverlayTriggerHotkey();
     const interactionOk = registerOverlayInteractionHotkey();
     const rescanOk = registerRivenRescanHotkey();
-    return triggerOk || interactionOk || rescanOk;
+    const appOverlayOk = registerAppOverlayHotkey();
+    return triggerOk || interactionOk || rescanOk || appOverlayOk;
   }
 
   function setHotkeysActive(active: boolean): void {

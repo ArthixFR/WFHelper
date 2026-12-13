@@ -63,6 +63,7 @@ import {
   WINDOW_MINIMIZE,
   WINDOW_MAXIMIZE,
   WINDOW_CLOSE,
+  APP_OVERLAY_HIDE,
   TOGGLE_OVERLAY,
   SIMULATE_RELIC_TRIGGER,
   OVERLAY_THEME_UPDATED,
@@ -277,6 +278,7 @@ try {
     minimizeWindow: () => ipcRenderer.send(WINDOW_MINIMIZE),
     maximizeWindow: () => ipcRenderer.send(WINDOW_MAXIMIZE),
     closeWindow: () => ipcRenderer.send(WINDOW_CLOSE),
+    hideAppOverlay: () => ipcRenderer.send(APP_OVERLAY_HIDE),
 
     toggleOverlay: () => ipcRenderer.send(TOGGLE_OVERLAY),
     simulateRelicTrigger: () => ipcRenderer.send(SIMULATE_RELIC_TRIGGER),

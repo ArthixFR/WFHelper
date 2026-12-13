@@ -17,13 +17,18 @@ export function disposeAppHotkeys(): void {
   if ("dispose" in overlayHotkeyBackend) overlayHotkeyBackend.dispose();
 }
 
-export function registerTransientHotkey(accelerator: string, callback: () => void): boolean {
-  if (!accelerator) return false;
-  if (
+function isOverlayOwned(accelerator: string): boolean {
+  return (
     accelerator === ctx.overlayHotkeyRegistered ||
     accelerator === ctx.overlayInteractionHotkeyRegistered ||
-    accelerator === ctx.rivenRescanHotkeyRegistered
-  ) {
+    accelerator === ctx.rivenRescanHotkeyRegistered ||
+    accelerator === ctx.appOverlayHotkeyRegistered
+  );
+}
+
+export function registerTransientHotkey(accelerator: string, callback: () => void): boolean {
+  if (!accelerator) return false;
+  if (isOverlayOwned(accelerator)) {
     log.warn("[TransientHotkey] refusing overlay-owned accelerator:", accelerator);
     return false;
   }
@@ -36,14 +41,7 @@ export function registerTransientHotkey(accelerator: string, callback: () => voi
 }
 
 export function unregisterTransientHotkey(accelerator: string): void {
-  if (!accelerator) return;
-  if (
-    accelerator === ctx.overlayHotkeyRegistered ||
-    accelerator === ctx.overlayInteractionHotkeyRegistered ||
-    accelerator === ctx.rivenRescanHotkeyRegistered
-  ) {
-    return;
-  }
+  if (!accelerator || isOverlayOwned(accelerator)) return;
   try {
     overlayHotkeyBackend.unregister(accelerator);
   } catch (err) {

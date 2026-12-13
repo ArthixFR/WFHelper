@@ -61,6 +61,9 @@ export interface OverlaySettings {
   interactionHotkey: string;
   rivenRescanHotkeyEnabled: boolean;
   rivenRescanHotkey: string;
+  /** Shows the whole app as an in-game overlay; the next press hides it. */
+  appOverlayHotkeyEnabled: boolean;
+  appOverlayHotkey: string;
   worldNotificationsEnabled: boolean;
   cycleAlerts: CycleAlerts;
   cycleAlertMinutesBefore: number;
@@ -156,6 +159,9 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   interactionHotkey: "F7",
   rivenRescanHotkeyEnabled: true,
   rivenRescanHotkey: "F6",
+  // Off by default: a second copy of the app has to load the first time it opens.
+  appOverlayHotkeyEnabled: false,
+  appOverlayHotkey: "F10",
   worldNotificationsEnabled: true,
   cycleAlerts: Object.freeze({
     earth: false,

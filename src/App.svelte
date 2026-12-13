@@ -21,7 +21,9 @@
   import { currentView, SETUP_COMPLETED_KEY, statusText } from "./stores/app.js";
   import { parsedItems } from "./stores/data.js";
   import {
+    isAppOverlayWindow,
     isPopoutWindow,
+    isSecondaryWindow,
     popoutPinnedAtOpen,
     popoutSectionId,
     popoutView,
@@ -96,12 +98,14 @@
 
     // Only the main window owns the shared disk caches; a popout flushing its
     // own smaller export would shrink them.
-    const startup = initStartup({ ownsSharedCaches: !isPopoutWindow });
+    const startup = initStartup({ ownsSharedCaches: !isSecondaryWindow });
 
     if (popoutRoute) {
       currentView.set(popoutRoute);
     } else if (popoutSectionId) {
       // PopoutSectionHost mounts the owning view itself, so the router stays out.
+    } else if (isAppOverlayWindow) {
+      // Setup and saved workspaces belong to the main window; the overlay opens on its default view.
     } else if (localStorage.getItem(SETUP_COMPLETED_KEY) !== "1") {
       // Match the exact-"1" check used in stores/app.ts so any future
       // non-"1" leftover value is treated consistently.
@@ -113,7 +117,7 @@
 
     window.addEventListener("keydown", onKeyDown);
 
-    const prefetchTimer = isPopoutWindow
+    const prefetchTimer = isSecondaryWindow
       ? null
       : setTimeout(() => void prefetchDeferredModules(), PREFETCH_DELAY_MS);
     const unsubscribeBulkSell = bulkSellOpen.subscribe((open) => {
@@ -435,5 +439,7 @@
 
   <!-- Main window only: the inspector claims Ctrl+Shift+click app-wide, and a
        pop-out has no Settings toggle to turn it back off. -->
-  <ThemeInspector />
+  {#if !isAppOverlayWindow}
+    <ThemeInspector />
+  {/if}
 {/if}

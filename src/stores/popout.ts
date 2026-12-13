@@ -24,6 +24,12 @@ export const popoutSectionId: string | null =
 /** True inside a pop-out window, so main-window-only chrome can be skipped. */
 export const isPopoutWindow = popoutTarget !== null;
 
+/** True in the in-game overlay: the whole app, without the main window's frame. */
+export const isAppOverlayWindow = params.get("appOverlay") === "1";
+
+/** Any window besides the main one, which alone owns caches, setup and workspaces. */
+export const isSecondaryWindow = isPopoutWindow || isAppOverlayWindow;
+
 /** Main restores the pinned flag through the URL so the toggle is right on first paint. */
 export const popoutPinnedAtOpen = params.get("pinned") === "1";
 

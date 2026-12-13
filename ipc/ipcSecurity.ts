@@ -180,6 +180,20 @@ function assertArbiSummarySender(event: IpcEventLike, _channel: string): void {
   );
 }
 
+/** The in-game app overlay runs the main bundle, so it carries the main renderer's file. */
+function assertAppOverlaySender(event: IpcEventLike, _channel: string): void {
+  assertWindowSender(
+    event,
+    ctx.appOverlayWindow
+      ? {
+          isDestroyed: () => ctx.appOverlayWindow?.isDestroyed() ?? true,
+          webContents: { id: ctx.appOverlayWindow.webContents.id },
+        }
+      : null,
+    MAIN_RENDERER_SUFFIX,
+  );
+}
+
 function assertTradeNotificationSender(event: IpcEventLike, _channel: string): void {
   assertWindowSender(
     event,
@@ -312,6 +326,7 @@ export {
   assertRivenOverlayRendererSender,
   assertTradeNotificationSender,
   assertArbiSummarySender,
+  assertAppOverlaySender,
   assertAuthorizedSender,
   isAuthorizedSender,
   handleAuthorized,

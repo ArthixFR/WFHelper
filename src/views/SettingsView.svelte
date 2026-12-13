@@ -326,6 +326,8 @@
     "interactionHotkey",
     "rivenRescanHotkeyEnabled",
     "rivenRescanHotkey",
+    "appOverlayHotkeyEnabled",
+    "appOverlayHotkey",
     "linuxOverlaysInteractive",
   ] as const;
 
@@ -405,6 +407,16 @@
       hintKey: "settings.rivenRescanHotkeyHint",
       enabledAttrs: { dataSetting: "riven-rescan-hotkey-enabled" },
       attrs: { dataSetting: "riven-rescan-hotkey" },
+    },
+    {
+      enabledKey: "appOverlayHotkeyEnabled",
+      field: "appOverlayHotkey",
+      enabledLabelKey: "settings.appOverlayHotkeyEnabled",
+      labelKey: "settings.appOverlayHotkey",
+      placeholderKey: "settings.interactionHotkeyPlaceholder",
+      hintKey: "settings.appOverlayHotkeyHint",
+      enabledAttrs: { dataSetting: "app-overlay-hotkey-enabled" },
+      attrs: { dataSetting: "app-overlay-hotkey" },
     },
   ];
 
@@ -664,7 +676,12 @@
     return parts.join("+");
   }
 
-  type HotkeyField = "hotkey" | "interactionHotkey" | "rivenRescanHotkey" | "tradeRepHotkey";
+  type HotkeyField =
+    | "hotkey"
+    | "interactionHotkey"
+    | "rivenRescanHotkey"
+    | "appOverlayHotkey"
+    | "tradeRepHotkey";
 
   function recordHotkey(field: HotkeyField, e: KeyboardEvent): void {
     const accel = captureAccelerator(e);

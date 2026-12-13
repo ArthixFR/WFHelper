@@ -83,6 +83,7 @@ export const LINUX_CAPTURE_SETUP = "linux-capture:setup";
 export const WINDOW_MINIMIZE = "window-minimize";
 export const WINDOW_MAXIMIZE = "window-maximize";
 export const WINDOW_CLOSE = "window-close";
+export const APP_OVERLAY_HIDE = "app-overlay-hide";
 
 export const OPEN_EXTERNAL = "open-external";
 export const LOG_WARN = "log:warn";

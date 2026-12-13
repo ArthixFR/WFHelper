@@ -98,6 +98,7 @@ import ctx from "./ipc/context";
 import * as inventoryIpc from "./ipc/inventoryIpc";
 import * as wfmIpc from "./ipc/wfmIpc";
 import * as overlayIpc from "./ipc/overlayIpc";
+import { hideAppOverlay } from "./ipc/appOverlayIpc";
 import * as rewardOverlayIpc from "./ipc/rewardOverlayIpc";
 import * as rivenOverlayIpc from "./ipc/rivenOverlayIpc";
 import * as arbiOverlayIpc from "./ipc/arbiOverlayIpc";
@@ -417,6 +418,7 @@ function createWindow(): void {
       ctx.rivenOverlayLeftWindow.destroy();
     if (ctx.rivenOverlayRightWindow && !ctx.rivenOverlayRightWindow.isDestroyed())
       ctx.rivenOverlayRightWindow.destroy();
+    if (ctx.appOverlayWindow && !ctx.appOverlayWindow.isDestroyed()) ctx.appOverlayWindow.destroy();
     disposeLinuxStreamCapture();
     app.quit();
   });
@@ -873,6 +875,8 @@ async function syncOverlayHotkeyGate(): Promise<void> {
     if (isOpen === _hotkeyGameActive) return;
     _hotkeyGameActive = isOpen;
     overlayIpc.setOverlayHotkeysActive(isOpen);
+    // Its hotkey goes with the game, so it could never be put away again.
+    if (!isOpen) hideAppOverlay("game-closed");
     void wfmPresence.syncGameRunning(isOpen);
     if (isOpen && _plannerWarmArmed) warmPlannerOverlay();
   } catch {

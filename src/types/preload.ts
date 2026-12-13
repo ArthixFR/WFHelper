@@ -181,6 +181,7 @@ export interface PreloadAPI {
   minimizeWindow: () => void;
   maximizeWindow: () => void;
   closeWindow: () => void;
+  hideAppOverlay: () => void;
   toggleOverlay: () => void;
   simulateRelicTrigger: () => void;
   updateOverlayTheme: (themeVars: Record<string, string>) => void;

@@ -12,6 +12,7 @@ function buildController() {
     overlayHotkeyRegistered: null,
     overlayInteractionHotkeyRegistered: null,
     rivenRescanHotkeyRegistered: null,
+    appOverlayHotkeyRegistered: null as string | null,
   };
 
   const registerCallbacks = new Map<string, () => void>();
@@ -45,6 +46,7 @@ function buildController() {
     onRelicRewardTrigger: vi.fn(),
     onToggleOverlayInteractionMode: vi.fn(),
     onRivenRescanTrigger: vi.fn(),
+    onToggleAppOverlay: vi.fn(),
     configureWarframeLifecycle: vi.fn(async (_enabled: boolean) => {}),
   };
 
@@ -607,6 +609,23 @@ describe("overlay settings controller", () => {
     controller.setHotkeysActive(false);
     expect(deps.globalShortcut.unregister).toHaveBeenCalledWith(accelerator);
     expect(ctx.rivenRescanHotkeyRegistered).toBeNull();
+  });
+
+  it("holds the in-game app hotkey only once it is turned on", () => {
+    const { controller, deps, ctx, registerCallbacks } = buildController();
+    const accelerator = String(OVERLAY_SETTINGS_DEFAULTS.appOverlayHotkey);
+    controller.setHotkeysActive(true);
+    expect(ctx.appOverlayHotkeyRegistered).toBeNull();
+    expect(registerCallbacks.has(accelerator)).toBe(false);
+
+    controller.setOverlaySettings({ appOverlayHotkeyEnabled: true });
+    controller.registerOverlayHotkey();
+    expect(ctx.appOverlayHotkeyRegistered).toBe(accelerator);
+    registerCallbacks.get(accelerator)?.();
+    expect(deps.onToggleAppOverlay).toHaveBeenCalledWith("hotkey");
+
+    controller.setHotkeysActive(false);
+    expect(ctx.appOverlayHotkeyRegistered).toBeNull();
   });
 
   it("keeps a cleared riven rescan hotkey on its default instead of unbinding it", () => {

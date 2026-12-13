@@ -9,6 +9,7 @@
   import { APP_LOGO_URL } from "../lib/assetUrls.js";
   import WfmStatusPill from "./market/WfmStatusPill.svelte";
   import { themeSettings } from "../stores/theme.js";
+  import { isAppOverlayWindow } from "../stores/popout.js";
   import { DEFAULT_APP_NAME } from "../config/themeDefaults.js";
   import type { HelperStatus } from "../types/ipc.js";
 
@@ -144,36 +145,39 @@
     <WfmStatusPill />
   </div>
   <div class="app-region-no-drag flex">
-    <button
-      class="flex h-[var(--titlebar-height)] w-[var(--size-titlebar-control)] cursor-pointer items-center justify-center border-0 bg-transparent text-text-secondary transition-[color,background-color] duration-150 hover:bg-bg-hover hover:text-text-primary"
-      title={$tr("titlebar.minimize")}
-      on:click={() => send("window-minimize")}
-    >
-      <svg class="h-3 w-3" viewBox="0 0 12 12"
-        ><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.2" /></svg
+    <!-- The in-game overlay is no desktop window: its only control puts it away. -->
+    {#if !isAppOverlayWindow}
+      <button
+        class="flex h-[var(--titlebar-height)] w-[var(--size-titlebar-control)] cursor-pointer items-center justify-center border-0 bg-transparent text-text-secondary transition-[color,background-color] duration-150 hover:bg-bg-hover hover:text-text-primary"
+        title={$tr("titlebar.minimize")}
+        on:click={() => send("window-minimize")}
       >
-    </button>
-    <button
-      class="flex h-[var(--titlebar-height)] w-[var(--size-titlebar-control)] cursor-pointer items-center justify-center border-0 bg-transparent text-text-secondary transition-[color,background-color] duration-150 hover:bg-bg-hover hover:text-text-primary"
-      title={$tr("titlebar.maximize")}
-      on:click={() => send("window-maximize")}
-    >
-      <svg class="h-3 w-3" viewBox="0 0 12 12"
-        ><rect
-          x="2"
-          y="2"
-          width="8"
-          height="8"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.2"
-        /></svg
+        <svg class="h-3 w-3" viewBox="0 0 12 12"
+          ><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.2" /></svg
+        >
+      </button>
+      <button
+        class="flex h-[var(--titlebar-height)] w-[var(--size-titlebar-control)] cursor-pointer items-center justify-center border-0 bg-transparent text-text-secondary transition-[color,background-color] duration-150 hover:bg-bg-hover hover:text-text-primary"
+        title={$tr("titlebar.maximize")}
+        on:click={() => send("window-maximize")}
       >
-    </button>
+        <svg class="h-3 w-3" viewBox="0 0 12 12"
+          ><rect
+            x="2"
+            y="2"
+            width="8"
+            height="8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+          /></svg
+        >
+      </button>
+    {/if}
     <button
       class="flex h-[var(--titlebar-height)] w-[var(--size-titlebar-control)] cursor-pointer items-center justify-center border-0 bg-transparent text-text-secondary transition-[color,background-color] duration-150 hover:bg-danger hover:text-text-primary"
-      title={$tr("common.close")}
-      on:click={() => send("window-close")}
+      title={$tr(isAppOverlayWindow ? "titlebar.hideAppOverlay" : "common.close")}
+      on:click={() => send(isAppOverlayWindow ? "app-overlay-hide" : "window-close")}
     >
       <svg class="h-3 w-3" viewBox="0 0 12 12">
         <line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.2" />

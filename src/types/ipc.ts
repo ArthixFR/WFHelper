@@ -973,6 +973,7 @@ export interface IpcSendMap {
   "window-minimize": [];
   "window-maximize": [];
   "window-close": [];
+  "app-overlay-hide": [];
   "toggle-overlay": [];
   "simulate-relic-trigger": [];
   "overlay-theme-updated": [themeVars: Record<string, string>];

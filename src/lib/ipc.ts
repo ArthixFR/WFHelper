@@ -144,6 +144,7 @@ const sendApiMap: Record<SendChannel, (...args: never[]) => void> = {
   "window-minimize": () => window.api.minimizeWindow(),
   "window-maximize": () => window.api.maximizeWindow(),
   "window-close": () => window.api.closeWindow(),
+  "app-overlay-hide": () => window.api.hideAppOverlay(),
   "toggle-overlay": () => window.api.toggleOverlay(),
   "simulate-relic-trigger": () => window.api.simulateRelicTrigger(),
   "overlay-theme-updated": (themeVars: Record<string, string>) =>

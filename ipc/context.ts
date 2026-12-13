@@ -15,6 +15,7 @@ interface MainProcessContext {
   rivenOverlayRightWindow: BrowserWindow | null;
   tradeNotificationWindow: BrowserWindow | null;
   arbiSummaryWindow: BrowserWindow | null;
+  appOverlayWindow: BrowserWindow | null;
   currentInventoryPath: string | null;
   currentInventoryData: InventoryData;
   watcher: FSWatcher | null;
@@ -23,6 +24,7 @@ interface MainProcessContext {
   overlayHotkeyRegistered: string | null;
   overlayInteractionHotkeyRegistered: string | null;
   rivenRescanHotkeyRegistered: string | null;
+  appOverlayHotkeyRegistered: string | null;
   overlayInteractiveMode: boolean;
   overlayDismissedUntilMs: number;
   /** Relic era of the running fissure from EE.log ("omnia" = any era); null off-fissure. */
@@ -38,12 +40,14 @@ type PresenceKey =
   | "rivenOverlayRightWindow"
   | "tradeNotificationWindow"
   | "arbiSummaryWindow"
+  | "appOverlayWindow"
   | "currentInventoryPath"
   | "watcher";
 type QuotedKey =
   | "overlayHotkeyRegistered"
   | "overlayInteractionHotkeyRegistered"
-  | "rivenRescanHotkeyRegistered";
+  | "rivenRescanHotkeyRegistered"
+  | "appOverlayHotkeyRegistered";
 
 const log = withScope("ctx");
 const presenceKeys: ReadonlySet<ContextKey> = new Set<PresenceKey>([
@@ -54,6 +58,7 @@ const presenceKeys: ReadonlySet<ContextKey> = new Set<PresenceKey>([
   "rivenOverlayRightWindow",
   "tradeNotificationWindow",
   "arbiSummaryWindow",
+  "appOverlayWindow",
   "currentInventoryPath",
   "watcher",
 ]);
@@ -61,6 +66,7 @@ const quotedKeys: ReadonlySet<ContextKey> = new Set<QuotedKey>([
   "overlayHotkeyRegistered",
   "overlayInteractionHotkeyRegistered",
   "rivenRescanHotkeyRegistered",
+  "appOverlayHotkeyRegistered",
 ]);
 
 const state: MainProcessContext = {
@@ -71,6 +77,7 @@ const state: MainProcessContext = {
   rivenOverlayRightWindow: null,
   tradeNotificationWindow: null,
   arbiSummaryWindow: null,
+  appOverlayWindow: null,
   currentInventoryPath: null,
   currentInventoryData: null,
   watcher: null,
@@ -79,6 +86,7 @@ const state: MainProcessContext = {
   overlayHotkeyRegistered: null,
   overlayInteractionHotkeyRegistered: null,
   rivenRescanHotkeyRegistered: null,
+  appOverlayHotkeyRegistered: null,
   overlayInteractiveMode: false,
   overlayDismissedUntilMs: 0,
   activeFissureTier: null,

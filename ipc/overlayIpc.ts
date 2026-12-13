@@ -11,6 +11,11 @@ import {
 import { overlayMessages, setOverlayLocale } from "./overlayI18n";
 import { createTray, destroyTray, isTrayActive } from "./trayIpc";
 import { disposeAppHotkeys, overlayHotkeyBackend } from "./hotkeyRegistry";
+import {
+  hideAppOverlay,
+  register as registerAppOverlay,
+  toggleAppOverlay,
+} from "./appOverlayIpc";
 import { createOverlaySettingsController } from "./overlay/settings";
 import { moveOverlayWindowBy } from "./overlay/windows";
 import { broadcastToRenderers } from "./popoutIpc";
@@ -293,6 +298,9 @@ const settingsController = createOverlaySettingsController({
   onRelicRewardTrigger,
   onToggleOverlayInteractionMode: toggleOverlayInteractionMode,
   onRivenRescanTrigger: rivenOverlayIpc.onRivenManualRescan,
+  onToggleAppOverlay: (source) => {
+    toggleAppOverlay(source);
+  },
   configureWarframeLifecycle,
 });
 
@@ -337,6 +345,8 @@ function applyOverlayAvailabilitySettings(previousSettings: OverlaySettings): vo
   if (!isArbiSummaryOverlayEnabled(ctx.overlaySettings)) {
     arbiOverlayIpc.arbiSummaryWindowsController.hideOverlayWindow();
   }
+
+  if (!ctx.overlaySettings.appOverlayHotkeyEnabled) hideAppOverlay("settings");
 }
 
 function isRivenOverlayWindow(win: BrowserWindow | null): boolean {
@@ -426,6 +436,7 @@ function register(): void {
   rivenOverlayIpc.register();
   rewardOverlayIpc.register(pushOverlayThemeVars);
   arbiOverlayIpc.register();
+  registerAppOverlay();
 
   handleAuthorized(OVERLAY_GET_SETTINGS, assertMainRendererSender, async () => {
     return { ...ctx.overlaySettings };
