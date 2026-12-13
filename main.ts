@@ -130,8 +130,6 @@ import { assertMainRendererSender, handleAuthorized, invokeTimingSummary } from 
 import {
   HELPER_GET_STATUS,
   HELPER_RUN_NOW,
-  HELPER_DOWNLOAD,
-  HELPER_DOWNLOAD_PROGRESS,
   INVENTORY_UPDATED,
   ITEM_DB_UPDATED,
   RELIC_DB_UPDATED,
@@ -561,17 +559,6 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
   });
   arbiRunTracker.applyTrackedVitus(recentSummaries(ARBI_VITUS_BACKFILL_SUMMARIES));
 
-  const attachInventoryAfterHelperRun = (ok: boolean) => {
-    if (!ok || ctx.currentInventoryPath || inventoryIpc.getInventorySource() !== "helper") return;
-    const discovered = inventoryIpc.findInventoryFile();
-    if (!discovered) return;
-    ctx.currentInventoryPath = discovered;
-    inventoryIpc.watchInventoryFile(discovered);
-    log.info("First inventory load detected at:", discovered);
-    const data = inventoryIpc.readInventory(discovered);
-    if (data) popoutIpc.broadcastToRenderers(INVENTORY_UPDATED, data);
-  };
-
   inventorySync.init({
     // Named members, not the namespace: the runner surface stays visible to
     // static analysis instead of looking like dead code.
@@ -582,7 +569,7 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
     },
     getSource: () => inventoryIpc.getInventorySource(),
     isAutoSyncEnabled: () => ctx.overlaySettings.autoInventorySyncEnabled !== false,
-    onRunComplete: attachInventoryAfterHelperRun,
+    onRunComplete: inventoryIpc.adoptHelperOutputAfterRun,
   });
 
   // Helper runner IPC
@@ -593,17 +580,7 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
   handleAuthorized(HELPER_RUN_NOW, assertMainRendererSender, async () => {
     if (inventoryIpc.getInventorySource() === "none") return { ok: false };
     const ok = await apiHelperRunner.runOnce();
-    attachInventoryAfterHelperRun(ok);
-    return { ok };
-  });
-  handleAuthorized(HELPER_DOWNLOAD, assertMainRendererSender, async () => {
-    if (inventoryIpc.getInventorySource() === "none") return { ok: false };
-    const ok = await apiHelperRunner.downloadHelper((progress) => {
-      if (ctx.mainWindow) {
-        ctx.mainWindow.webContents.send(HELPER_DOWNLOAD_PROGRESS, progress);
-      }
-    });
-    if (ok) inventorySync.apply("helper download");
+    inventoryIpc.adoptHelperOutputAfterRun(ok);
     return { ok };
   });
 
@@ -657,8 +634,8 @@ function initDataSources(profileStage: ProfileStage): void {
 }
 
 function initGameMonitoring(profileStage: ProfileStage): void {
+  apiHelperRunner.removeLegacyHelperFiles();
   const inventoryDetectStart = Date.now();
-  apiHelperRunner.init();
   const loadedInventory = inventoryIpc.loadInitialInventory();
   if (loadedInventory) {
     log.info("Loaded inventory at:", loadedInventory.path);

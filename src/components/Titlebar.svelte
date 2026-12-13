@@ -49,7 +49,6 @@
       const time = formatHelperTime(status.inventoryLastModified, localeCode);
       return { key: isOld ? "titlebar.status.old" : "titlebar.status.ok", params: { time } };
     }
-    if (!status.exeFound) return { key: "titlebar.status.helperNotFound" };
     if (status.lastRunReason === "access-denied") return { key: deniedKeys.status };
     if (status.lastRunReason === "not-logged-in") return { key: "titlebar.status.waitingLogin" };
     if (status.lastRunReason === "token-not-found") return { key: "titlebar.status.tokenNotFound" };
@@ -60,7 +59,7 @@
   }
 
   function helperTooltipKey(status: HelperStatus | null): MessageKey {
-    if (!status?.exeFound) return "titlebar.tooltip.helperNotFound";
+    if (!status) return "titlebar.tooltip.active";
     if (status.lastRunReason === "access-denied") return deniedKeys.detail;
     if (status.lastRunReason === "not-logged-in") return "titlebar.tooltip.notLoggedIn";
     if (status.lastRunReason === "token-not-found") return "titlebar.tooltip.tokenNotFound";
