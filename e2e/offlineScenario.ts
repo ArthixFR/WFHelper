@@ -146,7 +146,7 @@ export function createOfflineScenario(
       { pattern: "^https://drops\\.warframestat\\.us/data/info\\.json$", status: 503, body: {} },
       {
         pattern:
-          "^https://docs\\.google\\.com/spreadsheets/d/1LJ83e4x_xIVgjZg049PKrDgTex2MIuaiX0FFZi9mH-Q/export\\?format=csv&gid=0$",
+          "^https://docs\\.google\\.com/spreadsheets/d/1zbaeJBuBn44cbVKzJins_E3hTDpnmvOk8heYN-G8yy8/export\\?format=csv&gid=0$",
         status: 503,
         body: {},
       },

@@ -26,6 +26,8 @@ const CASES = [
   { kind: "rivenRight", field: "weaponName" },
   { kind: "arbiSummary", field: "vitusValue" },
   { kind: "tradeNotification", field: "platinumValue" },
+  { kind: "lootRotation", field: "itemName" },
+  { kind: "damageCap", field: "hitDamage" },
 ] as const;
 
 test("planner reward details stay inside crowded recommendation cards", async () => {

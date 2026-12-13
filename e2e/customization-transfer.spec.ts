@@ -68,7 +68,7 @@ test("customization export and import restores renderer and all overlay layouts 
       .toBe("wfhelper-customization");
     const original = JSON.parse(await fs.readFile(downloadedPath, "utf8"));
     expect(original.kind).toBe("wfhelper-customization");
-    expect(Object.keys(original.overlays.overlayLayouts)).toHaveLength(6);
+    expect(Object.keys(original.overlays.overlayLayouts)).toHaveLength(8);
     expect(original.overlays.hotkey).toBeUndefined();
     const edited = structuredClone(original);
     edited.theme.colors.accent = "#123456";

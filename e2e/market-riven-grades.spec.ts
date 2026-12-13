@@ -292,7 +292,8 @@ test.describe("Market riven contract grades (fixture mode)", () => {
       await expect(win.locator("#weapon-name")).toHaveText("Riven", { timeout: 30_000 });
     }
     await sendToPanels(RIVEN_ROLL_RESULT, { rollCount: 1, left: rolled, right: rolled });
-    await sendToPanels(RIVEN_SIMILAR_LISTINGS, SIMILAR_LISTINGS);
+    // Main ranks the auctions for each panel and sends both lists in one payload.
+    await sendToPanels(RIVEN_SIMILAR_LISTINGS, { left: SIMILAR_LISTINGS, right: SIMILAR_LISTINGS });
 
     const toggle = (win: Page) => win.locator("#btn-similar-auctions");
     const shoot = async (win: Page, name: string) => {
@@ -352,7 +353,8 @@ test.describe("Market riven contract grades (fixture mode)", () => {
     });
 
     // Only an auction left: the list says so and the toggle stays reachable.
-    await sendToPanels(RIVEN_SIMILAR_LISTINGS, [similarListing(AUCTION_ID, false)]);
+    const onlyAuction = [similarListing(AUCTION_ID, false)];
+    await sendToPanels(RIVEN_SIMILAR_LISTINGS, { left: onlyAuction, right: onlyAuction });
     for (const win of panels) {
       await expect(win.locator(".listing-empty")).toHaveText("No similar rivens found");
       await expect(cards(win)).toHaveCount(0);

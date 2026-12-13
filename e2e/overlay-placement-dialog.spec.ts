@@ -44,7 +44,7 @@ test.describe.serial("Overlay placement dialog", () => {
   test("opens on the first overlay and closes by button and by Escape", async () => {
     await openDialog();
     await expect(dialog().locator('[data-placement-step="reward"]')).toBeVisible();
-    await expect(dialog().getByText("1 / 5")).toBeVisible();
+    await expect(dialog().getByText("1 / 6")).toBeVisible();
     await expect(dialog().getByRole("slider")).toBeVisible();
     await page.screenshot({
       path: test.info().outputPath("placement-dialog.png"),
@@ -66,7 +66,7 @@ test.describe.serial("Overlay placement dialog", () => {
       await dialog().locator("[data-setup-overlay-next]").click();
     }
     await expect(dialog().locator('[data-placement-step="tradeNotification"]')).toBeVisible();
-    await expect(dialog().getByText("5 / 5")).toBeVisible();
+    await expect(dialog().getByText("5 / 6")).toBeVisible();
     await expect(dialog().getByRole("slider")).toHaveCount(0);
 
     const dummy = dialog().locator('[data-placement-dummy="tradeNotification"]');
@@ -88,7 +88,10 @@ test.describe.serial("Overlay placement dialog", () => {
     await expect.poll(savedTradeBounds).toMatchObject({ x: expect.any(Number) });
     const saved = (await savedTradeBounds())!;
 
-    // On the last step the primary button finishes and closes the dialog.
+    // The loot card comes last; its primary button finishes and closes the dialog.
+    await dialog().locator("[data-setup-overlay-next]").click();
+    await expect(dialog().getByText("6 / 6")).toBeVisible();
+    await expect(dialog().locator('[data-placement-step="lootRotation"]')).toBeVisible();
     await dialog().locator("[data-setup-overlay-next]").click();
     await expect(dialog()).toHaveCount(0);
 

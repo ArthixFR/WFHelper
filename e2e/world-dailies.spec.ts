@@ -257,8 +257,9 @@ test("Nightwave objectives remove icon tokens and distinguish missing metadata",
               {
                 ...window,
                 _id: { $oid: "unknown" },
+                // Invented: real challenges reach the bundled export sooner or later.
                 Challenge:
-                  "/Lotus/Types/Challenges/Seasons/WeeklyHard/SeasonWeeklyHardBattleHardened",
+                  "/Lotus/Types/Challenges/Seasons/WeeklyHard/SeasonWeeklyHardTestUnlisted",
               },
             ],
           },
@@ -275,7 +276,7 @@ test("Nightwave objectives remove icon tokens and distinguish missing metadata",
     const radiation = page.locator('[data-task="nw:radiation"]').locator("xpath=ancestor::div[1]");
     await expect(radiation).toContainText("Kill 150 Enemies with Radiation Damage.");
     await expect(radiation).not.toContainText("<DT_");
-    await page.locator("[data-tracker-search]").fill("Battle Hardened");
+    await page.locator("[data-tracker-search]").fill("Test Unlisted");
     const unknown = page.locator('[data-task="nw:unknown"]').locator("xpath=ancestor::div[1]");
     await expect(unknown).toContainText("Objective unavailable");
     await expect(unknown).toContainText("Unknown standing");

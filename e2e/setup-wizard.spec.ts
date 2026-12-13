@@ -249,16 +249,16 @@ test.describe.serial("Setup overlay placement step", () => {
     const { page } = wizard;
     await expect(page.locator("[data-placement-dummy]").first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("slider")).toBeVisible();
-    await expect(page.getByText("1 / 5")).toBeVisible();
+    await expect(page.getByText("1 / 6")).toBeVisible();
   });
 
   test("dragging a dummy moves it", async () => {
     await dragDummy(wizard.page, "reward");
   });
 
-  test("the sub-wizard walks its five overlays, ending on the trade toast", async () => {
+  test("the sub-wizard walks its six overlays, through the trade toast to the loot card", async () => {
     const { page } = wizard;
-    for (const step of ["2 / 5", "3 / 5", "4 / 5", "5 / 5"]) {
+    for (const step of ["2 / 6", "3 / 6", "4 / 6", "5 / 6"]) {
       await page.getByRole("button", { name: "Next", exact: true }).click();
       await expect(page.getByText(step)).toBeVisible();
     }
@@ -277,6 +277,9 @@ test.describe.serial("Setup overlay placement step", () => {
             .tradeNotification,
       )
       .toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByText("6 / 6")).toBeVisible();
+    await expect(page.locator('[data-placement-step="lootRotation"]')).toBeVisible();
     await page.getByRole("button", { name: "Finish", exact: true }).click();
     await expect(page.locator("#sidebar")).toBeVisible({ timeout: 30_000 });
   });
