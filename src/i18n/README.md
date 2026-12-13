@@ -3,8 +3,13 @@
 `en.json` is the reference. Missing entries fall back to English, so a partial
 catalogue works fine.
 
-Corrections to the Chinese terms are welcome. Use the words the official game
-client uses.
+Corrections to the Chinese and French terms are welcome. Use the words the
+official game client uses.
+
+`fr.json` leaves out the words French writes exactly like English (`Mods`,
+`Invasions`, `Total`...). `FRENCH_SAME_AS_ENGLISH` in `tests/main/i18n.test.ts`
+lists them, so a new English key still fails the test until it is translated or
+added there.
 
 ## Adding a language
 

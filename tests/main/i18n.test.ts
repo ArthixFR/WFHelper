@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { overlayMessages, setOverlayLocale } from "../../ipc/overlayI18n";
 import de from "../../src/i18n/de.json";
+import fr from "../../src/i18n/fr.json";
 import zh from "../../src/i18n/zh.json";
 import { en } from "../../src/i18n/en";
 
@@ -36,6 +37,149 @@ const CHINESE_NAMES_IN_ENGLISH = new Set([
   "world.vs",
 ]);
 
+// Words French writes exactly like English (cognates, game names, units, bare
+// placeholders), so fr.json leaves them out and the English fallback serves them.
+const FRENCH_SAME_AS_ENGLISH = new Set([
+  "analysis.kind.prime",
+  "analysis.kind.set",
+  "analysis.tradeCount",
+  "analysis.tradesLabel",
+  "analysis.unitsShort",
+  "appearance.label.bgBase",
+  "appearance.label.bgSurface",
+  "appearance.label.danger",
+  "appearance.label.info",
+  "appearance.rivenCardsCompact",
+  "appearance.style",
+  "appearance.surfaceStyle",
+  "arbi.cadence.dronesCount",
+  "arbi.cadence.kind.active",
+  "arbi.col.date",
+  "arbi.col.drones",
+  "arbi.col.rotations",
+  "arbi.col.vitus",
+  "arbi.kpi.vitusPerMin",
+  "arbi.metric.dronesPerMin",
+  "arbi.metric.dronesPerRotation",
+  "arbi.notes.label",
+  "arbi.type.interception",
+  "arbisched.col.faction",
+  "arbisched.nodeCount",
+  "arbisched.nodeCountSelected",
+  "archon.color.violet",
+  "browse.ayatan.col.sculpture",
+  "browse.endoValue",
+  "browse.volume",
+  "common.chance",
+  "common.documentation",
+  "common.ducats",
+  "common.invisible",
+  "common.market",
+  "common.max",
+  "common.min",
+  "common.mission",
+  "common.normal",
+  "common.overlays",
+  "common.prime",
+  "common.rivens",
+  "common.scans",
+  "common.source",
+  "common.stats",
+  "common.total",
+  "common.type",
+  "common.wiki",
+  "customCss.placeholder",
+  "dailies.task.palladino",
+  "dailies.task.sortie",
+  "dashboard.lastMission.pickerOption",
+  "drops.kind.dojo",
+  "enemy.darkSectorMission",
+  "enemy.missions",
+  "enemy.tileSet",
+  "enemy.tileSets",
+  "feedback.architecture",
+  "filters.nonPrime",
+  "inventory.tab.arcanes",
+  "inventory.tab.mods",
+  "inventory.value.atLeast",
+  "market.badge.direct",
+  "market.visible",
+  "market.wfmTitle",
+  "marketAlerts.kindBaro",
+  "mastery.duviri",
+  "mastery.roadmap.categoryAccessLine",
+  "mastery.roadmap.xpAmount",
+  "mastery.viewCodex",
+  "mastery.viewCollection",
+  "mastery.viewIncarnon",
+  "nav.overlay",
+  "nav.test",
+  "orderbook.rankOption",
+  "orderbook.wtb",
+  "orderbook.wts",
+  "overlay.reward.rarity.rare",
+  "overlay.reward.setParts",
+  "overlay.reward.setPrice",
+  "overlayEditor.field.rotations",
+  "overlayEditor.preview.long",
+  "pet.dominant",
+  "pet.letter",
+  "pet.trait.accent",
+  "profile.hours",
+  "profile.seconds",
+  "profile.signa",
+  "profile.syandana",
+  "profile.warframe",
+  "pt.badge.migration",
+  "pt.col.phase",
+  "pt.element.impact",
+  "pt.element.radiation",
+  "pt.element.viral",
+  "pt.phases",
+  "relics.qualityShort.intact",
+  "relics.squad.solo",
+  "rivens.detail.exactMatch",
+  "rivens.detail.public",
+  "rivens.detail.rollWeight.strong",
+  "rivens.detail.wfmLink",
+  "rivens.rerollCount",
+  "rivens.sort.disposition",
+  "rivens.stat.zoom",
+  "rivens.type.archgun",
+  "rivens.type.kitgun",
+  "rivens.type.riven",
+  "rivens.type.zaw",
+  "settings.badgesTitle",
+  "settings.channelWebhook",
+  "settings.creditCommunityValue",
+  "settings.creditGameDataValue",
+  "settings.inventorySourceAleca",
+  "settings.inventorySourceShortManual",
+  "settings.linuxDisplayX11",
+  "settings.notificationChannelsTitle",
+  "settings.notificationsTitle",
+  "settings.scanDiagnosticsTitle",
+  "settings.webhookUrlPlaceholder",
+  "stats.aya",
+  "stats.endo",
+  "stats.resource.forma",
+  "stats.resource.hexenon",
+  "stats.resource.kuva",
+  "stats.resource.vosfor",
+  "stats.wfmBadge",
+  "titlebar.logoAlt",
+  "wiki.place.rotation",
+  "world.baro.creditsShort",
+  "world.baro.ducatsShort",
+  "world.baroKiteer",
+  "world.cycle.fass",
+  "world.cycle.vome",
+  "world.invasions",
+  "world.min",
+  "world.railjack",
+  "world.vs",
+]);
+
 // Same text today, but each names a distinct UI role and must stay free to diverge.
 const ALLOWED_TWINS = new Set(["setup.step.finish", "market.orderSold", "market.orderBought"]);
 
@@ -62,6 +206,7 @@ const placeholders = (value: string): string[] =>
 // be an allow-list rather than a gate.
 const TRANSLATIONS: Array<[string, Record<string, string>]> = [
   ["German", de],
+  ["French", fr],
   ["Chinese", zh],
 ];
 
@@ -100,6 +245,18 @@ describe("i18n dictionaries", () => {
     expect(untranslated).toEqual([]);
   });
 
+  it("translates every key French is expected to carry", () => {
+    const untranslated = Object.keys(en).filter(
+      (key) =>
+        !(key in fr) &&
+        !ENGLISH_ONLY.includes(key) &&
+        !LANGUAGE_NEUTRAL.test(key) &&
+        !FRENCH_SAME_AS_ENGLISH.has(key),
+    );
+
+    expect(untranslated).toEqual([]);
+  });
+
   it("translates every key Chinese is expected to carry", () => {
     const untranslated = Object.keys(en).filter(
       (key) =>
@@ -113,7 +270,8 @@ describe("i18n dictionaries", () => {
   });
 
   it("spells ellipses as three ASCII dots", () => {
-    const unicode = [...Object.entries(en), ...Object.entries(de), ...Object.entries(zh)]
+    const unicode = [en, de, fr, zh]
+      .flatMap((dict) => Object.entries(dict))
       .filter(([, value]) => value.includes("…"))
       .map(([key]) => key);
 
@@ -191,7 +349,7 @@ function overlayKeysReferenced(): Set<string> {
 }
 
 describe("overlay messages", () => {
-  const locales = ["en", "de", "zh"];
+  const locales = ["en", "de", "fr", "zh"];
 
   it("names only keys English defines", () => {
     setOverlayLocale("en");
