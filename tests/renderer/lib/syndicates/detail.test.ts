@@ -1,4 +1,5 @@
 ﻿import { describe, expect, it } from "vitest";
+import type { SyndicateKind } from "../../../../config/shared/syndicateTypes.js";
 import type {
   SyndicateOffering,
   SyndicateVendor,
@@ -19,6 +20,7 @@ import {
   rankLadder,
   tradeInRows,
   tradeInTotal,
+  vendorCurrencies,
   vendorGroupTiming,
   vendorsFor,
 } from "../../../../src/lib/syndicates/detail.js";
@@ -143,6 +145,21 @@ describe("offerings", () => {
       expect(groupOfferingsByRank(items, ranks, rank).every((g) => !g.locked)).toBe(true);
     expect(groupOfferingsByRank([], ranks, null)).toEqual([]);
   });
+  it.each<SyndicateKind>(["normal", "openWorld", "other"])(
+    "unlocks the last %s offering at max rank",
+    (kind) => {
+      const meta = SYNDICATE_RANKS.find((row) => row.kind === kind)!;
+      const max = Math.max(...meta.titles.map((rank) => rank.level));
+      const ladder = meta.titles.map((title) => ({
+        ...ranks[0],
+        level: title.level,
+        title: title.name,
+      }));
+      const offers = [{ ...mod, requiredRank: max }];
+      expect(groupOfferingsByRank(offers, ladder, max)[0].locked).toBe(false);
+      expect(groupOfferingsByRank(offers, ladder, max - 1)[0].locked).toBe(true);
+    },
+  );
   it("keeps Simaris in one unheaded group in catalogue order", () => {
     expect(groupOfferingsByRank(items, library.ranks, 0)).toEqual([
       { rank: null, title: null, locked: false, items },
@@ -242,6 +259,25 @@ it("exposes the inventory reward through the existing Simaris card", () => {
   });
 });
 
+it("lists each currency once across groups and reads its inventory balance", () => {
+  const stock = { ...icon, itemType: "/Lotus/Stock", name: "Stock", count: 10 };
+  const token = { ...stock, itemType: "/Lotus/Token", name: "Token" };
+  const item = { ...mod, quantity: 1, purchaseLimit: null, prices: [stock, token] };
+  const group = {
+    id: "a",
+    cadence: { kind: "static" } as const,
+    offeredPerCycle: null,
+    items: [item],
+  };
+  const currencies = vendorCurrencies({
+    ...vendor,
+    groups: [group, { ...group, id: "b", items: [{ ...item, prices: [{ ...stock, count: 20 }] }] }],
+  });
+  expect(currencies.map((price) => price.name)).toEqual(["Stock", "Token"]);
+  const inventory = { MiscItems: [{ ItemType: stock.itemType, ItemCount: 70 }] };
+  expect(currencies.map((price) => ownedCount(inventory, price.itemType))).toEqual([70, 0]);
+});
+
 it("distinguishes static, unanchored, and strictly future weekly rotations", () => {
   const fixed = { kind: "static" } as const;
   expect(vendorGroupTiming(fixed, now)).toEqual(fixed);
@@ -251,6 +287,7 @@ it("distinguishes static, unanchored, and strictly future weekly rotations", () 
     expect(vendorGroupTiming(cadence, now)).toEqual({
       kind: "rotating",
       periodHours,
+      cycle: null,
       nextAt: null,
     });
     expect(cadenceLabel(cadence)).toEqual(
@@ -259,6 +296,11 @@ it("distinguishes static, unanchored, and strictly future weekly rotations", () 
   }
   const weekly = { kind: "rotating", periodHours: 168, anchor: "2026-12-14T00:00:00Z" } as const;
   expect(cadenceLabel(weekly)).toEqual({ kind: "weekly" });
+  expect(cadenceLabel({ ...weekly, anchor: "2026-12-14T08:00:00Z" }).kind).toBe("hours");
+  expect(vendorGroupTiming(weekly, Date.parse(weekly.anchor) - 1)).toMatchObject({
+    cycle: -1,
+    nextAt: Date.parse(weekly.anchor),
+  });
   expect(cadenceLabel({ ...weekly, anchor: "2026-12-15T00:00:00Z" })).toEqual({
     kind: "hours",
     periodHours: 168,
@@ -266,6 +308,7 @@ it("distinguishes static, unanchored, and strictly future weekly rotations", () 
   expect(vendorGroupTiming(weekly, Date.parse(weekly.anchor))).toEqual({
     kind: "rotating",
     periodHours: 168,
+    cycle: 0,
     nextAt: Date.UTC(2026, 11, 21),
   });
 });

@@ -1,7 +1,10 @@
 import type { SyndicateMeta } from "../../../config/shared/syndicateTypes.js";
 import { aggregateComponentOwnership } from "../../../config/shared/componentOwnership.js";
 import { storeItemPath } from "../../../config/shared/itemPath.js";
-import { nextRotationAt } from "../../../config/shared/syndicateVendorRotation.js";
+import {
+  currentRotationIndex,
+  nextRotationAt,
+} from "../../../config/shared/syndicateVendorRotation.js";
 import type {
   SyndicateOffering,
   SyndicateOfferingCategory,
@@ -13,10 +16,10 @@ import type {
   VendorCadence,
 } from "../../../config/shared/syndicateWikiTypes.js";
 import type { RawInventoryData, RawInventoryEntry } from "../../types/inventory.js";
-import { nextDailyResetUtc } from "../format.js";
+import { DAY_MS, nextDailyResetUtc } from "../format.js";
 import { en, type MessageKey } from "../../i18n/en.js";
 import { alignedPoolStrip, buildSyndicateCard, displayRankTitle } from "./overview.js";
-import { planSteps, syndicateStatus } from "./rankup.js";
+import { planSteps, syndicateStatus, type RankUpStep, type SyndicateStatus } from "./rankup.js";
 
 export type DetailSection = "overview" | "ranks" | "offerings" | "vendor";
 
@@ -56,12 +59,12 @@ export function rankLadder(
     ranks.sort((a, b) => a.level - b.level);
   }
 
-  const status = meta && inv ? syndicateStatus(inv, meta) : null;
+  const status: SyndicateStatus | null = meta && inv ? syndicateStatus(inv, meta) : null;
   const floor = Math.min(0, ranks[0]?.level ?? 0);
   // Price already reached ranks from the bottom of the ladder, including
   // the sacrifices for leaving negative ranks. Keep the player's actual
   // standing and initiation status for the steps still ahead.
-  const history =
+  const history: RankUpStep[] =
     meta && floor < (status?.level ?? 0)
       ? planSteps(
           {
@@ -173,7 +176,10 @@ export function ownedCount(inv: RawInventoryData | null, itemType: string): numb
   return counts.get(storeItemPath(itemType)) ?? 0;
 }
 
-export function isOwned(inv: RawInventoryData | null, offering: SyndicateOffering) {
+export function isOwned(
+  inv: RawInventoryData | null,
+  offering: Pick<SyndicateOffering, "itemType" | "storeItem">,
+) {
   return ownedCount(inv, offering.itemType || offering.storeItem) > 0;
 }
 
@@ -216,11 +222,17 @@ export function vendorsFor(data: Pick<SyndicateWikiData, "vendors">, tag: string
   return data.vendors.filter((vendor) => vendor.syndicateTag === tag);
 }
 
+export function vendorCurrencies(vendor: SyndicateVendor) {
+  const prices = vendor.groups.flatMap((group) => group.items.flatMap((item) => item.prices));
+  return [...new Map(prices.map((price) => [price.itemType, price])).values()];
+}
+
 export function vendorGroupTiming(cadence: VendorCadence, nowMs: number) {
   if (cadence.kind === "static") return { kind: "static" } as const;
   return {
     kind: "rotating",
     periodHours: cadence.periodHours,
+    cycle: currentRotationIndex(cadence, nowMs),
     nextAt: nextRotationAt(cadence, nowMs),
   } as const;
 }
@@ -228,7 +240,8 @@ export function vendorGroupTiming(cadence: VendorCadence, nowMs: number) {
 export function cadenceLabel(cadence: VendorCadence) {
   if (cadence.kind === "static") return { kind: "static" } as const;
   const { periodHours, anchor } = cadence;
-  if (periodHours === 168 && anchor && new Date(anchor).getUTCDay() === 1)
+  const start = anchor ? new Date(anchor) : null;
+  if (periodHours === 168 && start?.getUTCDay() === 1 && start.getTime() % DAY_MS === 0)
     return { kind: "weekly" } as const;
   if (periodHours === 24) return { kind: "daily" } as const;
   return { kind: "hours", periodHours } as const;

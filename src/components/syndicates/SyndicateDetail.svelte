@@ -13,6 +13,8 @@
   import DetailHeader from "./DetailHeader.svelte";
   import DetailOverview from "./DetailOverview.svelte";
   import DetailRanks from "./DetailRanks.svelte";
+  import DetailOfferings from "./DetailOfferings.svelte";
+  import DetailVendor from "./DetailVendor.svelte";
 
   let {
     card,
@@ -151,8 +153,26 @@
       <DetailOverview {entry} {card} {daily} {resetIn} />
     {:else if section === "ranks"}
       <DetailRanks {entry} {card} />
-    {:else}
-      <h3>{tabs.find((tab) => tab.key === section)?.label}</h3>
+    {:else if section === "offerings"}
+      <DetailOfferings {entry} {card} />
+    {:else if section === "vendor" && $syndicateWiki.data}
+      <DetailVendor data={$syndicateWiki.data} tag={entry.tag} />
     {/if}
   </div>
 </div>
+
+<style>
+  #syndicate-panel {
+    container-type: inline-size;
+  }
+  #syndicate-panel :global(.syndicate-wares) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+  }
+  @container (min-width: 1400px) {
+    #syndicate-panel :global(.syndicate-wares) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
