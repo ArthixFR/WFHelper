@@ -97,10 +97,17 @@ export function localizedDictValue(value: unknown): string | null {
   return loadRegionTranslation().dict[value] || null;
 }
 
+/** Nodes the game logs that DE's region table leaves out (hidden mission hosts). */
+const UNLISTED_NODE_LABELS: Record<string, string> = {
+  // Temporal Archimedea: every mission of the weekly conquest runs on this node.
+  SolNode860: "Temporal Archimedea (Höllvania)",
+};
+
 /** "Pacific (Earth)", or the raw id when DE has no entry for the node. */
 export function nodeLabel(translation: RegionTranslation, nodeId: string): string {
   if (!nodeId) return "Unknown";
   const region = translation.regions[nodeId];
+  if (!region && UNLISTED_NODE_LABELS[nodeId]) return UNLISTED_NODE_LABELS[nodeId];
   const nodeName = resolveDict(translation.dict, region?.name) || nodeId;
   const systemName = resolveDict(translation.dict, region?.systemName) || "";
   return systemName ? `${nodeName} (${systemName})` : nodeName;
