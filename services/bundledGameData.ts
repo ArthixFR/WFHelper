@@ -44,6 +44,8 @@ export interface WfcdItem {
   exalted?: boolean;
   tags?: string[];
   ducats?: number;
+  /** Node.json: the system a node belongs to, "FORNAX" or "Perita". */
+  systemName?: string;
   drops?: DropEntry[];
   components?: ComponentEntry[];
   rewards?: WfcdRelicReward[];
@@ -53,7 +55,6 @@ export interface WfcdItem {
 const WFCD_UNSHIPPED = new Set([
   "Enemy",
   "Glyphs",
-  "Node",
   "Quests",
   "Railjack",
   "SentinelWeapons",
@@ -195,6 +196,11 @@ function resolveWfcdComponents(items: readonly WfcdItem[]): void {
       return component;
     });
   }
+}
+
+/** Node.json as shipped, for the nodes DE's region table leaves out. Read only. */
+export function readWfcdNodes(): readonly WfcdItem[] {
+  return readWfcdCategory("Node");
 }
 
 /** What `new Items({ category })` yields: the categories concatenated with

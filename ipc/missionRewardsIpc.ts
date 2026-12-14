@@ -17,7 +17,7 @@ import { addLineListener, isMissionEndLine } from "../services/eeLogMonitor";
 import { readGameInventory } from "../services/gameMemoryInventory";
 import * as missionRewards from "../services/missionRewards";
 import { normalizeMissionRewardsQuery, queryHistory } from "../services/missionRewardsHistory";
-import { loadRegionTranslation, nodeLabel } from "../services/regionNames";
+import { learnNodeLabelFromLine, loadRegionTranslation, nodeLabel } from "../services/regionNames";
 
 let unsubscribeLines: (() => void) | null = null;
 let unsubscribeInventory: (() => void) | null = null;
@@ -96,6 +96,7 @@ function isEcho(line: string, source: "dbwin" | "file", now: number): boolean {
 }
 
 function onEeLogLine(line: string, source: "dbwin" | "file"): void {
+  if (learnNodeLabelFromLine(line)) broadcastToRenderers(MISSION_REWARDS_UPDATED, buildPayload());
   const end = isMissionEndLine(line);
   if ((end || missionRewards.isMissionInfoLine(line)) && isEcho(line, source, Date.now())) return;
   if (end) missionRewards.onMissionEnd(line, source);

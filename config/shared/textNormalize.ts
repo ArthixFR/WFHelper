@@ -4,6 +4,20 @@ export function titleCase(value: string): string {
   return value.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
 }
 
+/** Splits a node name around brackets, commas and colons, keeping the delimiters. */
+export const NAME_PART_SPLIT = /(\s*\(\s*|\s*\)\s*|,\s+|:\s+)/;
+
+/** "ASSASSINATION (FORNAX)" -> "Assassination (Fornax)": each part DE writes in
+ *  capitals is title cased, a part already in mixed case stays as it is. */
+export function displayCase(value: string): string {
+  return value
+    .split(NAME_PART_SPLIT)
+    .map((part) =>
+      part === part.toUpperCase() && part !== part.toLowerCase() ? titleCase(part) : part,
+    )
+    .join("");
+}
+
 // Ligatures do not decompose under NFD, so they are spelled out by hand.
 const LIGATURES: Readonly<Record<string, string>> = Object.freeze({
   œ: "oe",

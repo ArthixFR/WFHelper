@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { foldDiacritics, titleCase } from "../../../config/shared/textNormalize.js";
+import { displayCase, foldDiacritics, titleCase } from "../../../config/shared/textNormalize.js";
 
 describe("titleCase", () => {
   it("capitalises each word over a lowercased base", () => {
@@ -14,6 +14,15 @@ describe("titleCase", () => {
   it("treats a hyphen as a word break and an apostrophe as none", () => {
     expect(titleCase("zariman ten-zero")).toBe("Zariman Ten-Zero");
     expect(titleCase("KAHL'S GARRISON")).toBe("Kahl's Garrison");
+  });
+});
+
+describe("displayCase", () => {
+  it("title cases the parts DE writes in capitals and keeps the others", () => {
+    expect(displayCase("ASSASSINATION (FORNAX)")).toBe("Assassination (Fornax)");
+    expect(displayCase("Silica (Perita)")).toBe("Silica (Perita)");
+    expect(displayCase("MOBILE DEFENSE (Perita)")).toBe("Mobile Defense (Perita)");
+    expect(displayCase("Mot (Void)")).toBe("Mot (Void)");
   });
 });
 

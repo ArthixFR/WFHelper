@@ -211,6 +211,27 @@ describe("mission start card", () => {
   it("shows nothing for a node without a table (hubs, free roam)", () => {
     expect(buildMissionStartPayload(ready({ nodeId: "SolNode228" }), deps)).toBeNull();
   });
+
+  it("finds a node missing from the region table by its logged name put back in English", () => {
+    setRowsForTest([row("Tauforged Amber Archon Shard", "Assassination (Fornax)", 4)]);
+    const event = ready({
+      kind: "other",
+      missionTypeRaw: "MT_ASSASSINATION",
+      nodeId: "TauNode103",
+      missionName: "ASSASSINAT (FORNAX)",
+    });
+    expect(buildMissionStartPayload(event, deps)).toBeNull();
+    setRowsForTest([row("Tauforged Amber Archon Shard", "ASSASSINAT (FORNAX)", 4)]);
+    expect(buildMissionStartPayload(event, deps)?.node).toBe("Assassinat (Fornax)");
+    setRowsForTest([row("Tauforged Amber Archon Shard", "Assassination (Fornax)", 4)]);
+    const payload = buildMissionStartPayload(event, {
+      ...deps,
+      englishMissionName: (name: string) =>
+        name === "ASSASSINAT (FORNAX)" ? "ASSASSINATION (FORNAX)" : null,
+    });
+    expect(payload).toMatchObject({ place: "ASSASSINATION (FORNAX)" });
+    expect(items(payload)).toEqual([[null, ["Tauforged Amber Archon Shard"]]]);
+  });
 });
 
 describe("mission table index", () => {
@@ -276,5 +297,15 @@ describe("table candidates", () => {
     expect(tableCandidates({ arbitration: false, missionName: "Hydron" }, null)).toEqual([
       "Hydron",
     ]);
+  });
+
+  it("adds the logged name put back in English after the name itself", () => {
+    const english = (name: string) => (name === "SURVIE (FORNAX)" ? "SURVIVAL (FORNAX)" : null);
+    expect(
+      tableCandidates({ arbitration: false, missionName: "SURVIE (FORNAX)" }, null, english),
+    ).toEqual(["SURVIE (FORNAX)", "SURVIVAL (FORNAX)"]);
+    expect(
+      tableCandidates({ arbitration: false, missionName: "Olivine (Perita)" }, null, english),
+    ).toEqual(["Olivine (Perita)"]);
   });
 });

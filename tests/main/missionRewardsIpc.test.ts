@@ -24,6 +24,7 @@ const h = vi.hoisted(() => ({
   assertMainRendererSender: vi.fn(),
   broadcast: vi.fn(),
   readGameInventory: vi.fn(),
+  learnNodeLabelFromLine: vi.fn((_line: string) => false),
   listeners: new Set<(line: string, source: "dbwin" | "file") => void>(),
   inventoryListeners: new Set<(data: Record<string, unknown>) => void>(),
   context: {
@@ -65,6 +66,7 @@ vi.mock("../../services/eeLogMonitor", () => ({
   isMissionEndLine: (line: string) => line.includes("EOM missionLocationUnlocked="),
 }));
 vi.mock("../../services/regionNames", () => ({
+  learnNodeLabelFromLine: h.learnNodeLabelFromLine,
   loadRegionTranslation: () => ({ regions: {}, dict: {} }),
   nodeLabel: (_translation: unknown, node: string) => `${node} label`,
 }));
@@ -115,6 +117,7 @@ beforeEach(async () => {
   h.listeners.clear();
   h.inventoryListeners.clear();
   h.broadcast.mockClear();
+  h.learnNodeLabelFromLine.mockClear();
   h.context.overlaySettings.missionTrackingEnabled = true;
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-09-20T12:00:00Z"));
@@ -149,6 +152,21 @@ describe("missionRewardsIpc", () => {
       ([channel]) => channel === MISSION_REWARDS_UPDATED,
     );
     expect(pushes.at(-1)?.[1]).toEqual(payload);
+  });
+
+  it("pushes the history again when a line names a node nothing listed", async () => {
+    await endMission();
+    h.broadcast.mockClear();
+    const line =
+      "Script [Info]: ThemedSquadOverlay.lua: Cached mission name=SURVIE (FORNAX) (TauNode125)";
+    emit(line, "file");
+    expect(h.learnNodeLabelFromLine).toHaveBeenCalledWith(line);
+    expect(h.broadcast).not.toHaveBeenCalled();
+
+    h.learnNodeLabelFromLine.mockReturnValueOnce(true);
+    emit(line, "dbwin");
+    const payload = await invoke<MissionRewardsPayload>(MISSION_REWARDS_GET);
+    expect(h.broadcast).toHaveBeenCalledWith(MISSION_REWARDS_UPDATED, payload);
   });
 
   it("answers a page query with labels and rejects a malformed one", async () => {

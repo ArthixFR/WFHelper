@@ -2,6 +2,7 @@
 
 import type { DropRow } from "../config/shared/dropTypes";
 import { MISSION_TYPE_LABELS } from "../config/shared/missionTypes";
+import { displayCase } from "../config/shared/textNormalize";
 import { normalizeWfmSlug } from "../config/shared/wfm";
 import { missionDropTable, type DropRotation, type MissionDropTable } from "./dropData";
 import type {
@@ -70,10 +71,11 @@ export function stripMissionNameDecorations(missionName: string | null): string 
 }
 
 /** Places to try, most trusted first. The region label is English; the log's
- *  mission name follows the game language and only helps an English client. */
+ *  mission name follows the game language, so it is also tried put back in English. */
 export function tableCandidates(
   mission: { arbitration: boolean; missionName: string | null },
   regionLabel: string | null,
+  englishName?: (missionName: string) => string | null,
 ): string[] {
   const out: string[] = [];
   if (mission.arbitration) out.push(ARBITRATION_TABLE_PLACE);
@@ -84,6 +86,8 @@ export function tableCandidates(
   if (proxima && proxima !== regionLabel) out.push(proxima);
   const fromName = stripMissionNameDecorations(mission.missionName);
   if (fromName && !out.includes(fromName)) out.push(fromName);
+  const english = fromName ? englishName?.(fromName) : null;
+  if (english && !out.includes(english)) out.push(english);
   return out;
 }
 
@@ -94,6 +98,8 @@ interface PayloadDeps {
   tradableSlug: (itemName: string) => string | null;
   /** The game-language name of a drop, or null when it reads the same. */
   localizedItem?: (itemName: string) => string | null;
+  /** The logged mission name put back in English, or null when it reads the same. */
+  englishMissionName?: (missionName: string) => string | null;
 }
 
 function toReward(row: DropRow, deps: PayloadDeps): LootRotationReward {
@@ -129,6 +135,11 @@ function sectionsFor(
     }));
 }
 
+function displayName(missionName: string | null): string | null {
+  const name = stripMissionNameDecorations(missionName);
+  return name ? displayCase(name) : null;
+}
+
 interface Resolved {
   node: string;
   place: string | null;
@@ -140,9 +151,9 @@ function resolve(
   deps: PayloadDeps,
 ): Resolved {
   const regionLabel = mission.nodeId ? deps.regionLabel(mission.nodeId) : null;
-  const found = missionDropTable(tableCandidates(mission, regionLabel));
+  const found = missionDropTable(tableCandidates(mission, regionLabel, deps.englishMissionName));
   return {
-    node: regionLabel ?? stripMissionNameDecorations(mission.missionName) ?? mission.nodeId ?? "?",
+    node: regionLabel ?? displayName(mission.missionName) ?? mission.nodeId ?? "?",
     place: found?.place ?? null,
     table: found?.table ?? null,
   };

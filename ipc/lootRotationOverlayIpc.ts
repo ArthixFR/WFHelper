@@ -45,7 +45,7 @@ import {
   payloadRewards,
   type LootRotationPayload,
 } from "../services/lootRotation";
-import { loadRegionTranslation, nodeLabel } from "../services/regionNames";
+import { englishMissionName, loadRegionTranslation, nodeLabel } from "../services/regionNames";
 import { hardenBrowserWindowNavigation } from "../services/windowSecurity";
 import { fetchPriceBySlug, getCachedPriceBySlug } from "../services/wfmStatsPrice";
 
@@ -259,6 +259,7 @@ async function onMissionReady(event: MissionReadyEvent): Promise<void> {
     regionLabel,
     tradableSlug,
     localizedItem: localizeDropItem,
+    englishMissionName,
   });
   if (!payload) {
     log.info(
@@ -279,6 +280,7 @@ async function onRotationComplete(event: EndlessRotationEvent): Promise<void> {
     regionLabel,
     tradableSlug,
     localizedItem: localizeDropItem,
+    englishMissionName,
   });
   if (payload.place) {
     log.info(
