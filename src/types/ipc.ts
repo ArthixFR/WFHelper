@@ -305,16 +305,6 @@ export interface IpcInvokeMap {
     args: [];
     return: SyndicateWikiData;
   };
-  /** Lowercased English riven stat label -> game-language label. */
-  getRivenStatNames: {
-    args: [];
-    return: Record<string, string>;
-  };
-  /** Lowercased English riven weapon name -> game-language name. */
-  getRivenWeaponLabels: {
-    args: [];
-    return: Record<string, string>;
-  };
   wfmSignIn: {
     args: [{ email: string; password: string }];
     return: WfmSignInResponse;
