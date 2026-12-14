@@ -3,6 +3,7 @@
   import { reportDegradedIcon } from "../stores/devMode.js";
   import { tr } from "../lib/i18n.js";
   import { invoke } from "../lib/ipc.js";
+  import { deImageFallbacks } from "../lib/deImageFallback.js";
 
   export let src: string | null = null;
   export let alt = "";
@@ -34,12 +35,14 @@
     upstreamSrc = null;
     triedUpstream = false;
   }
+  // A caller's own fallback wins; otherwise DE's copy of an item texture the mirror lacks.
+  $: secondSrc = fallbackSrc ?? (src ? ($deImageFallbacks.get(src) ?? null) : null);
   $: effectiveSrc =
     upstreamSrc ??
     (useFormaFallback
       ? FORMA_ICON_URL
       : useFallbackSrc
-        ? fallbackSrc
+        ? secondSrc
         : src || (isFormaIcon ? FORMA_ICON_URL : null));
 
   async function loadUpstream(failedUrl: string, forSrc: string | null): Promise<void> {
@@ -68,13 +71,14 @@
       failed = false;
       return;
     }
-    if (fallbackSrc && !useFallbackSrc && fallbackSrc !== src) {
+    if (secondSrc && !useFallbackSrc && secondSrc !== src) {
       useFallbackSrc = true;
       return;
     }
     if (!triedUpstream && effectiveSrc) {
       triedUpstream = true;
-      void loadUpstream(effectiveSrc, src);
+      // The upstream map is keyed on the mirror URL, not the DE fallback tried after it.
+      void loadUpstream(src ?? effectiveSrc, src);
       return;
     }
 

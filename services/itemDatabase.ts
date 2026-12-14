@@ -21,6 +21,7 @@ import {
 } from "./bundledGameData";
 import { getGameLocale, isLocalizingNames, localizeName } from "./gameLocale";
 import * as publicExportSource from "./publicExportSource";
+import { borrowedIconUrl, readBoosterIconSources, UNLISTED_ITEMS } from "./itemIconFallbacks";
 import { correctedDropRarity } from "./relicRarity";
 import { isWfcdRelicVaulted } from "./wfcdRelicVaulting";
 import { withScope } from "./logger";
@@ -238,6 +239,7 @@ interface ItemEntry extends MarketAcquisition {
   category: string;
   imageUrl: string | null;
   browseWfUrl?: string | null;
+  deTexture?: string;
   isPrime: boolean;
   masteryReq: number;
   masterable?: boolean;
@@ -723,9 +725,32 @@ function loadWfcdItems(): number {
   }
 }
 
+function addUnlistedItems(): void {
+  for (const row of UNLISTED_ITEMS) {
+    const { uniqueName, name, category } = row;
+    if (itemsByUniqueName[uniqueName]) continue;
+    itemsByUniqueName[uniqueName] = {
+      name,
+      category,
+      ...("type" in row ? { type: row.type } : {}),
+      imageUrl: wikiCardArtUrl(uniqueName, category, name),
+      isPrime: false,
+      masteryReq: 0,
+      masterable: false,
+      vaulted: false,
+      description: "",
+      productCategory: null,
+      ducats: null,
+      _source: "unlisted",
+    };
+  }
+}
+
 function resolveAllImages(): void {
   let preResolved = 0;
   let browseWfSourced = 0;
+  let borrowed = 0;
+  const pending: string[] = [];
   let noImage = 0;
   const noImageCategories = new Map<string, number>();
   const noImageSamples: string[] = [];
@@ -749,6 +774,25 @@ function resolveAllImages(): void {
       continue;
     }
 
+    pending.push(uniqueName);
+  }
+
+  const boosterSources = readBoosterIconSources();
+  for (const uniqueName of pending) {
+    const item = itemsByUniqueName[uniqueName];
+    if (boosterSources[uniqueName]) {
+      item.imageUrl = toIconMirrorUrl(boosterSources[uniqueName]);
+      browseWfSourced++;
+      continue;
+    }
+
+    const imageUrl = borrowedIconUrl(uniqueName, itemsByUniqueName);
+    if (imageUrl) {
+      item.imageUrl = imageUrl;
+      borrowed++;
+      continue;
+    }
+
     noImage++;
     const category = item.category || "Unknown";
     noImageCategories.set(category, (noImageCategories.get(category) || 0) + 1);
@@ -757,9 +801,19 @@ function resolveAllImages(): void {
     }
   }
 
+  // The mirror copies browse.wf, and both lag DE on fresh textures (Citrine Prime's
+  // art 404s on each at launch). DE's own CDN serves the manifest's hashed path.
+  const images = publicExportSource.getOverlay()?.images;
+  if (images) {
+    for (const [uniqueName, item] of Object.entries(itemsByUniqueName)) {
+      const texture = images[uniqueName];
+      if (item.imageUrl && texture?.startsWith("/Lotus/")) item.deTexture = texture;
+    }
+  }
+
   const mirrorEnabled = process.env.WFHELPER_ICON_MIRROR_DISABLED !== "1";
   log.info(
-    `[ItemDB] Images: mirror=${ICON_MIRROR_BASE_URL} (${mirrorEnabled ? "enabled" : "disabled"}), ${preResolved} mirrored from resolved sources, ${browseWfSourced} mirrored from browse.wf source paths, ${noImage} unresolved`,
+    `[ItemDB] Images: mirror=${ICON_MIRROR_BASE_URL} (${mirrorEnabled ? "enabled" : "disabled"}), ${preResolved} mirrored from resolved sources, ${browseWfSourced} mirrored from browse.wf source paths, ${borrowed} borrowed, ${noImage} unresolved`,
   );
   if (noImage > 0) {
     const categorySummary = [...noImageCategories.entries()]
@@ -1010,7 +1064,10 @@ export function buildDatabase(): void {
   linkBlueprintsToResults();
   inheritBlueprintDisplayFromResults();
   applyAcquisitionSources();
+  addUnlistedItems();
   resolveAllImages();
+  // Last: it finds parts by name, which needs the blueprint renames above.
+  applyObtainableRelicRewards();
   hasItemData = pepCount > 0 || wfcdCount > 0;
 
   log.info(`[ItemDB] Total: ${Object.keys(itemsByUniqueName).length} items`);
@@ -1224,6 +1281,7 @@ export function getRendererLookup(): Record<string, RendererItemEntry> {
       ...(item.nameIsFallback ? { nameIsFallback: true as const } : {}),
       category: item.category,
       imageUrl: item.imageUrl,
+      ...(item.deTexture ? { deTexture: item.deTexture } : {}),
       ...(hasCardArt(item.imageUrl) ? { cardArt: true } : {}),
       isPrime: item.isPrime,
       tradable: typeof item.tradable === "boolean" ? item.tradable : undefined,
