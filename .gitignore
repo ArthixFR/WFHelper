@@ -34,6 +34,9 @@ api-inventory-data/
 .notes/
 scratch/
 
+# Editor settings
+.idea/
+
 # Cloudflare worker local secrets / state
 .dev.vars*
 !.dev.vars.example
