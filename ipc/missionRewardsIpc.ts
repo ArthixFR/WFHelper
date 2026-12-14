@@ -17,10 +17,12 @@ import { addLineListener, isMissionEndLine } from "../services/eeLogMonitor";
 import { readGameInventory } from "../services/gameMemoryInventory";
 import * as missionRewards from "../services/missionRewards";
 import { normalizeMissionRewardsQuery, queryHistory } from "../services/missionRewardsHistory";
-import { learnNodeLabelFromLine, loadRegionTranslation, nodeLabel } from "../services/regionNames";
+import { onNodeLabelLearned } from "../services/learnedNodeLabels";
+import { loadRegionTranslation, nodeLabel } from "../services/regionNames";
 
 let unsubscribeLines: (() => void) | null = null;
 let unsubscribeInventory: (() => void) | null = null;
+let unsubscribeNodeLabels: (() => void) | null = null;
 let summaryListener: ((summary: MissionRewardSummary) => void) | null = null;
 
 /** Called with each mission's rewards as they are recorded. */
@@ -96,7 +98,6 @@ function isEcho(line: string, source: "dbwin" | "file", now: number): boolean {
 }
 
 function onEeLogLine(line: string, source: "dbwin" | "file"): void {
-  if (learnNodeLabelFromLine(line)) broadcastToRenderers(MISSION_REWARDS_UPDATED, buildPayload());
   const end = isMissionEndLine(line);
   if ((end || missionRewards.isMissionInfoLine(line)) && isEcho(line, source, Date.now())) return;
   if (end) missionRewards.onMissionEnd(line, source);
@@ -113,6 +114,10 @@ export function register(): void {
   missionRewards.setTrackingEnabled(ctx.overlaySettings.missionTrackingEnabled === true);
   unsubscribeLines?.();
   unsubscribeLines = addLineListener(onEeLogLine);
+  unsubscribeNodeLabels?.();
+  unsubscribeNodeLabels = onNodeLabelLearned(() =>
+    broadcastToRenderers(MISSION_REWARDS_UPDATED, buildPayload()),
+  );
   unsubscribeInventory?.();
   unsubscribeInventory = addInventoryListener((data) => missionRewards.onInventoryLoaded(data));
 
@@ -125,6 +130,8 @@ export function register(): void {
 export function stop(): void {
   unsubscribeLines?.();
   unsubscribeLines = null;
+  unsubscribeNodeLabels?.();
+  unsubscribeNodeLabels = null;
   sightings.clear();
   unsubscribeInventory?.();
   unsubscribeInventory = null;

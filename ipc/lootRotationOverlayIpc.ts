@@ -45,7 +45,12 @@ import {
   payloadRewards,
   type LootRotationPayload,
 } from "../services/lootRotation";
-import { englishMissionName, loadRegionTranslation, nodeLabel } from "../services/regionNames";
+import {
+  englishMissionName,
+  learnNodeLabel,
+  loadRegionTranslation,
+  nodeLabel,
+} from "../services/regionNames";
 import { hardenBrowserWindowNavigation } from "../services/windowSecurity";
 import { fetchPriceBySlug, getCachedPriceBySlug } from "../services/wfmStatsPrice";
 
@@ -307,6 +312,8 @@ function onParserEvent(event: EndlessParserEvent): void {
       log.info(`[LootRotation] mission type ${event.missionTypeRaw} -> ${event.kind}`);
       return;
     case "mission-ready":
+      // Before the overlay check: the mission history names the node from it too.
+      learnNodeLabel(event);
       void onMissionReady(event).catch((err) =>
         log.warn("[LootRotation] could not show the mission table:", normalizeErrorMessage(err)),
       );

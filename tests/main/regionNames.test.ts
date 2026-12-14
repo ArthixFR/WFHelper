@@ -4,7 +4,7 @@ import { setGameLocale } from "../../services/gameLocale";
 import { resetLearnedNodeLabelsForTest } from "../../services/learnedNodeLabels";
 import {
   englishMissionName,
-  learnNodeLabelFromLine,
+  learnNodeLabel,
   loadRegionTranslation,
   nodeLabel,
 } from "../../services/regionNames";
@@ -19,9 +19,6 @@ vi.mock("../../services/jsonCache", () => ({
     },
   }),
 }));
-
-const cachedName = (name: string, nodeId: string) =>
-  `12.345 Script [Info]: ThemedSquadOverlay.lua: Cached mission name=${name} (${nodeId})`;
 
 describe("nodeLabel", () => {
   it("names a node DE's region table lists", () => {
@@ -44,7 +41,7 @@ describe("nodeLabel", () => {
   });
 });
 
-describe("learnNodeLabelFromLine", () => {
+describe("learnNodeLabel", () => {
   beforeEach(() => {
     saved.value = null;
     resetLearnedNodeLabelsForTest();
@@ -54,13 +51,37 @@ describe("learnNodeLabelFromLine", () => {
     setGameLocale("en");
   });
 
+  const mission = (nodeId: string, missionName: string, missionTypeRaw: string) => ({
+    nodeId,
+    missionName,
+    missionTypeRaw,
+  });
+
   it("names a node no table lists from the logged mission name, in English", () => {
     setGameLocale("fr");
     expect(nodeLabel(loadRegionTranslation(), "TauNode103")).toBe("TauNode103");
-    expect(learnNodeLabelFromLine(cachedName("ASSASSINAT (FORNAX)", "TauNode103"))).toBe(true);
+    expect(learnNodeLabel(mission("TauNode103", "ASSASSINAT (FORNAX)", "MT_ASSASSINATION"))).toBe(
+      true,
+    );
     expect(nodeLabel(loadRegionTranslation(), "TauNode103")).toBe("Assassination (Fornax)");
     expect(saved.value).toEqual({ TauNode103: "Assassination (Fornax)" });
-    expect(learnNodeLabelFromLine(cachedName("ASSASSINAT (FORNAX)", "TauNode103"))).toBe(false);
+    expect(learnNodeLabel(mission("TauNode103", "ASSASSINAT (FORNAX)", "MT_ASSASSINATION"))).toBe(
+      false,
+    );
+  });
+
+  it("drops the steel path suffix and names a mode no dictionary translates by its sibling", () => {
+    setGameLocale("fr");
+    const steelPath = "Chaos (FORNAX) - ROUTE DE L'ACIER";
+    expect(learnNodeLabel(mission("TauNode113", steelPath, "MT_MAYHEM"))).toBe(true);
+    expect(nodeLabel(loadRegionTranslation(), "TauNode113")).toBe("Mayhem (Fornax)");
+  });
+
+  it("replaces a label learned wrong before", () => {
+    saved.value = { TauNode113: "Chaos (Fornax) - Route De L'acier" };
+    setGameLocale("fr");
+    expect(learnNodeLabel(mission("TauNode113", "Chaos (FORNAX)", "MT_MAYHEM"))).toBe(true);
+    expect(nodeLabel(loadRegionTranslation(), "TauNode113")).toBe("Mayhem (Fornax)");
   });
 
   it("keeps a learned label across restarts", () => {
@@ -69,11 +90,10 @@ describe("learnNodeLabelFromLine", () => {
   });
 
   it("leaves the nodes a table already names alone", () => {
-    expect(learnNodeLabelFromLine(cachedName("Mot (Void)", "SolNode409"))).toBe(false);
-    expect(learnNodeLabelFromLine(cachedName("ASSASSINATION (FORNAX)", "TauNode102"))).toBe(false);
-    expect(learnNodeLabelFromLine("Script [Info]: MapRedux.lua: Confirm sector TauNode103")).toBe(
-      false,
-    );
+    expect(learnNodeLabel(mission("SolNode409", "Mot (Void)", "MT_SURVIVAL"))).toBe(false);
+    expect(
+      learnNodeLabel(mission("TauNode102", "ASSASSINATION (FORNAX)", "MT_ASSASSINATION")),
+    ).toBe(false);
     expect(saved.value).toBeNull();
   });
 });

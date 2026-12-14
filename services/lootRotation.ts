@@ -1,7 +1,7 @@
 // Node -> WFCD mission table, and the payload the loot rotation overlay shows.
 
 import type { DropRow } from "../config/shared/dropTypes";
-import { MISSION_TYPE_LABELS } from "../config/shared/missionTypes";
+import { MISSION_TYPE_LABELS, stripMissionNameDecorations } from "../config/shared/missionTypes";
 import { displayCase } from "../config/shared/textNormalize";
 import { normalizeWfmSlug } from "../config/shared/wfm";
 import { missionDropTable, type DropRotation, type MissionDropTable } from "./dropData";
@@ -60,15 +60,7 @@ export interface LootRotationPayload {
   sections: LootSection[];
 }
 
-/** "Mot (Void) - Arbitration" or "Arbitration: Casta (Ceres)" -> "Mot (Void)". */
-export function stripMissionNameDecorations(missionName: string | null): string | null {
-  if (!missionName) return null;
-  const stripped = missionName
-    .replace(/^Arbitration:\s*/i, "")
-    .replace(/\s+-\s+[^()]+$/, "")
-    .trim();
-  return stripped || null;
-}
+export { stripMissionNameDecorations };
 
 /** Places to try, most trusted first. The region label is English; the log's
  *  mission name follows the game language, so it is also tried put back in English. */

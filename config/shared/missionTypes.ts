@@ -25,11 +25,14 @@ export const MISSION_TYPE_LABELS: Readonly<Record<string, string>> = {
   MT_INTEL: "Spy",
   MT_JUNCTION: "Solar Rail Junction",
   MT_LANDSCAPE: "Free Roam",
+  // Fornax modes DE ships no name for yet; @wfcd/items names their nodes so.
+  MT_MAYHEM: "Mayhem",
   MT_MOBILE_DEFENSE: "Mobile Defense",
   MT_PURIFY: "Infested Salvage",
   MT_PURSUIT: "Pursuit",
   MT_PVP: "Conclave",
   MT_RACE: "Rush",
+  MT_RACKET: "Racket",
   // Void storms carry no MissionType; this only covers a node-less MT_RAILJACK.
   MT_RAILJACK: "Railjack",
   MT_RESCUE: "Rescue",
@@ -40,6 +43,17 @@ export const MISSION_TYPE_LABELS: Readonly<Record<string, string>> = {
   MT_VAULTS: "Netracell",
   MT_VOID_CASCADE: "Void Cascade",
 };
+
+/** "Mot (Void) - Arbitration", "Chaos (FORNAX) - ROUTE DE L'ACIER" or
+ *  "Arbitration: Casta (Ceres)" -> the node name alone. */
+export function stripMissionNameDecorations(missionName: string | null): string | null {
+  if (!missionName) return null;
+  const stripped = missionName
+    .replace(/^Arbitration:\s*/i, "")
+    .replace(/\s+-\s+[^()]+$/, "")
+    .trim();
+  return stripped || null;
+}
 
 /** Mission types a void fissure or void storm can run, in the exact labels the
  *  parser emits. Skirmish, Volatile and Orphix come from railjack nodes only;

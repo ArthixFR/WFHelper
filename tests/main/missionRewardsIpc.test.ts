@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
   assertMainRendererSender: vi.fn(),
   broadcast: vi.fn(),
   readGameInventory: vi.fn(),
-  learnNodeLabelFromLine: vi.fn((_line: string) => false),
+  nodeLabelListeners: new Set<() => void>(),
   listeners: new Set<(line: string, source: "dbwin" | "file") => void>(),
   inventoryListeners: new Set<(data: Record<string, unknown>) => void>(),
   context: {
@@ -65,8 +65,13 @@ vi.mock("../../services/eeLogMonitor", () => ({
   },
   isMissionEndLine: (line: string) => line.includes("EOM missionLocationUnlocked="),
 }));
+vi.mock("../../services/learnedNodeLabels", () => ({
+  onNodeLabelLearned: (listener: () => void) => {
+    h.nodeLabelListeners.add(listener);
+    return () => h.nodeLabelListeners.delete(listener);
+  },
+}));
 vi.mock("../../services/regionNames", () => ({
-  learnNodeLabelFromLine: h.learnNodeLabelFromLine,
   loadRegionTranslation: () => ({ regions: {}, dict: {} }),
   nodeLabel: (_translation: unknown, node: string) => `${node} label`,
 }));
@@ -117,7 +122,7 @@ beforeEach(async () => {
   h.listeners.clear();
   h.inventoryListeners.clear();
   h.broadcast.mockClear();
-  h.learnNodeLabelFromLine.mockClear();
+  h.nodeLabelListeners.clear();
   h.context.overlaySettings.missionTrackingEnabled = true;
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-09-20T12:00:00Z"));
@@ -154,17 +159,10 @@ describe("missionRewardsIpc", () => {
     expect(pushes.at(-1)?.[1]).toEqual(payload);
   });
 
-  it("pushes the history again when a line names a node nothing listed", async () => {
+  it("pushes the history again when a node label is learned", async () => {
     await endMission();
     h.broadcast.mockClear();
-    const line =
-      "Script [Info]: ThemedSquadOverlay.lua: Cached mission name=SURVIE (FORNAX) (TauNode125)";
-    emit(line, "file");
-    expect(h.learnNodeLabelFromLine).toHaveBeenCalledWith(line);
-    expect(h.broadcast).not.toHaveBeenCalled();
-
-    h.learnNodeLabelFromLine.mockReturnValueOnce(true);
-    emit(line, "dbwin");
+    for (const listener of h.nodeLabelListeners) listener();
     const payload = await invoke<MissionRewardsPayload>(MISSION_REWARDS_GET);
     expect(h.broadcast).toHaveBeenCalledWith(MISSION_REWARDS_UPDATED, payload);
   });

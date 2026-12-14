@@ -2,6 +2,7 @@
 // dictionaries. Used by the arbitration schedule and the world-state parser.
 
 import { normalizeErrorMessage } from "../config/shared/errors";
+import { MISSION_TYPE_LABELS, stripMissionNameDecorations } from "../config/shared/missionTypes";
 import { NAME_PART_SPLIT, displayCase, titleCase } from "../config/shared/textNormalize";
 import { readPepDict, readPepExport, readWfcdNodes } from "./bundledGameData";
 import { DEFAULT_GAME_LOCALE, getGameLocale } from "./gameLocale";
@@ -175,18 +176,34 @@ function unlistedNodeLabel(nodeId: string): string | null {
   return UNLISTED_NODE_LABELS[nodeId] ?? wfcdNodeLabels().get(nodeId) ?? null;
 }
 
-const CACHED_MISSION_NAME =
-  /ThemedSquadOverlay\.lua: Cached mission name=(.+) \(([A-Za-z]*Node\d+)\)\s*$/;
+/** Fornax names its nodes after their mode, and @wfcd/items lists one node per
+ *  mode: "Chaos (FORNAX)" run as MT_MAYHEM is its "Mayhem (Fornax)" sibling. */
+function missionTypeSiblingLabel(name: string, missionTypeRaw: string | null): string | null {
+  const mode = missionTypeRaw ? MISSION_TYPE_LABELS[missionTypeRaw] : undefined;
+  const system = /\(([^()]+)\)$/.exec(name)?.[1];
+  if (!mode || !system) return null;
+  const wanted = `${mode} (${system})`.toLowerCase();
+  for (const label of wfcdNodeLabels().values()) {
+    if (label.toLowerCase() === wanted) return label;
+  }
+  return null;
+}
 
-/** Learns the name of a node no table lists from the game's "Cached mission name"
- *  line, put back in English. True when a new label was saved. */
-export function learnNodeLabelFromLine(line: string): boolean {
-  const match = CACHED_MISSION_NAME.exec(line);
-  if (!match) return false;
-  const [, loggedName, nodeId] = match;
+/** Learns the label of a node no table lists from the mission the game started
+ *  there: the logged name put back in English, else the node of its system named
+ *  after its mode. True when a new label was saved. */
+export function learnNodeLabel(mission: {
+  nodeId: string | null;
+  missionName: string | null;
+  missionTypeRaw: string | null;
+}): boolean {
+  const { nodeId } = mission;
+  const name = stripMissionNameDecorations(mission.missionName);
+  if (!nodeId || !name) return false;
   if (loadRegionTranslation().regions[nodeId] || unlistedNodeLabel(nodeId)) return false;
-  const name = loggedName.trim();
-  return rememberNodeLabel(nodeId, displayCase(englishMissionName(name) ?? name));
+  const label =
+    englishMissionName(name) ?? missionTypeSiblingLabel(name, mission.missionTypeRaw) ?? name;
+  return rememberNodeLabel(nodeId, displayCase(label));
 }
 
 /** "Pacific (Earth)", or the raw id when nothing names the node. */

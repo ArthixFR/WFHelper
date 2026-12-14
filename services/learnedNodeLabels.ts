@@ -15,6 +15,13 @@ const cache = createJsonCache<Record<string, string>>("learned-node-labels.json"
 });
 
 let labels: Map<string, string> | null = null;
+const listeners = new Set<() => void>();
+
+/** Called after a new label is saved. */
+export function onNodeLabelLearned(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 function loaded(): Map<string, string> {
   labels ??= new Map(Object.entries(cache.read() ?? {}));
@@ -32,6 +39,7 @@ export function rememberNodeLabel(nodeId: string, label: string): boolean {
   if (map.get(nodeId) === label) return false;
   map.set(nodeId, label);
   cache.write(Object.fromEntries(map));
+  for (const listener of listeners) listener();
   return true;
 }
 
