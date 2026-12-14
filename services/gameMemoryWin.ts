@@ -130,6 +130,26 @@ interface MemoryReadResult {
   failed: boolean;
 }
 
+// A koffi `.async` read that completes after the Node environment is torn down
+// calls back into it and aborts the app (napi_throw, exit 134), so quit stops new
+// reads and waits for the ones in flight.
+let _stopped = false;
+const _readsInFlight = new Set<Promise<MemoryReadResult>>();
+
+/** Ends scans at their next read and settles once no native read is pending (bounded). */
+export async function stopGameMemoryReads(timeoutMs = 5000): Promise<void> {
+  _stopped = true;
+  if (_readsInFlight.size === 0) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled([..._readsInFlight]),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 function readMemory(
   api: Win32,
   hProc: unknown,
@@ -138,7 +158,8 @@ function readMemory(
   len: number,
   bytesReadBuf: Buffer,
 ): Promise<MemoryReadResult> {
-  return new Promise((resolve) => {
+  if (_stopped) return Promise.resolve({ bytesRead: 0, failed: true });
+  const read = new Promise<MemoryReadResult>((resolve) => {
     bytesReadBuf.fill(0);
     api.ReadProcessMemory.async(
       hProc,
@@ -153,10 +174,13 @@ function readMemory(
       },
     );
   });
+  _readsInFlight.add(read);
+  void read.finally(() => _readsInFlight.delete(read));
+  return read;
 }
 
 interface WinMemoryScan {
-  /** "mem-open-noapi", "process-not-found" or "mem-open-<GetLastError>"; null after a scan. */
+  /** "mem-open-noapi", "process-not-found", "mem-open-<GetLastError>" or "stopped" (app quit); null after a scan. */
   failure: string | null;
   pids: number;
   openedProcesses: number;
@@ -285,6 +309,7 @@ export async function scanGameMemoryWin(
   let firstOpenError: number | null = null;
 
   for (const pid of pids) {
+    if (_stopped) break;
     const hProc = api.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid) as unknown;
     if (!hProc) {
       firstOpenError ??= api.GetLastError() as number;
@@ -322,12 +347,13 @@ export async function scanGameMemoryWin(
 
     try {
       for (const info of queryRegions(api, hProc, 0n, USER_ADDRESS_CEILING)) {
+        if (_stopped) break;
         const { base, size: regionSize } = info;
         if (include(info.state, info.protect, info.type)) {
           result.regions += 1;
           const region = { start: Number(base), end: Number(base + regionSize) };
           let off = 0n;
-          while (off < regionSize) {
+          while (off < regionSize && !_stopped) {
             const remaining = regionSize - off;
             const len = remaining < BigInt(CHUNK) ? Number(remaining) : CHUNK;
             const runs = residentOnly ? residentRuns(api, hProc, base + off, len, ws) : null;
@@ -347,12 +373,13 @@ export async function scanGameMemoryWin(
           }
         }
       }
-      await visitor.finish?.(reader);
+      if (!_stopped) await visitor.finish?.(reader);
     } finally {
       api.CloseHandle(hProc);
     }
   }
 
+  if (_stopped) return { ...result, failure: "stopped" };
   if (result.openedProcesses === 0)
     return { ...result, failure: `mem-open-${firstOpenError ?? 0}` };
   return result;

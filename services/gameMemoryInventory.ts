@@ -284,7 +284,7 @@ export interface GameInventoryRead extends InventoryScanStats {
 
 function statusFromFailure(failure: string): GameInventoryReadStatus {
   if (failure === "process-not-found") return "process-not-found";
-  if (failure === "mem-open-noapi") return "unavailable";
+  if (failure === "mem-open-noapi" || failure === "stopped") return "unavailable";
   return "access-denied";
 }
 

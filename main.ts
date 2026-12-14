@@ -148,6 +148,7 @@ import * as profitTakerIpc from "./ipc/profitTakerIpc";
 import * as arbiScheduleIpc from "./ipc/arbiScheduleIpc";
 import * as tradeTracker from "./services/tradeTracker";
 import * as apiHelperRunner from "./services/apiHelperRunner";
+import { stopGameMemoryReads } from "./services/gameMemoryWin";
 import * as inventorySync from "./services/inventorySync";
 import { disposeLinuxStreamCapture } from "./services/linuxStreamCapture";
 import { loadMainWindowState, saveMainWindowState } from "./services/mainWindowState";
@@ -924,12 +925,13 @@ app.on("before-quit", (event) => {
   overlayIpc.disposeOverlayHotkeys();
   arbiScheduleIpc.shutdown();
   disposeLinuxStreamCapture();
-  // Exiting while the DBWIN worker sits in a koffi wait is a fatal napi error;
-  // hold quit until the thread has exited (bounded).
+  // Exiting while the DBWIN worker sits in a koffi wait, or with a koffi game-memory
+  // read in flight, is a fatal napi error; hold quit until both are done (bounded).
   if (!_dbwinQuitDone) {
     event.preventDefault();
     void drainNativeOcr();
-    void eeLogMonitor.dbwinWorkerStopped().finally(() => {
+    const nativeWork = [eeLogMonitor.dbwinWorkerStopped(), stopGameMemoryReads()];
+    void Promise.allSettled(nativeWork).finally(() => {
       _dbwinQuitDone = true;
       app.quit();
     });
