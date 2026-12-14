@@ -5,7 +5,7 @@ import { SYNDICATE_RANKS } from "../../src/data/syndicateRanks.js";
 import generated from "../../src/data/syndicateRanks.json";
 import de from "../../src/i18n/de.json";
 import en from "../../src/i18n/en.json";
-import ko from "../../src/i18n/ko.json";
+import fr from "../../src/i18n/fr.json";
 import zh from "../../src/i18n/zh.json";
 import { costCurrency, FORNAX_BIT_ITEM } from "../../src/lib/syndicates/currency.js";
 import { planSteps, syndicateStatus } from "../../src/lib/syndicates/rankup.js";
@@ -45,7 +45,7 @@ describe("community syndicates", () => {
     const key = "syndicates.totalsIncludesBits";
     expect(en[key]).not.toContain("Fornax");
     expect(de[key]).not.toContain("Fornax");
-    expect(ko[key]).not.toContain("포르낙스");
+    expect(fr[key]).not.toContain("Fornax");
     expect(zh[key]).not.toContain("熔城");
   });
 
@@ -179,11 +179,10 @@ describe("community syndicates", () => {
     expect(step?.items.map((entry) => entry.name)).toContain("Fornax Alliance Queen Card");
   });
 
-  it("flags the placeholder Blockbuster rank", () => {
+  it("prices the Blockbuster rank from the wiki", () => {
     const blockbuster = fornax().titles.find((title) => title.level === 5);
     expect(blockbuster).toMatchObject({ name: "Blockbuster", minStanding: 240000 });
-    expect(blockbuster?.sacrifice).toBeUndefined();
-    expect(blockbuster?.costUnknown).toBe(true);
+    expect(blockbuster?.costUnknown).toBeUndefined();
 
     const inventory = {
       Affiliations: [{ Tag: FORNAX_TAG, Title: 4, Standing: 150000 }],
@@ -193,9 +192,14 @@ describe("community syndicates", () => {
     expect(steps[0]).toMatchObject({
       level: 5,
       title: "Blockbuster",
-      credits: 0,
-      items: [],
-      costUnknown: true,
+      credits: 200000,
+      costUnknown: false,
+      items: [
+        { name: "Fornax Alliance Ace Card", count: 5 },
+        { name: "Chimeric Distillate", count: 100 },
+        { name: "Hive-Drowned Core", count: 1000 },
+        { name: "Chips", count: 50000 },
+      ],
     });
   });
 

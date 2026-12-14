@@ -16,14 +16,14 @@ const HIGH_MOON = "/Lotus/Types/Gameplay/TauHighMoon/Pickups/";
 const DISTILLED_LASHALI = "/Lotus/Types/Gameplay/TauPerita/Resources/TauPeritaResourceUncommon";
 
 const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
-  /** Source: https://wiki.warframe.com/w/Fornax_Alliance (revision 2829744, edited
-   *  2026-12-11). Item ids are DE's live ExportResources entries for those names.
+  /** Source: https://wiki.warframe.com/w/Fornax_Alliance (revision 2830738, edited
+   *  2026-12-13). Item ids are DE's live ExportResources entries for those names.
    *  The game and the wiki both label the credit cost "Bits", and the wiki links
    *  that label to its Credits page; DE's export calls Bits "currency on Fornax".
-   *  Ranks 1-4 therefore ship it as `credits`, and `costCurrency` makes the
-   *  planner show it the way the game does. Rank 5 carries no cost
-   *  and is flagged `costUnknown` until the wiki or DE confirms it (the wiki marks
-   *  those figures as placeholders).
+   *  Every rank therefore ships it as `credits`, and `costCurrency` makes the
+   *  planner show it the way the game does. The rank 5 cost (Ace Card, Chimeric
+   *  Distillate, Hive-Drowned Core) has been on the wiki without a placeholder
+   *  notice since that revision.
    *  The wiki lists standing within each rank ("0 to 44,000"); the inventory
    *  counts it cumulatively, so the thresholds below are those widths stacked on
    *  the 5,000 Neutral band. They land on the same ladder as every open-world
@@ -99,7 +99,15 @@ const COMMUNITY_SYNDICATES: readonly CommunitySyndicate[] = [
         name: "Blockbuster",
         minStanding: 240000,
         maxStanding: 372000,
-        costUnknown: true,
+        sacrifice: {
+          credits: 200000,
+          items: [
+            item(`${FORNAX}TauFornaxDogTagAce`, 5, "Fornax Alliance Ace Card"),
+            item(`${FORNAX}TauFornaxResourceChimericDistillate`, 100, "Chimeric Distillate"),
+            item(`${FORNAX}TauFornaxResourceHiveDrownedCore`, 1000, "Hive-Drowned Core"),
+            item(`${FORNAX}TauFornaxResourceChips`, 50000, "Chips"),
+          ],
+        },
       },
     ],
   },
