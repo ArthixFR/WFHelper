@@ -5,6 +5,7 @@ import { normalizeDucats } from "../config/shared/numeric";
 import { normalizeWfmSlug } from "../config/shared/wfm";
 import type { RelicDataInfo } from "../config/shared/relicDataInfo";
 import { relicRewardRarity } from "./relicRarity";
+import { isWfcdRelicVaulted } from "./wfcdRelicVaulting";
 import {
   isObtainableRelicReward,
   localizedNameFields,
@@ -148,10 +149,8 @@ function rewardItemUniqueName(
   return lookupItemByNameOrSlug(name, rawSlug)?.uniqueName ?? null;
 }
 
-// @wfcd/items 1.1276.6 flags the 15 Citrine Prime relics vaulted while listing their mission drops.
 function isRelicVaulted(relic: RelicSourceRow): boolean {
-  const drops = relic.dropCount ?? relic.drops?.length ?? 0;
-  return Boolean(relic.vaulted) && drops === 0;
+  return isWfcdRelicVaulted(relic.vaulted, relic.dropCount ?? relic.drops?.length ?? 0);
 }
 
 function readRelicRows(): readonly RelicSourceRow[] | null {

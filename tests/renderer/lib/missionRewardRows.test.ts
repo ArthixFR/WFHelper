@@ -70,6 +70,29 @@ describe("mission reward rows", () => {
     expect(rewardRowTotals(rows)).toEqual({ platinum: 12, ducats: 45, unpriced: 1 });
   });
 
+  it("takes a relic's vault status from the relic database its modal shows", () => {
+    const meso = "/Lotus/Types/Game/Projections/T2VoidProjectionKullervoPrimeBBronze";
+    const [row] = buildRewardRows([{ uniqueName: meso, count: 1 }], {
+      ...sources({}),
+      db: { [meso]: { name: "Meso S16 Relic", imageUrl: null, vaulted: true } },
+      relics: {
+        groups: {
+          "Meso S16": {
+            key: "Meso S16",
+            name: "Meso S16",
+            tier: "Meso",
+            code: "S16",
+            vaulted: false,
+            imageUrl: null,
+            qualities: {},
+          },
+        },
+        byUniqueName: { [meso]: { groupKey: "Meso S16", quality: "intact" } },
+      },
+    });
+    expect(row).toMatchObject({ vaulted: false, openable: true });
+  });
+
   it("falls back to the bare slug price when no rank-0 price is cached", () => {
     const [row] = buildRewardRows(
       [{ uniqueName: FORMA_BP, count: 1 }],

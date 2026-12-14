@@ -59,16 +59,18 @@ function buildRow(item: MissionRewardItem, sources: RewardRowSources): RewardRow
     entry?.tradable === true ? marketSlug(item.uniqueName, englishName, sources.lookup) : null;
   const each = slug ? cachedPlatinum(slug, sources.priceOf) : null;
   const ducats = typeof entry?.ducats === "number" && entry.ducats > 0 ? entry.ducats : null;
+  // A relic's row says what its detail modal says.
+  const relicGroup = relicGroupForUniqueName(sources.relics, item.uniqueName);
   return {
     uniqueName: item.uniqueName,
     name: entry?.displayName || englishName,
     imageUrl: entry?.imageUrl ?? null,
     count: item.count,
-    vaulted: entry?.vaulted === true,
+    vaulted: (relicGroup ?? entry)?.vaulted === true,
     platinum: each === null ? null : each * item.count,
     ducats: ducats === null ? null : ducats * item.count,
     unpriced: entry?.tradable === true && each === null,
-    openable: Boolean(entry) || relicGroupForUniqueName(sources.relics, item.uniqueName) !== null,
+    openable: Boolean(entry) || relicGroup !== null,
   };
 }
 

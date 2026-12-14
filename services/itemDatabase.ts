@@ -22,6 +22,7 @@ import {
 import { getGameLocale, isLocalizingNames, localizeName } from "./gameLocale";
 import * as publicExportSource from "./publicExportSource";
 import { correctedDropRarity } from "./relicRarity";
+import { isWfcdRelicVaulted } from "./wfcdRelicVaulting";
 import { withScope } from "./logger";
 import type {
   PepExportItem,
@@ -272,6 +273,9 @@ let reusableBlueprints = new Set<string>();
 let marketCreditsByResultType: Record<string, number | null> = {};
 /** resultTypes whose blueprint is a clan dojo research project. */
 let dojoResearchResultTypes = new Set<string>();
+/** Rewards of the relics @wfcd/items lists drops for, which the relic database
+ *  calls unvaulted even before the drop tables load. */
+let droppingRelicRewards = new Set<string>();
 
 function loadDict(): Readonly<Record<string, string>> {
   let failure = "file missing";
@@ -478,6 +482,13 @@ function loadWfcdItems(): number {
 
       const wfcdRootDucats = normalizeDucats(item.ducats);
 
+      const relicVaulted = isWfcdRelicVaulted(item.vaulted, item.drops?.length ?? 0);
+      if (item.category === "Relics" && !relicVaulted) {
+        for (const reward of item.rewards || []) {
+          if (reward.item?.name) droppingRelicRewards.add(reward.item.name);
+        }
+      }
+
       const wfcdEntry: ItemEntry = {
         name: sanitizeDisplayName(item.name || "Unknown"),
         category: item.category || "Misc",
@@ -486,7 +497,7 @@ function loadWfcdItems(): number {
         masteryReq: item.masteryReq || 0,
         masterable: typeof item.masterable === "boolean" ? item.masterable : undefined,
         tradable: normalizeOptionalBoolean(item.tradable),
-        vaulted: item.vaulted || false,
+        vaulted: item.category === "Relics" ? relicVaulted : item.vaulted || false,
         exalted: item.exalted || false,
         ...(item.tags?.includes("Incarnon") ? { incarnon: true as const } : {}),
         components: item.components || [],
@@ -945,10 +956,14 @@ function applyObtainableRelicRewards(): void {
     entry.vaulted = false;
     unvaulted++;
   };
-  for (const name of obtainableRelicRewards) {
-    const part = lookupItemByNameOrSlug(name, null)?.item;
-    if (!part) continue;
+  for (const name of new Set([...obtainableRelicRewards, ...droppingRelicRewards])) {
+    const found = lookupItemByNameOrSlug(name, null);
+    if (!found) continue;
+    const part = found.item;
     unvault(part);
+    // A warframe part and its blueprint share the name; the relic drops the blueprint.
+    const blueprint = recipesByResultType[found.uniqueName]?.blueprintUniqueName;
+    if (blueprint) unvault(itemsByUniqueName[blueprint]);
     if (part.componentOf) unvault(itemsByUniqueName[part.componentOf]);
   }
   if (unvaulted > 0) log.info(`[ItemDB] Unvaulted ${unvaulted} items still dropping from relics`);
@@ -980,6 +995,7 @@ export function buildDatabase(): void {
   reusableBlueprints = new Set();
   marketCreditsByResultType = {};
   dojoResearchResultTypes = new Set();
+  droppingRelicRewards = new Set();
 
   const pepCount = loadPublicExportPlus();
   buildRecipeIndex();
