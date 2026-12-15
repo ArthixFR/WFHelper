@@ -206,12 +206,18 @@ export function learnNodeLabel(mission: {
   return rememberNodeLabel(nodeId, displayCase(label));
 }
 
+/** The name of a node DE's region table leaves out: hand-kept, @wfcd/items, or
+ *  learned from a mission the game started there. */
+export function fallbackNodeLabel(nodeId: string): string | null {
+  return unlistedNodeLabel(nodeId) ?? learnedNodeLabel(nodeId);
+}
+
 /** "Pacific (Earth)", or the raw id when nothing names the node. */
 export function nodeLabel(translation: RegionTranslation, nodeId: string): string {
   if (!nodeId) return "Unknown";
   const region = translation.regions[nodeId];
   if (!region) {
-    const fallback = unlistedNodeLabel(nodeId) ?? learnedNodeLabel(nodeId);
+    const fallback = fallbackNodeLabel(nodeId);
     if (fallback) return fallback;
   }
   const nodeName = resolveDict(translation.dict, region?.name) || nodeId;

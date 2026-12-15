@@ -18,6 +18,7 @@ import { readPepExport } from "./bundledGameData";
 import { toIconMirrorUrl } from "./itemDatabase";
 import {
   factionLabel,
+  fallbackNodeLabel,
   loadRegionTranslation,
   localizedDictValue,
   nodeLabel,
@@ -286,7 +287,9 @@ function formatNodeLabel(nodeId: string): string {
   }
   const region = REGION_TRANSLATION.regions[nodeId];
   if (!region) {
-    return nodeId;
+    // Tau nodes DE leaves out: "Mayhem (Fornax)" reads "Mayhem, Fornax" here.
+    const fallback = fallbackNodeLabel(nodeId);
+    return fallback ? fallback.replace(/ \(([^()]+)\)$/, ", $1") : nodeId;
   }
   const nodeName = resolveDictValue(region.name) || nodeId;
   const systemName = resolveDictValue(region.systemName) || "";

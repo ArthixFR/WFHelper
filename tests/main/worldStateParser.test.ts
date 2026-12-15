@@ -227,6 +227,20 @@ describe("worldStateParser.parseRaw", () => {
     expect(fissureFor("MT_ARTIFACT").missionType).toBe("Disruption");
   });
 
+  it("names the fissure nodes DE's region table leaves out", () => {
+    const parsed = parser.parseRaw({
+      ActiveMissions: [
+        {
+          Modifier: "VoidT2",
+          MissionType: "MT_MAYHEM",
+          Node: "TauNode112",
+          Expiry: dateLong(Date.now() + 1000),
+        },
+      ],
+    }) as unknown as { fissures: Array<{ node: string }> };
+    expect(parsed.fissures[0].node).toBe("Mayhem, Fornax");
+  });
+
   it("title-cases the all-caps mission names DE ships", () => {
     const now = Date.now();
     const parsed = parseRaw({

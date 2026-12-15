@@ -5,11 +5,17 @@ import { createJsonCache } from "./jsonCache";
 
 const NODE_ID = /^[A-Za-z]*Node\d+$/;
 
+/** A name a player can read: for some bounties the game logs a raw
+ *  /Lotus/Language/... key in place of the mission name. */
+function isReadableLabel(label: unknown): label is string {
+  return typeof label === "string" && label.trim() !== "" && !label.trim().startsWith("/");
+}
+
 const cache = createJsonCache<Record<string, string>>("learned-node-labels.json", (parsed) => {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
   const out: Record<string, string> = {};
   for (const [nodeId, label] of Object.entries(parsed)) {
-    if (NODE_ID.test(nodeId) && typeof label === "string" && label.trim()) out[nodeId] = label;
+    if (NODE_ID.test(nodeId) && isReadableLabel(label)) out[nodeId] = label;
   }
   return out;
 });
@@ -34,7 +40,7 @@ export function learnedNodeLabel(nodeId: string): string | null {
 
 /** Saves the label; false when it was already known as such. */
 export function rememberNodeLabel(nodeId: string, label: string): boolean {
-  if (!NODE_ID.test(nodeId) || !label.trim()) return false;
+  if (!NODE_ID.test(nodeId) || !isReadableLabel(label)) return false;
   const map = loaded();
   if (map.get(nodeId) === label) return false;
   map.set(nodeId, label);

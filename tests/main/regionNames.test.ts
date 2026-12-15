@@ -84,6 +84,13 @@ describe("learnNodeLabel", () => {
     expect(nodeLabel(loadRegionTranslation(), "TauNode113")).toBe("Mayhem (Fornax)");
   });
 
+  it("refuses the raw localization key some bounties log as their mission name", () => {
+    const key = "/Lotus/Language/TauMafiaBounties/Challenge_TauKillBlackRainEnemiesChallenge_Name";
+    expect(learnNodeLabel(mission("TauNode121", key, "MT_EXTERMINATION"))).toBe(false);
+    expect(nodeLabel(loadRegionTranslation(), "TauNode121")).toBe("TauNode121");
+    expect(saved.value).toBeNull();
+  });
+
   it("keeps a learned label across restarts", () => {
     saved.value = { TauNode121: "Racket (Fornax)" };
     expect(nodeLabel(loadRegionTranslation(), "TauNode121")).toBe("Racket (Fornax)");
