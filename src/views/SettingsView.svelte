@@ -23,6 +23,7 @@
   import AboutCard from "../components/settings/AboutCard.svelte";
   import SupportersCard from "../components/settings/SupportersCard.svelte";
   import FissureAlerts from "../components/settings/FissureAlerts.svelte";
+  import RewardBestPickOrder from "../components/settings/RewardBestPickOrder.svelte";
   import ProtonLaunchOption from "../components/ProtonLaunchOption.svelte";
   import LinuxDisplayBackend from "../components/LinuxDisplayBackend.svelte";
   import LinuxCaptureSetup from "../components/LinuxCaptureSetup.svelte";
@@ -1412,6 +1413,8 @@
                   class="settings-input"
                 />
               </SettingsRow>
+
+              <RewardBestPickOrder />
 
               <SettingsRow
                 label={$tr("settings.warframeUiScaleAutoToggle")}

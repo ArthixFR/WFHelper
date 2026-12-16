@@ -117,6 +117,8 @@ type OverlayWindowsControllerOptions = {
   topOffset?: number;
   windowWidth?: number;
   windowHeight?: number;
+  /** Shortest window a reported content height may ask for; windowHeight by default. */
+  minContentHeight?: number;
   minWindowWidth?: number;
   minWindowHeight?: number;
   hasShadow?: boolean;
@@ -212,6 +214,7 @@ export function createOverlayWindowsController(options: OverlayWindowsController
     topOffset = OVERLAY_WINDOW_BOUNDS.topMargin,
     windowWidth = OVERLAY_WINDOW_BOUNDS.width,
     windowHeight = OVERLAY_WINDOW_BOUNDS.height,
+    minContentHeight = windowHeight,
     minWindowWidth = 760,
     minWindowHeight = 160,
     hasShadow,
@@ -386,13 +389,13 @@ export function createOverlayWindowsController(options: OverlayWindowsController
       resizeMinWidth,
       Math.round((savedBounds?.width ?? windowWidth) * zoomFactor),
     );
+    const fittedHeight = savedBounds?.height == null && savedBounds?.width == null;
+    // A window fitted to its content rounds up: a fraction of a pixel short would scroll it.
     const scaledHeight = Math.max(
       resizeMinHeight,
-      Math.round(
-        (savedBounds?.height ??
-          (savedBounds?.width == null ? contentHeight : null) ??
-          windowHeight) * zoomFactor,
-      ),
+      fittedHeight && contentHeight !== null
+        ? Math.ceil(contentHeight * zoomFactor - 1e-6)
+        : Math.round((savedBounds?.height ?? windowHeight) * zoomFactor),
     );
     const area = display?.workArea || {
       x: 0,
@@ -526,7 +529,7 @@ export function createOverlayWindowsController(options: OverlayWindowsController
 
   function fitOverlayContentHeight(logicalHeight: number): void {
     if (!Number.isFinite(logicalHeight) || logicalHeight <= 0 || logicalHeight > 10_000) return;
-    if (storeContentHeight(Math.max(windowHeight, Math.ceil(logicalHeight)))) {
+    if (storeContentHeight(Math.max(minContentHeight, Math.ceil(logicalHeight)))) {
       positionOverlayWindow();
     }
   }

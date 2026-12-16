@@ -83,6 +83,14 @@ test("last reward preview preserves completed prices and slot gaps at the live l
         .getBuiltinModule("module")
         .createRequire(`${app.getAppPath()}/.electron-build/main.js`);
       const ctx = (load("./ipc/context.js") as typeof import("../ipc/context")).default;
+      // Saved as a size the user picked, so fitting the window to its cards leaves it alone.
+      ctx.overlaySettings = {
+        ...ctx.overlaySettings,
+        overlayWindowBounds: {
+          ...ctx.overlaySettings.overlayWindowBounds,
+          reward: { x: 0, y: 0, width: 800, height: 320 },
+        },
+      };
       ctx.overlayWindow!.setSize(1000, 400);
       ctx.overlayWindow!.webContents.setZoomFactor(1.25);
     });

@@ -1704,6 +1704,7 @@ describe("createOverlayWindowBoundsChangeHandler", () => {
 function createResizeProbe(
   windowHeight = 140,
   grantTrim: { width: number; height: number } | null = null,
+  minContentHeight?: number,
 ) {
   const display = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1080 } };
   const saves: OverlaySavedWindowBounds[] = [];
@@ -1790,6 +1791,7 @@ function createResizeProbe(
     overlayWindowFile: "D:\\app\\renderer\\overlay.html",
     windowStateKey: "reward",
     windowHeight,
+    ...(minContentHeight === undefined ? {} : { minContentHeight }),
     onWindowBoundsChanged: (key, bounds) => {
       saves.push(bounds);
       persist(key, bounds);
@@ -1847,6 +1849,33 @@ describe("overlay resize", () => {
     vi.advanceTimersByTime(300);
     expect(probe.window().getBounds().height).toBe(236);
     expect(probe.saves.every((bounds) => bounds.width == null && bounds.height == null)).toBe(true);
+  });
+
+  it("lets a window that hugs its content keep a spot low on the screen", () => {
+    const probe = createResizeProbe(236, null, 0);
+    probe.moveTo(350, 880);
+    probe.controller.fitOverlayContentHeight(236);
+    vi.advanceTimersByTime(300);
+    // The whole window stays above the work area's bottom margin.
+    expect(probe.window().getBounds()).toMatchObject({ y: 1080 - 236 - 18, height: 236 });
+
+    probe.controller.fitOverlayContentHeight(180);
+    vi.advanceTimersByTime(300);
+    expect(probe.window().getBounds()).toEqual({ x: 350, y: 880, width: 980, height: 180 });
+    expect(probe.ctx.overlaySettings.overlayWindowBounds?.reward).toEqual({
+      x: 350,
+      y: 880,
+      displayId: "1",
+    });
+  });
+
+  it("rounds a scaled content height up so the content never falls a pixel short", () => {
+    const probe = createResizeProbe(236, null, 0);
+    probe.ctx.overlaySettings.overlayScale = 1.1;
+    probe.controller.fitOverlayContentHeight(181);
+    expect(probe.window().getBounds().height).toBe(200);
+    probe.controller.fitOverlayContentHeight(230);
+    expect(probe.window().getBounds().height).toBe(253);
   });
 
   it("saves a drag still pending when the overlay hides and leaves interactive mode", () => {

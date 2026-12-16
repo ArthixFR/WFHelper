@@ -235,6 +235,7 @@ document.addEventListener("DOMContentLoaded", () => {
     bootstrapped = true;
     layoutEditor = window.installOverlayLayout({
       ...(preview ? { defaultFieldStyle: preview.config.defaultFieldStyle } : {}),
+      anchorBoxFor: (element) => element.closest("li"),
       renderPreview,
     });
     window.lootRotation.ready();

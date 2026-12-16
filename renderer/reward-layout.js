@@ -37,6 +37,9 @@
     };
     const cardOf = (element) => (options.cardFor ? options.cardFor(element) : null);
     const cardKey = (card) => String(options.cardIndex(card));
+    // The box an anchored field is pinned in: its card, row or bounds, else the whole panel.
+    const anchorBoxOf = (element) =>
+      options.anchorBoxFor?.(element) || cardOf(element) || options.boundsFor?.(element) || root;
     // Absolute children are placed from the card's padding box.
     const cardOrigin = (card) => {
       const rect = logicalRect(card);
@@ -51,9 +54,14 @@
     const editorOptions = () => api.editorOptions?.() ?? null;
     const originalBackgrounds = new WeakMap();
     const placed = new WeakSet();
-    const pinned = new Set();
+    // Boxes held at a height for this pass, with the inline min-height they had before.
+    const pinned = new Map();
+    // Static boxes given a position for this pass, so an anchored field scrolls with its box.
+    const positionedBoxes = new Map();
     let chipAnchors = new Map();
     let blockAnchors = new Map();
+    // Where an anchored field's top-left lands before its own offset, in page coordinates.
+    let anchoredBases = new Map();
     let state = null;
     let frame = 0;
     let fitting = false;
@@ -109,6 +117,7 @@
     function mergeStyle(style, patch) {
       const next = { ...options.defaultFieldStyle, ...style, ...patch };
       if (!next.cards || !Object.keys(next.cards).length) delete next.cards;
+      if (!next.anchor) delete next.anchor;
       return next;
     }
 
@@ -236,8 +245,10 @@
       const resolved = new Set();
       const resolvedFields = new Set();
       const adjusted = new Set();
-      for (const { group, offset, x, y } of positions) {
+      for (const { group, offset, x, y, borrowed } of positions) {
         const range = limits.get(group);
+        // An offset taken over from a missing anchor is not this field's to clamp.
+        if (borrowed) continue;
         if (!isEditing || !pendingClamps.has(range.field) || resolved.has(group)) continue;
         resolved.add(group);
         resolvedFields.add(range.field);
@@ -257,9 +268,135 @@
       if (isEditing && !gesture && !holding) validateCard();
     }
 
+    // Holds a box at a height for this pass; a content-box sizing gets its padding and border off.
+    function pinHeight(box, height) {
+      if (!pinned.has(box)) pinned.set(box, box.style.minHeight);
+      const styles = getComputedStyle(box);
+      const extra =
+        styles.boxSizing === "content-box"
+          ? Number.parseFloat(styles.paddingTop) +
+            Number.parseFloat(styles.paddingBottom) +
+            Number.parseFloat(styles.borderTopWidth) +
+            Number.parseFloat(styles.borderBottomWidth)
+          : 0;
+      box.style.minHeight = `${Math.max(0, height - extra)}px`;
+    }
+
+    // A box whose fields are all hidden draws nothing, so it leaves the page.
+    function collapseEmpty() {
+      for (const selector of options.collapseWhenEmpty ?? []) {
+        const container = root.querySelector(selector);
+        if (!container) continue;
+        const fields = [...container.querySelectorAll("[data-reward-field]")];
+        container.classList.toggle(
+          "overlay-layout-empty",
+          fields.length > 0 &&
+            fields.every((element) => element.classList.contains("reward-field-hidden")),
+        );
+      }
+    }
+
+    // The element of a field drawn in the same box, which an anchored field is pinned to.
+    function targetIn(box, field) {
+      for (const element of box.querySelectorAll("[data-reward-field]")) {
+        if (element.dataset.rewardField !== field || !element.getClientRects().length) continue;
+        if (anchorBoxOf(element) === box) return element;
+      }
+      return null;
+    }
+
+    // An anchor whose element is missing or hidden in this box hands over that element's own
+    // anchor and offset, so the field takes its place. A chain that ends on a field left in
+    // the flow leaves this one in the flow too, at the offset of the field it replaces.
+    function resolveAnchor(element, style, key) {
+      const box = anchorBoxOf(element);
+      const seen = new Set([element.dataset.rewardField]);
+      let anchor = style.anchor;
+      let offset = offsetFor(style, key);
+      let borrowed = false;
+      while (anchor?.to === "field") {
+        const target = targetIn(box, anchor.field);
+        if (target) return { anchor: { ...anchor, box, target }, offset, borrowed };
+        if (seen.has(anchor.field)) return { anchor: null, offset: { x: 0, y: 0 }, borrowed: true };
+        seen.add(anchor.field);
+        const next = state.layout.fields[anchor.field];
+        offset = next ? offsetFor(next, key) : { x: 0, y: 0 };
+        borrowed = true;
+        anchor = next?.anchor;
+      }
+      return { anchor: anchor ? { ...anchor, box } : null, offset, borrowed };
+    }
+
+    function pointParts(point) {
+      const [first, second] = point.split("-");
+      if (second) return [first, second];
+      if (first === "top" || first === "bottom") return [first, "center"];
+      if (first === "left" || first === "right") return ["middle", first];
+      return ["middle", "center"];
+    }
+
+    // Where an anchored field's top-left goes before its offset, for its drawn size.
+    function anchorSpot(entry, flow) {
+      const { anchor } = entry;
+      const width = flow.width * entry.style.scale;
+      const height = flow.height * entry.style.scale;
+      const along = (start, end, size, align) =>
+        align === "start" ? start : align === "end" ? end - size : (start + end - size) / 2;
+      if (anchor.to === "box") {
+        const box = contentBox(anchor.box);
+        const [vertical, horizontal] = pointParts(anchor.point);
+        const horizontalAlign =
+          horizontal === "left" ? "start" : horizontal === "right" ? "end" : "center";
+        const verticalAlign =
+          vertical === "top" ? "start" : vertical === "bottom" ? "end" : "center";
+        return {
+          x: along(box.left, box.right, width, horizontalAlign),
+          y: along(box.top, box.bottom, height, verticalAlign),
+        };
+      }
+      const target = logicalRect(anchor.target);
+      if (anchor.side === "left" || anchor.side === "right")
+        return {
+          x: anchor.side === "left" ? target.left - width : target.right,
+          y: along(target.top, target.bottom, height, anchor.align),
+        };
+      return {
+        x: along(target.left, target.right, width, anchor.align),
+        y: anchor.side === "top" ? target.top - height : target.bottom,
+      };
+    }
+
+    // A field pinned to another is drawn after it, so it reads where that one ended up.
+    function anchorLevels(entries) {
+      const byField = new Map();
+      for (const entry of entries) {
+        if (!byField.has(entry.field)) byField.set(entry.field, []);
+        byField.get(entry.field).push(entry);
+      }
+      const levels = new Map();
+      const visit = (field, trail) => {
+        if (levels.has(field)) return levels.get(field);
+        if (trail.has(field)) return 0;
+        trail.add(field);
+        let level = 0;
+        for (const entry of byField.get(field) ?? []) {
+          const target = entry.anchor?.target?.dataset.rewardField;
+          if (target !== undefined && byField.has(target))
+            level = Math.max(level, visit(target, trail) + 1);
+        }
+        trail.delete(field);
+        levels.set(field, level);
+        return level;
+      };
+      for (const field of byField.keys()) visit(field, new Set());
+      return levels;
+    }
+
     function drawFields(elements, isEditing, selection) {
-      for (const card of pinned) card.style.minHeight = "";
+      for (const [box, original] of pinned) box.style.minHeight = original;
       pinned.clear();
+      for (const [box, original] of positionedBoxes) box.style.position = original;
+      positionedBoxes.clear();
       for (const element of elements) {
         const field = element.dataset.rewardField;
         const style = state?.layout.fields[field];
@@ -274,6 +411,7 @@
         if (placed.has(element)) {
           placed.delete(element);
           element.classList.remove("reward-field-moved");
+          element.classList.remove("overlay-field-anchored");
           element.style.left = "";
           element.style.top = "";
           element.style.width = "";
@@ -304,11 +442,13 @@
           }
         }
       }
+      collapseEmpty();
       fitOneLine(elements);
       // Every field is in the flow here, so the first card that renders a chip
       // gives the spot a moved copy of it takes on every card.
       chipAnchors = new Map();
       blockAnchors = new Map();
+      anchoredBases = new Map();
       const entries = [];
       for (const element of elements) {
         if (!element.getClientRects().length) continue;
@@ -319,9 +459,12 @@
         if (chip && !chipAnchors.has(field)) chipAnchors.set(field, spotOn(card, element));
         if (!style || style.hidden) continue;
         const key = card ? cardKey(card) : null;
-        const offset = offsetFor(style, key);
+        const resolved = style.anchor
+          ? resolveAnchor(element, style, key)
+          : { anchor: null, offset: offsetFor(style, key), borrowed: false };
+        const { anchor, offset, borrowed } = resolved;
         const own = key !== null && Boolean(style.cards?.[key]);
-        const box = card ? logicalRect(element) : null;
+        const box = card || anchor ? logicalRect(element) : null;
         entries.push({
           element,
           field,
@@ -330,7 +473,9 @@
           key,
           offset,
           own,
-          moved: own || (Boolean(card) && (offset.x !== 0 || offset.y !== 0)),
+          anchor,
+          borrowed,
+          moved: !anchor && (own || (Boolean(card) && (offset.x !== 0 || offset.y !== 0))),
           chip,
           width: box?.width ?? 0,
           height: box?.height ?? 0,
@@ -349,6 +494,23 @@
         const rect = logicalRect(card);
         heights.set(card, { height: rect.height, tail: rect.bottom - contentBox(card).bottom });
       }
+      // An anchored field leaves the flow, but its box keeps the height it had with it inside,
+      // so the fields left in the flow close up without the box shrinking under it.
+      const anchored = entries.filter((entry) => entry.anchor);
+      const boxHeights = new Map();
+      for (const { anchor } of anchored) {
+        if (!boxHeights.has(anchor.box)) boxHeights.set(anchor.box, logicalRect(anchor.box).height);
+      }
+      for (const box of boxHeights.keys()) {
+        if (getComputedStyle(box).position !== "static") continue;
+        positionedBoxes.set(box, box.style.position);
+        box.style.position = "relative";
+      }
+      for (const entry of anchored) {
+        entry.element.classList.add("overlay-field-anchored");
+        entry.element.style.width = `${entry.width}px`;
+        placed.add(entry.element);
+      }
       for (const entry of chips) {
         const anchor = anchorOf(entry.element);
         entry.element.classList.add("reward-field-moved");
@@ -359,7 +521,7 @@
       }
       // A block's spot is where its card's rows put it once the moved chips are out.
       for (const entry of entries) {
-        if (entry.card && !entry.chip)
+        if (entry.card && !entry.chip && !entry.anchor)
           blockAnchors.set(entry.element, spotOn(entry.card, entry.element));
       }
       // A card closes up behind a chip that left its row, but never below a moved field
@@ -372,19 +534,35 @@
             anchorOf(entry.element).y + entry.offset.y + entry.height * entry.style.scale;
           bottom = Math.max(bottom, drawn);
         }
-        card.style.minHeight = `${Math.min(height, card.clientTop + bottom + tail)}px`;
-        pinned.add(card);
+        pinHeight(card, Math.min(height, card.clientTop + bottom + tail));
       }
+      for (const [box, height] of boxHeights) pinHeight(box, height);
       const panel = logicalRect(root);
       const positions = [];
       const limits = new Map();
+      const levels = anchorLevels(entries);
+      const deepest = Math.max(0, ...levels.values());
+      for (let level = 0; level <= deepest; level += 1) {
+        const batch = entries.filter((entry) => (levels.get(entry.field) ?? 0) === level);
+        drawBatch(batch, { panel, frames, positions, limits });
+      }
+      return { positions, limits };
+    }
+
+    // Draws one level of fields; the clamp of a field spans every card it is drawn on.
+    function drawBatch(entries, { panel, frames, positions, limits }) {
+      const batch = [];
       for (const entry of entries) {
         const { element, field, style } = entry;
         const flow = logicalRect(element);
         if (!flow.width || !flow.height) continue;
         // A moved block keeps its space and is drawn from its own spot.
         let shift = { x: 0, y: 0 };
-        if (entry.moved && !entry.chip) {
+        if (entry.anchor) {
+          const spot = anchorSpot(entry, flow);
+          anchoredBases.set(element, spot);
+          shift = { x: round(spot.x - flow.left), y: round(spot.y - flow.top) };
+        } else if (entry.moved && !entry.chip) {
           const anchor = anchorOf(element);
           const origin = cardOrigin(entry.card);
           shift = {
@@ -412,7 +590,11 @@
           (right - left) / rect.width,
           (bottom - top) / rect.height,
         );
-        const group = entry.own ? `${field}\n${entry.key}` : field;
+        const group = entry.borrowed
+          ? `${field}\n~${positions.length + batch.length}`
+          : entry.own
+            ? `${field}\n${entry.key}`
+            : field;
         const previous = limits.get(group);
         const range = {
           field,
@@ -423,10 +605,11 @@
           maxY: Infinity,
         };
         limits.set(group, range);
-        positions.push({
+        batch.push({
           element,
           group,
           offset: entry.offset,
+          borrowed: entry.borrowed,
           shift,
           scale,
           width: rect.width,
@@ -435,7 +618,7 @@
           bottom: bottom - rect.top,
         });
       }
-      for (const position of positions) {
+      for (const position of batch) {
         const range = limits.get(position.group);
         position.scale = Math.min(
           position.scale,
@@ -445,7 +628,7 @@
         range.maxX = Math.min(range.maxX, position.right - position.width * position.scale);
         range.maxY = Math.min(range.maxY, position.bottom - position.height * position.scale);
       }
-      for (const position of positions) {
+      for (const position of batch) {
         const { element, group, offset, shift, scale } = position;
         const range = limits.get(group);
         position.x = Math.max(range.minX, Math.min(range.maxX, offset.x));
@@ -453,8 +636,8 @@
         // Individual properties preserve the spinner's rotation animation.
         element.style.scale = String(Math.max(0.05, scale));
         element.style.translate = `${position.x + shift.x}px ${position.y + shift.y}px`;
+        positions.push(position);
       }
-      return { positions, limits };
     }
 
     // The card that holds a field: the given one when it does, else the first shown one,
@@ -529,7 +712,10 @@
       const card = cardOf(element);
       const rect = logicalRect(element);
       let current;
-      if (card) {
+      const base = anchoredBases.get(element);
+      if (base) {
+        current = { x: rect.left - base.x, y: rect.top - base.y };
+      } else if (card) {
         const origin = cardOrigin(card);
         const anchor = anchorOf(element) ?? { x: rect.left - origin.x, y: rect.top - origin.y };
         current = { x: rect.left - origin.x - anchor.x, y: rect.top - origin.y - anchor.y };
@@ -707,7 +893,8 @@
             (style.x !== before.x ||
               style.y !== before.y ||
               style.scale !== before.scale ||
-              JSON.stringify(style.cards) !== JSON.stringify(before.cards))
+              JSON.stringify(style.cards) !== JSON.stringify(before.cards) ||
+              JSON.stringify(style.anchor) !== JSON.stringify(before.anchor))
           )
             pendingClamps.add(field);
         }
@@ -1058,6 +1245,23 @@
         cardFor: (field) => {
           const home = homeCard(field, activeKey());
           return typeof home === "string" ? Number(home) : home;
+        },
+        // The fields drawn in a box that holds this one, which it can be pinned to;
+        // null while the preview draws no copy of it.
+        anchorTargets: (field) => {
+          const all = [...root.querySelectorAll("[data-reward-field]")];
+          const boxes = new Set(
+            all
+              .filter((element) => element.dataset.rewardField === field)
+              .map((element) => anchorBoxOf(element)),
+          );
+          if (!boxes.size) return null;
+          const targets = new Set();
+          for (const element of all) {
+            const other = element.dataset.rewardField;
+            if (other !== field && boxes.has(anchorBoxOf(element))) targets.add(other);
+          }
+          return [...targets];
         },
         select: (field, additive) => {
           if (additive) toggleField(field, state?.selectedCard);

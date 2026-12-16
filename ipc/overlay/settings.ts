@@ -3,6 +3,7 @@ import { normalizeNotificationVolume } from "../../config/shared/notificationSou
 import { normalizeErrorMessage } from "../../config/shared/errors";
 import { clampNumber } from "../../config/shared/numeric";
 import { normalizeRewardOverlayLayout } from "../../config/shared/rewardOverlayLayout";
+import { normalizeRewardBestPick } from "../../config/shared/rewardBestPick";
 import { normalizeWfmAwayIdleMinutes, normalizeWfmHoldMinutes } from "../../config/shared/wfm";
 import { asRecord } from "../../config/shared/objectValidation";
 import {
@@ -279,6 +280,7 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
         candidate.rewardOverlaySeconds ??
           (defaults as Record<string, unknown>).rewardOverlaySeconds,
       ),
+      rewardBestPick: normalizeRewardBestPick(candidate.rewardBestPick ?? defaults.rewardBestPick),
       wfmStatusHoldMinutes: normalizeWfmHoldMinutes(
         candidate.wfmStatusHoldMinutes,
         Number((defaults as Record<string, unknown>).wfmStatusHoldMinutes ?? 0),

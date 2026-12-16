@@ -46,12 +46,14 @@ import {
   OVERLAY_GET_PRICE,
   OVERLAY_INTERACTION_MODE,
   OVERLAY_GET_DRAG_HINT,
+  OVERLAY_GET_REWARD_PREFERENCES,
   TOGGLE_OVERLAY,
   SIMULATE_RELIC_TRIGGER,
   OVERLAY_PUSH_RELIC_FILTERS,
   RELIC_REWARD_CONTENT_HEIGHT,
 } from "../config/shared/ipcChannels";
 import { REWARD_OVERLAY_CANVAS } from "../config/shared/rewardOverlayLayout";
+import { normalizeRewardBestPick } from "../config/shared/rewardBestPick";
 
 const log = withScope("rewardOverlayIpc");
 
@@ -88,6 +90,9 @@ export const rewardWindowsController = createOverlayWindowsController({
   overlayWindowFile: OVERLAY_WINDOW_FILE,
   // fits a card whose set-part chips (30px icons) wrap to two rows + best bar
   windowHeight: REWARD_OVERLAY_CANVAS.height,
+  // The window hugs shorter cards too, so a spot saved low on the screen is not pushed up
+  // to make room for an empty band under them.
+  minContentHeight: 0,
   windowTitle: "WFHelper Relic Rewards",
   windowStateKey: "reward",
   onWindowBoundsChanged: rememberOverlayWindowBounds,
@@ -314,6 +319,10 @@ export function register(pushOverlayThemeVars: () => void): void {
       viaSettings,
     };
   });
+
+  handleAuthorized(OVERLAY_GET_REWARD_PREFERENCES, assertOverlayRendererSender, async () => ({
+    bestPick: normalizeRewardBestPick(ctx.overlaySettings.rewardBestPick),
+  }));
 
   handleAuthorized(
     OVERLAY_GET_PRICE,

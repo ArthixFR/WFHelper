@@ -11,6 +11,31 @@ export const OVERLAY_LAYOUT_KINDS = [
   "damageCap",
 ] as const;
 export type OverlayLayoutKind = (typeof OVERLAY_LAYOUT_KINDS)[number];
+/** The nine spots of a box an element can be pinned to, read row by row. */
+export const OVERLAY_ANCHOR_POINTS = [
+  "top-left",
+  "top",
+  "top-right",
+  "left",
+  "center",
+  "right",
+  "bottom-left",
+  "bottom",
+  "bottom-right",
+] as const;
+export type OverlayAnchorPoint = (typeof OVERLAY_ANCHOR_POINTS)[number];
+const OVERLAY_ANCHOR_SIDES = ["left", "right", "top", "bottom"] as const;
+export type OverlayAnchorSide = (typeof OVERLAY_ANCHOR_SIDES)[number];
+const OVERLAY_ANCHOR_ALIGNS = ["start", "center", "end"] as const;
+export type OverlayAnchorAlign = (typeof OVERLAY_ANCHOR_ALIGNS)[number];
+/**
+ * Where an element is drawn from instead of its spot in the page's flow: a point of the
+ * box that holds it (its card, row or panel), or a side of another element of that box.
+ * The field's x and y then shift it from there.
+ */
+export type OverlayFieldAnchor =
+  | { to: "box"; point: OverlayAnchorPoint }
+  | { to: "field"; field: string; side: OverlayAnchorSide; align: OverlayAnchorAlign };
 export interface OverlayFieldStyle {
   x: number;
   y: number;
@@ -19,6 +44,8 @@ export interface OverlayFieldStyle {
   hidden: boolean;
   /** Offsets for single cards, keyed by slot index; other cards use x and y. */
   cards?: Partial<Record<string, { x: number; y: number }>>;
+  /** Absent: the element keeps its spot in the flow and x and y shift it from there. */
+  anchor?: OverlayFieldAnchor;
 }
 export const DEFAULT_OVERLAY_FIELD_STYLE: Readonly<OverlayFieldStyle> = {
   x: 0,
@@ -45,8 +72,9 @@ export interface OverlayEditState {
   previewVariant: string;
   scale: number;
 }
-type OverlayFieldPatch = Partial<Omit<OverlayFieldStyle, "cards">> & {
+type OverlayFieldPatch = Partial<Omit<OverlayFieldStyle, "cards" | "anchor">> & {
   cards?: OverlayFieldStyle["cards"] | null;
+  anchor?: OverlayFieldAnchor | null;
 };
 export type OverlayEditCommand =
   | {
@@ -768,12 +796,56 @@ function normalizeCardOffsets(
   }
   return Object.keys(cards).length ? cards : undefined;
 }
+const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
+  typeof value === "string" && (list as readonly string[]).includes(value);
+
+/** A valid anchor for the given field, or undefined; a field is never its own anchor. */
+export function normalizeOverlayAnchor(
+  kind: OverlayLayoutKind,
+  value: unknown,
+  field?: string,
+): OverlayFieldAnchor | undefined {
+  const raw = asRecord(value);
+  if (raw?.to === "box")
+    return oneOf(OVERLAY_ANCHOR_POINTS, raw.point) ? { to: "box", point: raw.point } : undefined;
+  if (
+    raw?.to === "field" &&
+    isOverlayField(kind, raw.field) &&
+    raw.field !== field &&
+    oneOf(OVERLAY_ANCHOR_SIDES, raw.side) &&
+    oneOf(OVERLAY_ANCHOR_ALIGNS, raw.align)
+  )
+    return { to: "field", field: raw.field, side: raw.side, align: raw.align };
+  return undefined;
+}
+
+/** True when pinning field to target would lead back to field through the targets' own anchors. */
+export function overlayAnchorCreatesCycle(
+  fields: OverlayLayout["fields"],
+  field: string,
+  target: string,
+): boolean {
+  const seen = new Set<string>();
+  let current: string | undefined = target;
+  while (current !== undefined) {
+    if (current === field) return true;
+    // A loop of other fields never reaches this one.
+    if (seen.has(current)) return false;
+    seen.add(current);
+    const anchor: OverlayFieldAnchor | undefined = fields[current]?.anchor;
+    current = anchor?.to === "field" ? anchor.field : undefined;
+  }
+  return false;
+}
+
 export function normalizeOverlayFieldStyle(
   kind: OverlayLayoutKind,
   value: unknown,
+  field?: string,
 ): OverlayFieldStyle {
   const raw = asRecord(value) ?? {};
   const cards = normalizeCardOffsets(kind, raw.cards);
+  const anchor = normalizeOverlayAnchor(kind, raw.anchor, field);
   return {
     x: bounded(raw.x, -OVERLAY_FIELD_OFFSET_LIMIT, OVERLAY_FIELD_OFFSET_LIMIT) ?? 0,
     y: bounded(raw.y, -OVERLAY_FIELD_OFFSET_LIMIT, OVERLAY_FIELD_OFFSET_LIMIT) ?? 0,
@@ -781,6 +853,7 @@ export function normalizeOverlayFieldStyle(
     color: typeof raw.color === "string" && /^#[\da-f]{6}$/i.test(raw.color) ? raw.color : null,
     hidden: raw.hidden === true,
     ...(cards ? { cards } : {}),
+    ...(anchor ? { anchor } : {}),
   };
 }
 export function normalizeOverlayLayout(kind: OverlayLayoutKind, value: unknown): OverlayLayout {
@@ -792,7 +865,18 @@ export function normalizeOverlayLayout(kind: OverlayLayoutKind, value: unknown):
   if (raw?.version !== 1 || !fields) return result;
   for (const field of descriptors[kind].fields) {
     if (Object.prototype.hasOwnProperty.call(fields, field))
-      result.fields[field] = normalizeOverlayFieldStyle(kind, fields[field]);
+      result.fields[field] = normalizeOverlayFieldStyle(kind, fields[field], field);
+  }
+  // A loop of anchors has no spot to start from, so the field that closes it loses its anchor.
+  for (const field of descriptors[kind].fields) {
+    const style = result.fields[field];
+    const anchor = style?.anchor;
+    if (
+      style &&
+      anchor?.to === "field" &&
+      overlayAnchorCreatesCycle(result.fields, field, anchor.field)
+    )
+      delete style.anchor;
   }
   return result;
 }

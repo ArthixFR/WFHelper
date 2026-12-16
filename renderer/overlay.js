@@ -344,17 +344,72 @@ function renderSlot(index) {
   appendSetParts(metaEl, item.setParts);
 }
 
-function updateBestPick() {
-  let bestIndex = -1;
-  let bestPrice = -1;
+const positive = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+};
 
-  for (let i = 0; i < SLOTS; i += 1) {
-    slotElement(i).classList.remove("best-slot");
-    if (slotState[i].item && slotState[i].price != null && slotState[i].price > bestPrice) {
-      bestPrice = slotState[i].price;
-      bestIndex = i;
-    }
+// One score per criterion of the best-pick setting; higher wins.
+const BEST_PICK_SCORES = {
+  partPrice: (slot) => positive(slot.price),
+  setPrice: (slot) => positive(slot.setPrice),
+  ducats: (slot) => positive(slot.item.ducats),
+  // A part still short of what the set needs; one being built in the foundry is covered.
+  missingPart: (slot) => {
+    const required = Number(slot.item.partRequiredCount);
+    const owned = Number(slot.item.partOwnedCount);
+    return Number.isFinite(required) &&
+      required > 0 &&
+      !(owned >= required) &&
+      slot.item.building !== true
+      ? 1
+      : 0;
+  },
+  unmastered: (slot) => (slot.item.mastered === false ? 1 : 0),
+};
+let bestPickCriteria = ["partPrice"];
+
+function setBestPickRules(rules) {
+  const criteria = Array.isArray(rules)
+    ? rules
+        .filter((rule) => rule?.enabled === true && Object.hasOwn(BEST_PICK_SCORES, rule.criterion))
+        .map((rule) => rule.criterion)
+    : [];
+  bestPickCriteria = criteria.length ? criteria : ["partPrice"];
+}
+
+async function refreshBestPickRules() {
+  try {
+    const preferences = await window.overlay.getRewardPreferences?.();
+    if (preferences) setBestPickRules(preferences.bestPick);
+  } catch {
+    // keep the last rules; the part price alone is the fallback
   }
+}
+
+// The first criterion that tells two cards apart decides; a full tie keeps the earlier card.
+function compareSlots(a, b) {
+  for (const criterion of bestPickCriteria) {
+    const difference = BEST_PICK_SCORES[criterion](a) - BEST_PICK_SCORES[criterion](b);
+    if (difference) return difference;
+  }
+  return 0;
+}
+
+// A card waits for its price, so the crown never lands before the cards can be compared.
+function pickBestSlot(slots) {
+  let bestIndex = -1;
+  slots.forEach((slot, index) => {
+    if (!slot.item || slot.price == null) return;
+    if (bestIndex < 0 || compareSlots(slot, slots[bestIndex]) > 0) bestIndex = index;
+  });
+  return bestIndex;
+}
+
+function updateBestPick() {
+  for (let i = 0; i < SLOTS; i += 1) slotElement(i).classList.remove("best-slot");
+  const bestIndex = pickBestSlot(slotState);
+  const bestPrice = bestIndex >= 0 ? Math.round(positive(slotState[bestIndex].price)) : 0;
 
   const bestEl = document.getElementById("best-value");
   bestEl.innerHTML = "";
@@ -657,6 +712,8 @@ function renderPlannerRows(payload) {
 
 async function applyRewardItems(payload) {
   const generation = ++rewardGeneration;
+  // Settled long before the prices are, which is when the crown is first decided.
+  void refreshBestPickRules();
   const receivedAt = performance.now();
   const rawItems = Array.isArray(payload)
     ? payload
@@ -885,6 +942,8 @@ function startOverlay() {
       boundsFor: (element) => element.closest(".reward-slot"),
       cardFor: (element) => element.closest(".reward-slot"),
       cardIndex: (card) => Number(card.dataset.slot),
+      anchorBoxFor: (element) => element.closest(".reward-slot, #best-footer"),
+      collapseWhenEmpty: ["#best-footer"],
       chipFields: REWARD_CHIP_FIELDS,
       ...(mode === "editor" ? { defaultFieldStyle: window.overlay.defaultFieldStyle } : {}),
       renderPreview: renderRewardPreview,

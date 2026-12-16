@@ -794,6 +794,7 @@ document.addEventListener("DOMContentLoaded", () => {
       defaultFieldStyle: window.overlayLayoutApi.defaultFieldStyle,
       tagFields: tagRivenLayoutFields,
       boundsFor: (element) => element.closest(".listing-card"),
+      anchorBoxFor: (element) => element.closest(".listing-card, .stat-row, .best-row"),
       renderPreview: renderLayoutPreview,
       resetPreview: () => {
         layoutPreviewState = null;

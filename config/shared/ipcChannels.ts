@@ -142,6 +142,7 @@ export const OVERLAY_GET_DETECTED_UI_SCALE = "overlay:get-detected-ui-scale";
 export const OVERLAY_GET_THEME_VARS = "overlay:get-theme-vars";
 export const OVERLAY_GET_MESSAGES = "overlay:get-messages";
 export const OVERLAY_GET_DRAG_HINT = "overlay:get-drag-hint";
+export const OVERLAY_GET_REWARD_PREFERENCES = "overlay:get-reward-preferences";
 export const OVERLAY_PLACEMENT_LAYOUT = "overlay:placement-layout";
 export const OVERLAY_SAVE_PLACEMENT = "overlay:save-placement";
 export const OVERLAY_SAVE_SCALE = "overlay:save-scale";

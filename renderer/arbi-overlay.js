@@ -173,6 +173,7 @@ document.addEventListener("DOMContentLoaded", () => {
     bootstrapped = true;
     layoutEditor = window.installOverlayLayout({
       ...(preview ? { defaultFieldStyle: preview.config.defaultFieldStyle } : {}),
+      anchorBoxFor: (element) => element.closest(".kpi"),
       renderPreview: renderSummaryPreview,
     });
     window.arbiSummary.ready();

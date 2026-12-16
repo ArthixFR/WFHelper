@@ -58,6 +58,14 @@ body {
   backdrop-filter: blur(8px);
 }
 
+/* The reward card ends with its content: the window never shrinks below its default height,
+   and hidden fields or a hidden footer would leave an empty band under the cards. Past the
+   window's height the card list scrolls as before. */
+body:not(.planner-mode) #panel {
+  height: auto;
+  max-height: 100%;
+}
+
 #header {
   position: absolute;
   top: 4px;

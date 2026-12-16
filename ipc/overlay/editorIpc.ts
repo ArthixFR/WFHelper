@@ -108,6 +108,8 @@ export function registerOverlayEditor(
           ? resolved.height / zoomFactor
           : descriptor.canvas.height,
     };
+    // The reward window hugs its last cards, which can be shorter than the ones edited.
+    if (kind === "reward") canvas.height = Math.max(canvas.height, descriptor.canvas.height);
     return {
       url: overlayPreviewUrl(app.getAppPath(), kind),
       descriptor: reward

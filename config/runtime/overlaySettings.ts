@@ -1,6 +1,7 @@
 import { WFM_AWAY_IDLE_MINUTES_DEFAULT } from "../shared/wfm";
 
 import type { RewardOverlayLayout } from "../shared/rewardOverlayLayout";
+import { DEFAULT_REWARD_BEST_PICK, type RewardBestPickRule } from "../shared/rewardBestPick";
 import type { OverlayLayout, OverlayLayoutKind } from "../shared/overlayLayout";
 
 interface CycleAlerts {
@@ -101,6 +102,8 @@ export interface OverlaySettings {
   /** Seconds the relic reward card stays up, counted from the reward screen opening.
    *  0 keeps it until the game closes the reward screen. */
   rewardOverlaySeconds: number;
+  /** The criteria, in order, the reward card uses to crown its best reward. */
+  rewardBestPick: RewardBestPickRule[];
   relicRewardsOverlayEnabled: boolean;
   relicRecommendationOverlayEnabled: boolean;
   tradeNotificationOverlayEnabled: boolean;
@@ -209,6 +212,7 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   tradeDesktopNotificationsEnabled: false,
   windowsNotificationSeconds: 5,
   rewardOverlaySeconds: 0,
+  rewardBestPick: DEFAULT_REWARD_BEST_PICK as RewardBestPickRule[],
   relicRewardsOverlayEnabled: true,
   relicRecommendationOverlayEnabled: true,
   tradeNotificationOverlayEnabled: true,

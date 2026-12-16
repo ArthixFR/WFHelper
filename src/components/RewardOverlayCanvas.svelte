@@ -25,6 +25,7 @@
   interface PreviewSelection {
     field?: string;
     cardFor: (field: string) => number | null | undefined;
+    anchorTargets?: (field: string) => string[] | null;
     select: (field: string, additive?: boolean) => void;
     align: (edge: string) => void;
     nudge: (key: string, shift: boolean, repeat: boolean) => void;
@@ -38,6 +39,9 @@
   }
   export function cardFor(field: string): number | null | undefined {
     return selection()?.cardFor(field);
+  }
+  export function anchorTargets(field: string): string[] | null {
+    return selection()?.anchorTargets?.(field) ?? null;
   }
   export function previewWindow(): Window | null {
     return frame?.contentWindow ?? null;
@@ -179,7 +183,7 @@
 <div
   bind:clientWidth={width}
   data-reward-editor-canvas
-  class="min-h-[340px] w-full overflow-auto bg-bg-deep"
+  class="min-h-[240px] w-full overflow-auto bg-bg-deep"
 >
   {#if failed}
     <p role="alert" class="p-4 text-sm text-danger">{$tr("rewardEditor.openFailed")}</p>
@@ -187,7 +191,7 @@
     <div
       class="flex items-center justify-center"
       style:min-width={`${previewWidth + 48}px`}
-      style:height={`${Math.max(340, previewHeight + 64)}px`}
+      style:height={`${Math.max(240, previewHeight + 48)}px`}
     >
       <div
         class="relative shrink-0"

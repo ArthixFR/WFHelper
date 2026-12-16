@@ -200,6 +200,7 @@ function cardsFixture(setup: {
     clientWidth: number;
     clientHeight: number;
     parentElement: typeof grid;
+    querySelectorAll: () => unknown[];
     getClientRects: () => number[];
     getBoundingClientRect: () => ReturnType<typeof rect>;
   }
@@ -221,6 +222,7 @@ function cardsFixture(setup: {
       return this.getBoundingClientRect().height - 2;
     },
     parentElement: grid,
+    querySelectorAll: () => elements.filter((element) => element.card.slot === slot),
     getClientRects: () => [1],
     getBoundingClientRect: () =>
       rect(
@@ -256,15 +258,20 @@ function cardsFixture(setup: {
         setPointerCapture: vi.fn(),
         getBoundingClientRect: () => {
           const moved = classes.has("reward-field-moved");
+          // An anchored field sits at its card's padding corner until translated.
+          const anchored = classes.has("overlay-field-anchored");
           const origin = card.getBoundingClientRect();
           const [x, y] = String(style.translate || "0px 0px")
             .split(" ")
             .map(Number.parseFloat);
+          const scale = Number.parseFloat(String(style.scale)) || 1;
+          const from = (axis: "left" | "top", flow: number) =>
+            anchored ? 0 : moved ? Number.parseFloat(String(style[axis])) : flow;
           return rect(
-            origin.left + 1 + (moved ? Number.parseFloat(String(style.left)) : box![0]) + x,
-            origin.top + 1 + (moved ? Number.parseFloat(String(style.top)) : box![1]) + y,
-            box![2],
-            box![3],
+            origin.left + 1 + from("left", box![0]) + x,
+            origin.top + 1 + from("top", box![1]) + y,
+            box![2] * scale,
+            box![3] * scale,
           );
         },
       };
@@ -469,6 +476,92 @@ describe("reward card layout", () => {
     }
     for (const slot of [0, 1])
       expect(view.on("itemName", slot).style.translate, `name on card ${slot}`).toBe("20px 0px");
+  });
+
+  // The icon and price sit at different flow spots on each card, as a longer price or a
+  // missing ducat count leaves them in the game.
+  const priceBoxes = {
+    platinumIcon: { 0: [50, 34, 14, 14], 1: [60, 34, 14, 14] } as Partial<Record<0 | 1, Box>>,
+    platinumValue: { 0: [66, 34, 20, 10], 1: [76, 34, 30, 10] } as Partial<Record<0 | 1, Box>>,
+  };
+  const besideIcon = { to: "field", field: "platinumIcon", side: "right", align: "center" };
+
+  it("pins a field to its card's corner whatever its spot in the flow", () => {
+    const view = cardsFixture({
+      boxes: { platinumIcon: priceBoxes.platinumIcon },
+      fields: { platinumIcon: { anchor: { to: "box", point: "top-left" } } as never },
+      selectedField: "platinumIcon",
+    });
+    for (const slot of [0, 1]) {
+      const icon = view.on("platinumIcon", slot);
+      expect(icon.classes.has("overlay-field-anchored")).toBe(true);
+      expect(icon.getBoundingClientRect()).toMatchObject({ left: slot * 100 + 7, top: 5 });
+    }
+    // The card keeps the height it had with the icon still in its row.
+    expect(view.cards.map((card) => card.style.minHeight)).toEqual(["82px", "82px"]);
+  });
+
+  it("draws the price beside the icon wherever the icon ends up", () => {
+    const view = cardsFixture({
+      boxes: priceBoxes,
+      fields: {
+        platinumIcon: { anchor: { to: "box", point: "top-left" } },
+        platinumValue: { x: 2, anchor: besideIcon },
+      } as never,
+      selectedField: "platinumValue",
+    });
+    for (const slot of [0, 1]) {
+      const icon = view.on("platinumIcon", slot).getBoundingClientRect();
+      const value = view.on("platinumValue", slot).getBoundingClientRect();
+      expect(value.left, `card ${slot}`).toBe(icon.right + 2);
+      expect(value.top + value.height / 2, `card ${slot}`).toBe(icon.top + icon.height / 2);
+    }
+  });
+
+  it("drags an anchored field by its offset from the anchor", async () => {
+    const view = cardsFixture({
+      boxes: priceBoxes,
+      fields: {
+        platinumIcon: { anchor: { to: "box", point: "top-left" } },
+        platinumValue: { x: 2, anchor: besideIcon },
+      } as never,
+      selectedField: "platinumValue",
+    });
+    const value = view.on("platinumValue", 0);
+    view.events.get("pointerdown")?.({
+      target: value,
+      button: 0,
+      clientX: 30,
+      clientY: 10,
+      pointerId: 1,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    });
+    view.events.get("pointermove")?.({ buttons: 1, clientX: 35, clientY: 10, ctrlKey: true });
+    view.events.get("pointerup")?.({ type: "pointerup" });
+    await view.settle();
+    expect(view.editLayout).toHaveBeenCalledWith("token", {
+      type: "field",
+      field: "platinumValue",
+      patch: { x: 7, y: 0, cards: null },
+      group: "drag-1",
+    });
+  });
+
+  it("puts a field in the place of its hidden anchor", () => {
+    const view = cardsFixture({
+      boxes: priceBoxes,
+      fields: {
+        platinumIcon: { hidden: true, x: 4, y: 6, anchor: { to: "box", point: "top-left" } },
+        platinumValue: { x: 2, anchor: besideIcon },
+      } as never,
+      selectedField: "platinumValue",
+    });
+    for (const slot of [0, 1])
+      expect(view.on("platinumValue", slot).getBoundingClientRect()).toMatchObject({
+        left: slot * 100 + 11,
+        top: 11,
+      });
   });
 
   it("moves a field that the selected card does not show on the first card that does", async () => {

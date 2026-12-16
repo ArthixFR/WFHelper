@@ -5,7 +5,9 @@ import {
   DEFAULT_OVERLAY_FIELD_STYLE,
   getOverlayDescriptor,
   isOverlayField,
+  normalizeOverlayAnchor,
   normalizeOverlayFieldStyle,
+  overlayAnchorCreatesCycle,
   normalizeOverlayLayout,
   type OverlayEditState,
   type OverlayLayout,
@@ -164,10 +166,20 @@ export function createOverlayEditor(options: {
           !isOverlayField(draft.kind, field) ||
           !patch ||
           Object.keys(patch).some(
-            (key) => !["x", "y", "scale", "color", "hidden", "cards"].includes(key),
+            (key) => !["x", "y", "scale", "color", "hidden", "cards", "anchor"].includes(key),
           )
         )
           throw new Error("Invalid overlay field");
+        if ("anchor" in patch && patch.anchor !== null) {
+          const anchor = normalizeOverlayAnchor(draft.kind, patch.anchor, field);
+          if (!anchor || JSON.stringify(anchor) !== JSON.stringify(patch.anchor))
+            throw new Error("Invalid overlay anchor");
+          if (
+            anchor.to === "field" &&
+            overlayAnchorCreatesCycle(draft.layout.fields, field, anchor.field)
+          )
+            throw new Error("Overlay anchors cannot form a loop");
+        }
         for (const key of ["x", "y", "scale"]) {
           if (key in patch && (typeof patch[key] !== "number" || !Number.isFinite(patch[key])))
             throw new Error("Invalid overlay field number");
@@ -190,7 +202,8 @@ export function createOverlayEditor(options: {
           throw new Error("Invalid overlay edit group");
         const style = { ...(draft.layout.fields[field] ?? DEFAULT_OVERLAY_FIELD_STYLE), ...patch };
         if (patch.cards === null) delete style.cards;
-        draft.layout.fields[field] = normalizeOverlayFieldStyle(draft.kind, style);
+        if (patch.anchor === null) delete style.anchor;
+        draft.layout.fields[field] = normalizeOverlayFieldStyle(draft.kind, style, field);
         group = typeof command.group === "string" ? command.group : null;
         break;
       }

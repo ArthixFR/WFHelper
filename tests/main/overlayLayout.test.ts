@@ -9,6 +9,7 @@ import {
   normalizeOverlayFieldStyle,
   normalizeOverlayLayout,
   OVERLAY_FIELD_OFFSET_LIMIT,
+  overlayAnchorCreatesCycle,
 } from "../../config/shared/overlayLayout";
 
 describe("overlay layout boundaries", () => {
@@ -103,6 +104,52 @@ describe("overlay layout boundaries", () => {
       expect(saved.fields[field]).toMatchObject({ hidden: false, x: 12 });
       expect(normalizeOverlayLayout(kind, saved)).toEqual(saved);
     }
+  });
+
+  it("keeps box and field anchors and drops any it cannot place", () => {
+    const layout = normalizeOverlayLayout("reward", {
+      version: 1,
+      fields: {
+        platinumIcon: { anchor: { to: "box", point: "left" } },
+        platinumValue: {
+          x: 2,
+          anchor: { to: "field", field: "platinumIcon", side: "right", align: "center" },
+        },
+        ducatIcon: { anchor: { to: "box", point: "middle" } },
+        ducatValue: { anchor: { to: "field", field: "ducatValue", side: "right", align: "start" } },
+        owned: { anchor: { to: "field", field: "reward0Name", side: "top", align: "end" } },
+        mastery: { anchor: { to: "field", field: "owned", side: "under", align: "end" } },
+      },
+    });
+    expect(layout.fields.platinumIcon?.anchor).toEqual({ to: "box", point: "left" });
+    expect(layout.fields.platinumValue).toEqual({
+      ...DEFAULT_OVERLAY_FIELD_STYLE,
+      x: 2,
+      anchor: { to: "field", field: "platinumIcon", side: "right", align: "center" },
+    });
+    for (const field of ["ducatIcon", "ducatValue", "owned", "mastery"])
+      expect(layout.fields[field], field).not.toHaveProperty("anchor");
+  });
+
+  it("breaks a loop of anchors at the field that closes it", () => {
+    const pin = (field: string) => ({
+      anchor: { to: "field", field, side: "right", align: "center" },
+    });
+    const layout = normalizeOverlayLayout("reward", {
+      version: 1,
+      fields: {
+        slotLabel: pin("rarity"),
+        itemName: pin("slotLabel"),
+        rarity: pin("itemName"),
+        owned: pin("rarity"),
+      },
+    });
+    const anchored = Object.entries(layout.fields)
+      .filter(([, style]) => style?.anchor)
+      .map(([field]) => field);
+    expect(anchored).toEqual(["itemName", "rarity", "owned"]);
+    expect(overlayAnchorCreatesCycle(layout.fields, "slotLabel", "owned")).toBe(true);
+    expect(overlayAnchorCreatesCycle(layout.fields, "slotLabel", "platinumIcon")).toBe(false);
   });
 
   it.each([null, 1, "constructor", "__proto__", "nativeToast"])(

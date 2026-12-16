@@ -9,6 +9,20 @@
   display: none !important;
 }
 
+/* A box such as the reward footer whose every field is hidden leaves the page. */
+.overlay-layout-empty {
+  display: none !important;
+}
+
+/* An anchored field leaves its row and is drawn from its anchor; the layout script
+   measures it at this spot, so its containing block does not matter. */
+[data-reward-field].overlay-field-anchored {
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  margin: 0 !important;
+}
+
 /* A moved chip inside a repeated card leaves its row for the same spot on every card. */
 [data-reward-field].reward-field-moved {
   position: absolute;

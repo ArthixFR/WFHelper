@@ -191,6 +191,21 @@ describe("overlay editor IPC boundaries", () => {
     expect(bounds).toHaveBeenCalledWith("reward");
   });
 
+  it("keeps the default editing height when the reward window hugs short cards", async () => {
+    const main = windowStub(1, "dist/index.html");
+    const reward = windowStub(2, "overlay.html");
+    ctx.mainWindow = main.window;
+    ctx.overlayWindow = reward.window;
+    vi.mocked(reward.window.getSize).mockReturnValue([980, 180]);
+    registerOverlayEditor(
+      vi.fn(() => true),
+      vi.fn(),
+    );
+    expect(await invoke(OVERLAY_EDIT_PREVIEW, main.event, "reward")).toMatchObject({
+      canvas: { width: 980, height: 236 },
+    });
+  });
+
   it("saves an offset dragged inside a grown window and still bounds a hostile one", async () => {
     const main = windowStub(1, "dist/index.html");
     const reward = windowStub(2, "overlay.html");

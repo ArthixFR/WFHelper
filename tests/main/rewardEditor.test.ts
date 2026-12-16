@@ -326,6 +326,44 @@ describe("reward overlay edit sessions", () => {
     ).toThrow();
   });
 
+  it("anchors a field, refuses a loop or a malformed anchor, and lets the anchor go", () => {
+    const { editor, owner } = makeEditor();
+    const { sessionId } = editor.begin(owner);
+    const besideIcon = { to: "field", field: "platinumIcon", side: "right", align: "center" };
+    editor.update(
+      sessionId,
+      { type: "field", field: "platinumIcon", patch: { anchor: { to: "box", point: "left" } } },
+      owner,
+    );
+    editor.update(
+      sessionId,
+      { type: "field", field: "platinumValue", patch: { anchor: besideIcon, x: 2, y: 0 } },
+      owner,
+    );
+    expect(editor.state().layout.fields.platinumValue).toEqual({
+      ...DEFAULT_REWARD_FIELD_STYLE,
+      x: 2,
+      anchor: besideIcon,
+    });
+    for (const anchor of [
+      { to: "field", field: "platinumValue", side: "left", align: "center" },
+      { to: "field", field: "platinumIcon", side: "right", align: "center", extra: 1 },
+      { to: "box", point: "nowhere" },
+      { to: "field", field: "platinumIcon", side: "right" },
+    ]) {
+      const field = anchor.field === "platinumValue" ? "platinumIcon" : "ducatValue";
+      expect(() =>
+        editor.update(sessionId, { type: "field", field, patch: { anchor } }, owner),
+      ).toThrow();
+    }
+    editor.update(
+      sessionId,
+      { type: "field", field: "platinumValue", patch: { anchor: null, x: 0 } },
+      owner,
+    );
+    expect(editor.state().layout.fields.platinumValue).toEqual(DEFAULT_REWARD_FIELD_STYLE);
+  });
+
   it("selects several fields on one card and keeps that card for a list selection", () => {
     const { editor, owner } = makeEditor();
     const { sessionId } = editor.begin(owner);

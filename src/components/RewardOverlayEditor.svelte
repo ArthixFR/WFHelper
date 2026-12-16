@@ -4,9 +4,15 @@
   import {
     DEFAULT_OVERLAY_FIELD_STYLE,
     getOverlayDescriptor,
+    OVERLAY_ANCHOR_POINTS,
     OVERLAY_FIELD_OFFSET_LIMIT,
+    overlayAnchorCreatesCycle,
   } from "../../config/shared/overlayLayout.js";
   import type {
+    OverlayAnchorAlign,
+    OverlayAnchorPoint,
+    OverlayAnchorSide,
+    OverlayFieldAnchor,
     OverlayLayoutKind,
     OverlayEditCommand,
     OverlayEditState,
@@ -35,6 +41,7 @@
     flush: () => Promise<void>;
     getSelectedField: () => string | undefined;
     cardFor: (field: string) => number | null | undefined;
+    anchorTargets: (field: string) => string[] | null;
     selectField: (field: string, additive?: boolean) => boolean;
     align: (edge: string) => void;
     nudge: (key: string, shift: boolean, repeat: boolean) => void;
@@ -59,6 +66,97 @@
   const shownOffset = $derived(
     scope === "card" && cardOffset ? cardOffset : { x: style.x, y: style.y },
   );
+  const POINT_KEYS: Record<OverlayAnchorPoint, MessageKey> = {
+    "top-left": "rewardEditor.pointTopLeft",
+    top: "rewardEditor.pointTop",
+    "top-right": "rewardEditor.pointTopRight",
+    left: "rewardEditor.pointLeft",
+    center: "rewardEditor.pointCenter",
+    right: "rewardEditor.pointRight",
+    "bottom-left": "rewardEditor.pointBottomLeft",
+    bottom: "rewardEditor.pointBottom",
+    "bottom-right": "rewardEditor.pointBottomRight",
+  };
+  const SIDES: readonly { side: OverlayAnchorSide; key: MessageKey }[] = [
+    { side: "right", key: "rewardEditor.sideRight" },
+    { side: "left", key: "rewardEditor.sideLeft" },
+    { side: "bottom", key: "rewardEditor.sideBottom" },
+    { side: "top", key: "rewardEditor.sideTop" },
+  ];
+  // A side to the left or right lines the edges up vertically, one above or below horizontally.
+  const ALIGNS: Record<
+    "vertical" | "horizontal",
+    readonly { align: OverlayAnchorAlign; key: MessageKey }[]
+  > = {
+    vertical: [
+      { align: "start", key: "rewardEditor.alignTopEdges" },
+      { align: "center", key: "rewardEditor.alignMiddles" },
+      { align: "end", key: "rewardEditor.alignBottomEdges" },
+    ],
+    horizontal: [
+      { align: "start", key: "rewardEditor.alignLeftEdges" },
+      { align: "center", key: "rewardEditor.alignCenters" },
+      { align: "end", key: "rewardEditor.alignRightEdges" },
+    ],
+  };
+  // A field pinned beside another starts a small gap away from it.
+  const SIDE_GAP: Record<OverlayAnchorSide, { x: number; y: number }> = {
+    left: { x: -2, y: 0 },
+    right: { x: 2, y: 0 },
+    top: { x: 0, y: -2 },
+    bottom: { x: 0, y: 2 },
+  };
+  const anchor = $derived(style.anchor);
+  const anchorChoice = $derived(
+    anchor?.to === "box" ? "box" : anchor?.to === "field" ? `field:${anchor.field}` : "flow",
+  );
+  // The fields of the box the selected one sits in, in the element list order; the preview
+  // knows which share it, and the current target always stays listed.
+  const anchorFields = $derived.by(() => {
+    void editState?.revision;
+    const shared = canvas?.anchorTargets(selected) ?? null;
+    return descriptor.fields.filter(
+      (field) =>
+        field !== selected &&
+        (shared === null ||
+          shared.includes(field) ||
+          (anchor?.to === "field" && anchor.field === field)),
+    );
+  });
+
+  function fieldLabel(field: string): string {
+    const label = labels[field];
+    return $tr(label.key, label.number ? { number: label.number } : {});
+  }
+
+  function loops(target: string): boolean {
+    return Boolean(
+      editState && overlayAnchorCreatesCycle(editState.layout.fields, selected, target),
+    );
+  }
+
+  // A new anchor starts the field at its anchor: offsets meant for the old one would throw it off.
+  function setAnchor(next: OverlayFieldAnchor | null): void {
+    const offset = next?.to === "field" ? SIDE_GAP[next.side] : { x: 0, y: 0 };
+    edit({
+      type: "field",
+      field: canvas?.getSelectedField() ?? selected,
+      patch: {
+        anchor: next,
+        x: offset.x,
+        y: offset.y,
+        ...(descriptor.cardCount ? { cards: null } : {}),
+      },
+    });
+  }
+
+  function chooseAnchor(value: string): void {
+    if (value === "box") setAnchor({ to: "box", point: "top-left" });
+    else if (value.startsWith("field:"))
+      setAnchor({ to: "field", field: value.slice(6), side: "right", align: "center" });
+    else setAnchor(null);
+  }
+
   // One slider or colour drag is one undo step; its change event closes the step.
   let controlStep = 0;
   const ALIGN_EDGES = [
@@ -362,7 +460,7 @@
   <section
     data-reward-editor
     data-overlay-editor={kind}
-    class="relative z-[1] flex max-h-[90vh] w-[1240px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border-strong bg-bg-surface p-5"
+    class="relative z-[1] flex max-h-[90vh] w-[1360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border-strong bg-bg-surface p-5"
   >
     <h2 class="m-0 font-display text-lg font-semibold text-text-primary">
       {$tr(kind === "reward" ? "rewardEditor.title" : "overlayEditor.title")}
@@ -382,7 +480,7 @@
       <!-- A fieldset neither clips nor bounds its content in Chromium, so the scroll box wraps it. -->
       <div class="min-h-0 flex-1 overflow-y-auto" data-reward-editor-scroll>
         <fieldset disabled={ending} class="m-0 min-w-0 border-0 p-0">
-          <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_250px]">
+          <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div class="min-w-0">
               <details data-reward-editor-elements class="mb-3 rounded-md border border-border">
                 <summary class="cursor-pointer px-3 py-2 text-sm text-text-secondary">
@@ -492,6 +590,102 @@
                   labels[selected].number ? { number: labels[selected].number ?? 1 } : {},
                 )}
               </h3>
+              <div class="grid gap-2" data-reward-editor-anchor>
+                <label class="grid min-w-0 gap-1 text-xs text-text-secondary">
+                  {$tr("rewardEditor.anchorLabel")}
+                  <select
+                    data-reward-editor-anchor-to
+                    value={anchorChoice}
+                    class="w-full min-w-0 rounded border border-border bg-bg-deep px-2 py-1.5 text-sm text-text-primary"
+                    onchange={(event) => chooseAnchor(event.currentTarget.value)}
+                  >
+                    <option value="flow">{$tr("rewardEditor.anchorFlow")}</option>
+                    <option value="box">{$tr("rewardEditor.anchorBox")}</option>
+                    {#if anchorFields.length}
+                      <optgroup label={$tr("rewardEditor.anchorFieldGroup")}>
+                        {#each anchorFields as target (target)}
+                          <option value={`field:${target}`} disabled={loops(target)}
+                            >{fieldLabel(target)}</option
+                          >
+                        {/each}
+                      </optgroup>
+                    {/if}
+                  </select>
+                </label>
+                {#if anchor?.to === "box"}
+                  {@const current = anchor}
+                  <div class="flex items-center justify-between gap-2 text-xs text-text-secondary">
+                    {$tr("rewardEditor.anchorPoint")}
+                    <div
+                      role="group"
+                      aria-label={$tr("rewardEditor.anchorPoint")}
+                      class="grid w-fit grid-cols-3 gap-1 rounded border border-border p-1"
+                    >
+                      {#each OVERLAY_ANCHOR_POINTS as point (point)}
+                        <button
+                          type="button"
+                          data-reward-editor-anchor-point={point}
+                          aria-pressed={current.point === point}
+                          title={$tr(POINT_KEYS[point])}
+                          aria-label={$tr(POINT_KEYS[point])}
+                          class="flex h-6 w-6 items-center justify-center rounded {current.point ===
+                          point
+                            ? 'bg-accent/25 text-accent'
+                            : 'text-text-muted hover:bg-bg-hover'}"
+                          onclick={() => setAnchor({ to: "box", point })}
+                        >
+                          <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                        </button>
+                      {/each}
+                    </div>
+                  </div>
+                {:else if anchor?.to === "field"}
+                  {@const current = anchor}
+                  {@const axis =
+                    current.side === "left" || current.side === "right" ? "vertical" : "horizontal"}
+                  <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+                    <label class="grid min-w-0 gap-1 text-xs text-text-secondary">
+                      {$tr("rewardEditor.anchorSide")}
+                      <select
+                        data-reward-editor-anchor-side
+                        value={current.side}
+                        class="w-full min-w-0 rounded border border-border bg-bg-deep px-2 py-1.5 text-sm text-text-primary"
+                        onchange={(event) => {
+                          const side = SIDES.find(
+                            (entry) => entry.side === event.currentTarget.value,
+                          )?.side;
+                          if (side) setAnchor({ ...current, side });
+                        }}
+                      >
+                        {#each SIDES as option (option.side)}
+                          <option value={option.side}>{$tr(option.key)}</option>
+                        {/each}
+                      </select>
+                    </label>
+                    <label class="grid min-w-0 gap-1 text-xs text-text-secondary">
+                      {$tr("rewardEditor.anchorAlign")}
+                      <select
+                        data-reward-editor-anchor-align
+                        value={current.align}
+                        class="w-full min-w-0 rounded border border-border bg-bg-deep px-2 py-1.5 text-sm text-text-primary"
+                        onchange={(event) => {
+                          const align = ALIGNS[axis].find(
+                            (entry) => entry.align === event.currentTarget.value,
+                          )?.align;
+                          if (align) setAnchor({ ...current, align });
+                        }}
+                      >
+                        {#each ALIGNS[axis] as option (option.align)}
+                          <option value={option.align}>{$tr(option.key)}</option>
+                        {/each}
+                      </select>
+                    </label>
+                  </div>
+                {/if}
+                <p class="m-0 text-xs text-text-muted">
+                  {$tr(anchor ? "rewardEditor.anchoredHint" : "rewardEditor.flowHint")}
+                </p>
+              </div>
               <div class="grid grid-cols-2 gap-3">
                 {#each ["x", "y"] as axis}
                   <label class="grid gap-1 text-xs text-text-secondary">
