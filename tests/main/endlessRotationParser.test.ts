@@ -88,6 +88,22 @@ describe("parser on real EE.log extracts", () => {
     expect(events.at(-1)).toEqual({ type: "mission-end", reason: "mission-end" });
   });
 
+  it("pays a tau survival host from the reward screen, its only payout line", () => {
+    const events = feed(fixtureLines("ooid-tau-survival-host-ee.log"));
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: "mission-ready", kind: "survival", nodeId: "TauNode152" }),
+    );
+    const paid = payouts(events);
+    // The SurvivalReward screens and EndOfMatch tiers in between pay nothing.
+    expect(paid.map((p) => [p.completed, p.finished, p.next, p.trigger])).toEqual([
+      [1, "A", "A", "defense-reward-ui"],
+      [2, "A", "B", "defense-reward-ui"],
+      [3, "B", "C", "defense-reward-ui"],
+      [4, "C", "A", "defense-reward-ui"],
+    ]);
+    expect(events.at(-1)).toEqual({ type: "mission-end", reason: "mission-end" });
+  });
+
   it("counts defense payouts from the reward screen and learns the waves per rotation", () => {
     const paid = payouts(feed(fixtureLines("stoefler-defense-ee.log")));
     expect(paid.map((p) => [p.completed, p.finished, p.next])).toEqual([
@@ -146,6 +162,24 @@ describe("parser on synthetic lines", () => {
     const paid = payouts(feed(lines));
     expect(paid.map((p) => p.finished).join("")).toBe("AABCA");
     expect(paid.map((p) => p.completed)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("takes a survival's count line and the reward screen after it as one payout", () => {
+    const lines = [
+      missionLine(10, "Ooid (Perita)"),
+      syncLine(14, "MT_SURVIVAL", "TauNode152"),
+      ...[1, 2, 3].flatMap((n) => [
+        survivalHost(20 + n * 235, n),
+        rewardTier(20 + n * 235, [0, 0, 1][n - 1]),
+        defenseReward(21.5 + n * 235),
+      ]),
+    ];
+    const paid = payouts(feed(lines));
+    expect(paid.map((p) => [p.completed, p.finished, p.trigger])).toEqual([
+      [1, "A", "survival-tier"],
+      [2, "A", "survival-tier"],
+      [3, "B", "survival-tier"],
+    ]);
   });
 
   it("follows the reward screen's rotation on a client joining mid-mission", () => {

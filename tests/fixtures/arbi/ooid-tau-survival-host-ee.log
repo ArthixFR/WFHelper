@@ -1,0 +1,41 @@
+10359.883 Script [Info]: ThemedSquadOverlay.lua: Mission name: Ooid (Perita) - ROUTE DE L'ACIER
+10363.280 Sys [Info]: SyncAutoPopulatedConsumables for mission MT_SURVIVAL with location TauNode152
+10372.610 Game [Info]: OnStateStarted, mission type=MT_SURVIVAL
+10386.695 Script [Info]: SurvivalMission.lua: Survival: State Change: ENDLESS
+10452.595 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10524.876 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10572.198 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10576.471 Script [Info]: EndOfMatch.lua: RewardUtilities: Gave reward tier 0
+10577.476 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10582.746 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10588.025 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10593.314 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10598.598 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10619.323 Script [Info]: EndOfMatch.lua: RewardUtilities: Gave reward tier 0
+10619.560 Script [Info]: SurvivalMissionSandstormManager.lua: Round Completed, mCurrentTimeElapsed: 1
+10620.924 Script [Info]: EndOfMatch.lua: RewardUtilities: Gave reward tier 0
+10621.057 Sys [Info]: Created /Lotus/Interface/DefenseReward.swf
+10689.554 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10690.815 Script [Info]: EndOfMatch.lua: RewardUtilities: Gave reward tier 0
+10701.618 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10738.861 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10758.443 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10774.657 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10803.797 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10852.467 Script [Info]: SurvivalMissionSandstormManager.lua: Round Completed, mCurrentTimeElapsed: 1
+10853.970 Sys [Info]: Created /Lotus/Interface/DefenseReward.swf
+10873.821 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10879.096 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10915.201 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10921.045 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10944.318 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10952.135 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+10993.369 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+11002.951 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+11046.363 Sys [Info]: Created /Lotus/Interface/SurvivalReward.swf
+11086.674 Script [Info]: SurvivalMissionSandstormManager.lua: Round Completed, mCurrentTimeElapsed: 1
+11088.175 Sys [Info]: Created /Lotus/Interface/DefenseReward.swf
+13177.630 Script [Info]: SurvivalMissionSandstormManager.lua: Round Completed, mCurrentTimeElapsed: 1
+13179.146 Sys [Info]: Created /Lotus/Interface/DefenseReward.swf
+13185.693 Sys [Info]: EOM missionLocationUnlocked=1
+13185.702 Script [Info]: EndOfMatch.lua: RewardUtilities: Gave reward tier 2

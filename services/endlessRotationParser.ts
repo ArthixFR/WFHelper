@@ -51,7 +51,8 @@ const MISSION_KIND_BY_MT: Readonly<Record<string, MissionKind>> = {
   MT_ARTIFACT: "disruption",
 };
 
-// Host only: the n-th survival payout ("Gave reward tier 2 at 600.2").
+// The n-th survival payout ("Gave reward tier 2 at 600.2"): the host of a classic
+// survival and every client log it, the host of a tau survival does not.
 const SURVIVAL_GAVE_REWARD = /SurvivalMission\.lua: .*Gave reward tier (\d+)/;
 // Host and client: the rotation a reward screen paid. EndOfMatch repeats it for the
 // whole run's rewards, so only the in-mission scripts count.
@@ -368,9 +369,15 @@ export function createEndlessRotationParser(options: ParserOptions = {}) {
     switch (run.kind) {
       case "survival": {
         const gave = SURVIVAL_GAVE_REWARD.exec(line);
-        return gave
-          ? payout(run, ts, { trigger: "survival-tier", count: parseInt(gave[1], 10) || undefined })
-          : null;
+        if (gave) {
+          return payout(run, ts, {
+            trigger: "survival-tier",
+            count: parseInt(gave[1], 10) || undefined,
+          });
+        }
+        // A tau survival host only gets the reward screen; where the count line is
+        // logged too, the debounce makes the two one payout.
+        return DEFENSE_REWARD.test(line) ? payout(run, ts, { trigger: "defense-reward-ui" }) : null;
       }
       case "defense":
       case "interception":
