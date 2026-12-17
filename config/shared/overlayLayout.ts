@@ -104,6 +104,7 @@ type OverlayFieldLabelKey =
   | "overlayEditor.field.hitPlayer"
   | "overlayEditor.field.hitType"
   | "overlayEditor.field.dropChance"
+  | "arbi.col.tier"
   | "common.ducats"
   | "common.foundry"
   | "common.mastery"
@@ -365,6 +366,7 @@ const fieldLabelKeys = {
   listingStatName: "overlayEditor.field.listingStatName",
   summaryLabel: "overlayEditor.field.summaryLabel",
   node: "common.node",
+  tier: "arbi.col.tier",
   missionType: "overlayEditor.field.missionType",
   duration: "common.duration",
   rotations: "overlayEditor.field.rotations",
@@ -558,6 +560,7 @@ const rivenFields = [
 const arbiSummaryFields = [
   "summaryLabel",
   "node",
+  "tier",
   "missionType",
   "duration",
   "rotations",

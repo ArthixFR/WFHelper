@@ -5,6 +5,9 @@
   import { tr, locale } from "../../lib/i18n.js";
   import { log } from "../../lib/log.js";
   import { arbiRuns, arbiRunsLoaded, loadArbiRuns } from "../../stores/arbiRuns.js";
+  import { arbiTiers } from "../../stores/arbiTiers.js";
+  import { arbiTierFor } from "../../../config/shared/arbiTiers.js";
+  import ArbiTierBadge from "../arbi/ArbiTierBadge.svelte";
   import { dashboardLayout, settingNumber, widgetSettings } from "../../stores/dashboard.js";
   import WidgetFrame from "./WidgetFrame.svelte";
 
@@ -58,7 +61,14 @@
         data-widget-run={run.id}
       >
         <span class="shrink-0 whitespace-nowrap tabular-nums">{runDate(run.startedAt)}</span>
-        <span class="min-w-0 truncate">{run.node || run.missionName}</span>
+        <span class="flex min-w-0 items-baseline gap-1">
+          <ArbiTierBadge
+            tier={arbiTierFor($arbiTiers, run.solNode)}
+            size="xs"
+            class="self-center opacity-90"
+          />
+          <span class="min-w-0 truncate">{run.node || run.missionName}</span>
+        </span>
         <span class="shrink-0 whitespace-nowrap tabular-nums">
           {formatDuration(run.durationSec)}
         </span>

@@ -78,6 +78,11 @@ function renderSummary() {
       ? t("overlay.hint.interact", { hotkey: interaction.hotkey })
       : t("overlay.hint.rightClickDrag");
   el("run-node").textContent = data.node || t("overlay.arbi.unknownNode");
+  const tier = typeof data.tier === "string" && /^[SABCDF]$/.test(data.tier) ? data.tier : "";
+  const tierEl = el("run-tier");
+  tierEl.hidden = !tier;
+  tierEl.dataset.tier = tier;
+  tierEl.textContent = tier ? t("arbi.tier.label", { tier }) : "";
   el("run-type").textContent = missionLabel(data);
   el("run-duration").textContent = formatDuration(data.durationSec);
   el("run-rotations").textContent = t("overlay.arbi.rotations", {
@@ -143,6 +148,7 @@ function renderSummaryPreview(state) {
     live: false,
     id: "preview",
     node: long ? "Outer Terminus (Pluto)" : "Casta (Ceres)",
+    tier: unknown ? null : long ? "F" : "A",
     missionType: long ? "interception" : "defense",
     durationSec: 1842,
     rotations: 6,

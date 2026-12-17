@@ -1,6 +1,7 @@
 import ctx from "./context";
 import { assertMainRendererSender, handleAuthorized } from "./ipcSecurity";
 import * as arbiSchedule from "../services/arbiSchedule";
+import * as arbiTiers from "../services/arbiTiers";
 import { dispatch, getChannelState } from "../services/notificationChannels";
 import { sendDesktopNotificationRaw } from "./worldStateIpc";
 import {
@@ -8,6 +9,7 @@ import {
   ARBI_SCHED_SET_FAVORITE,
   ARBI_SCHED_SET_LEAD,
   ARBI_SCHED_SET_OCCURRENCE,
+  ARBI_TIERS_GET,
 } from "../config/shared/ipcChannels";
 
 function nativeAlertsEnabled(): boolean {
@@ -36,6 +38,8 @@ export function register(): void {
     notificationsEnabled: alertsDeliverable,
   });
 
+  arbiTiers.initArbiTiers();
+
   handleAuthorized(ARBI_SCHED_GET, assertMainRendererSender, () =>
     arbiSchedule.getSchedulePayload(),
   );
@@ -54,6 +58,8 @@ export function register(): void {
       typeof nodeId === "string" ? arbiSchedule.setFavoriteNode(nodeId, !!enabled) : null,
   );
 
+  handleAuthorized(ARBI_TIERS_GET, assertMainRendererSender, () => arbiTiers.getArbiTiersPayload());
+
   handleAuthorized(ARBI_SCHED_SET_LEAD, assertMainRendererSender, (_event, minutes: unknown) =>
     typeof minutes === "number" ? arbiSchedule.setLeadMinutes(minutes) : null,
   );
@@ -61,4 +67,5 @@ export function register(): void {
 
 export function shutdown(): void {
   arbiSchedule.shutdownArbiSchedule();
+  arbiTiers.shutdownArbiTiers();
 }

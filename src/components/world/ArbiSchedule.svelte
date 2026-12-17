@@ -6,6 +6,9 @@
   import { locale, tr } from "../../lib/i18n.js";
   import { log } from "../../lib/log.js";
   import { clockStore } from "../../lib/timers.js";
+  import { arbiTiers } from "../../stores/arbiTiers.js";
+  import { arbiTierFor } from "../../../config/shared/arbiTiers.js";
+  import ArbiTierBadge from "../arbi/ArbiTierBadge.svelte";
   import type { ArbiScheduleAlerts, ArbiScheduleEntry } from "../../types/ipc.js";
   import {
     buildNodeCatalog,
@@ -279,6 +282,10 @@
       for (const entry of group.entries) {
         const row = cardEl("wfh-arbicard-row");
         row.appendChild(cardEl("wfh-arbicard-time", formatEntryTime(entry.epochMs, $locale)));
+        const tier = arbiTierFor($arbiTiers, entry.nodeId);
+        row.appendChild(
+          cardEl(`wfh-arbicard-tier wfh-arbicard-t-${(tier ?? "none").toLowerCase()}`, tier ?? ""),
+        );
         row.appendChild(cardEl("wfh-arbicard-node", entry.node));
         row.appendChild(cardEl("wfh-arbicard-mission", entry.mission));
         row.appendChild(
@@ -412,6 +419,7 @@
               <span class="block truncate text-sm text-text-primary">{node.node}</span>
               <span class="block truncate text-[11px] text-text-muted">{node.mission}</span>
             </span>
+            <ArbiTierBadge tier={arbiTierFor($arbiTiers, node.id)} size="xs" />
             <span
               class="arbisched-dot arbisched-dot-{factionBadgeKey(node.faction)}"
               title={node.faction}
@@ -596,11 +604,15 @@
                   <span class="font-display tracking-[0.02em] whitespace-nowrap text-text-secondary"
                     >{formatEntryTime(entry.epochMs, $locale)}</span
                   >
-                  <span class="truncate font-semibold text-text-primary" data-arbi-cell="node">
-                    {entry.node}
+                  <span
+                    class="flex min-w-0 items-center gap-1.5 font-semibold text-text-primary"
+                    data-arbi-cell="node"
+                  >
+                    <ArbiTierBadge tier={arbiTierFor($arbiTiers, entry.nodeId)} size="xs" />
+                    <span class="truncate">{entry.node}</span>
                     {#if favoriteSet.has(entry.nodeId)}
                       <span
-                        class="ml-1 inline-flex align-[-2px] text-warning"
+                        class="inline-flex shrink-0 text-warning"
                         title={$tr("arbisched.starTitle")}
                       >
                         <svg
@@ -781,7 +793,7 @@
   }
   :global(.wfh-arbicard-row) {
     display: grid;
-    grid-template-columns: 52px 170px 1fr 90px;
+    grid-template-columns: 52px 22px 170px 1fr 90px;
     align-items: center;
     gap: 10px;
     padding: 6px 0;
@@ -792,6 +804,38 @@
     color: var(--accent-bright);
     font-family: var(--font-display, "Rajdhani", sans-serif);
     font-weight: 600;
+  }
+  :global(.wfh-arbicard-tier) {
+    font-family: var(--font-display, "Rajdhani", sans-serif);
+    font-size: 0.72rem;
+    font-weight: 700;
+    box-sizing: border-box;
+    line-height: 16px;
+    height: 18px;
+    text-align: center;
+    border-radius: 3px;
+    border: 1px solid;
+  }
+  :global(.wfh-arbicard-t-none) {
+    border-color: transparent;
+  }
+  :global(.wfh-arbicard-t-s) {
+    color: var(--warning);
+  }
+  :global(.wfh-arbicard-t-a) {
+    color: var(--success);
+  }
+  :global(.wfh-arbicard-t-b) {
+    color: var(--info);
+  }
+  :global(.wfh-arbicard-t-c) {
+    color: var(--text-secondary);
+  }
+  :global(.wfh-arbicard-t-d) {
+    color: var(--danger);
+  }
+  :global(.wfh-arbicard-t-f) {
+    color: var(--text-muted);
   }
   :global(.wfh-arbicard-node) {
     color: var(--text-primary);

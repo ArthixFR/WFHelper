@@ -22,6 +22,7 @@ const OVERLAY_MESSAGE_KEYS = [
   "common.unknown",
   "arbi.end.aborted",
   "arbi.end.mission-end",
+  "arbi.tier.label",
 
   "market.ownedCount",
   "arbi.type.defense",

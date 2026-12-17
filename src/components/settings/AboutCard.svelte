@@ -80,6 +80,11 @@
       text: "arbi.guide (remesis)",
     },
     {
+      label: $tr("settings.creditArbiTiers"),
+      url: "https://arbi.guide",
+      text: "arbi.guide (Arbitration Goons)",
+    },
+    {
       label: $tr("settings.creditInventorySnapshots"),
       url: "https://github.com/Sainan/warframe-api-helper",
       text: "warframe-api-helper",

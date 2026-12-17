@@ -3,6 +3,9 @@
   import { tr as t } from "../../lib/i18n.js";
   import type { MessageKey } from "../../lib/i18n.js";
   import ThemedPanel from "../ThemedPanel.svelte";
+  import { arbiTiers } from "../../stores/arbiTiers.js";
+  import { arbiTierFor } from "../../../config/shared/arbiTiers.js";
+  import ArbiTierBadge from "./ArbiTierBadge.svelte";
   import type { ArbiRunRecord } from "../../types/ipc.js";
   import {
     ARBI_SATURATION_THRESHOLD,
@@ -89,7 +92,10 @@
           <th class="px-3 py-2 font-semibold">{$t("common.mission")}</th>
           {#each runs as run (run.id)}
             <th class="px-3 py-2 text-right font-semibold">
-              <span class="block text-text-primary">{run.node}</span>
+              <span class="flex items-center justify-end gap-1 text-text-primary">
+                <ArbiTierBadge tier={arbiTierFor($arbiTiers, run.solNode)} size="xs" />
+                {run.node}
+              </span>
               <span class="block font-normal normal-case tracking-normal">
                 {formatRunDate(run.startedAt)} · {columnLabel($t, run)}
               </span>

@@ -39,6 +39,12 @@ vi.mock("../../services/arbiSchedule", () => ({
   setLeadMinutes: () => null,
 }));
 
+vi.mock("../../services/arbiTiers", () => ({
+  initArbiTiers: () => {},
+  shutdownArbiTiers: () => {},
+  getArbiTiersPayload: () => ({ tiers: null, fetchedAt: null }),
+}));
+
 // Stands in for the channel layer's routing table; the real one has its own suite.
 vi.mock("../../services/notificationChannels", async () => {
   const { DEFAULT_SOURCE_CHANNELS } = await import("../../config/shared/notifications");

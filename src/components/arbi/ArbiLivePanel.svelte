@@ -5,6 +5,7 @@
   import { invoke, on } from "../../lib/ipc.js";
   import { log } from "../../lib/log.js";
   import ThemedPanel from "../ThemedPanel.svelte";
+  import ArbiTierBadge from "./ArbiTierBadge.svelte";
   import SummaryStrip, { type SummaryStripItem } from "../SummaryStrip.svelte";
   import ArbiSaturationChart from "./ArbiSaturationChart.svelte";
   import ArbiDpmChart from "./ArbiDpmChart.svelte";
@@ -108,6 +109,7 @@
         {$tr("overlay.arbi.live")}
       </span>
       <span class="text-lg font-semibold text-text-primary">{overview.node}</span>
+      <ArbiTierBadge tier={overview.tier} size="md" class="self-center" />
       <span class="text-sm text-text-secondary">{typeLabel}</span>
       {#if overview.players.length > 0}
         <span class="text-xs text-text-muted">{overview.players.join(", ")}</span>

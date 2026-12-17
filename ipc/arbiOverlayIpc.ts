@@ -25,6 +25,7 @@ import {
   type ArbiSummaryPayload,
 } from "../config/shared/arbiSummary";
 import { getLiveArbiStats } from "../services/arbiRunTracker";
+import { getArbiTierMap } from "../services/arbiTiers";
 import type { ArbiLiveStats, ArbiRunRecord } from "../config/shared/arbiTypes";
 import {
   ARBI_LIVE_UPDATED,
@@ -124,7 +125,7 @@ let shownRunId: string | null = null;
 /** Repaints the summary when it still shows this run, without restarting its auto-hide. */
 export function refreshArbiSummary(run: ArbiRunRecord): void {
   if (run.id !== shownRunId || !arbiSummaryWindowsController.isOverlayWindowVisible()) return;
-  const payload = buildArbiSummaryPayload(run);
+  const payload = buildArbiSummaryPayload(run, getArbiTierMap());
   if (payload) arbiSummaryWindowsController.sendOverlayEvent(ARBI_SUMMARY_DATA, payload);
 }
 
@@ -145,7 +146,7 @@ const liveWatchers = new Map<number, LiveWatcher>();
 let watchersToldIdle = false;
 
 function livePayloadFor(stats: ArbiLiveStats | null): ArbiLiveTabPayload | null {
-  const overview = stats ? buildArbiLivePayload(stats) : null;
+  const overview = stats ? buildArbiLivePayload(stats, getArbiTierMap()) : null;
   return overview && stats ? { overview, stats: stats.stats ?? null } : null;
 }
 
@@ -165,7 +166,7 @@ function tickArbiLive(): void {
 }
 
 function showLiveOverlay(stats: ArbiLiveStats | null): void {
-  const payload = stats ? buildArbiLivePayload(stats) : null;
+  const payload = stats ? buildArbiLivePayload(stats, getArbiTierMap()) : null;
   if (!payload) {
     liveDismissed = false;
     if (liveShown) {
@@ -276,7 +277,7 @@ export function hideArbiSummaryUnlessLive(): void {
 
 export function maybeShowArbiSummary(run: ArbiRunRecord): void {
   if (!isArbiSummaryOverlayEnabled(ctx.overlaySettings)) return;
-  const payload = buildArbiSummaryPayload(run);
+  const payload = buildArbiSummaryPayload(run, getArbiTierMap());
   if (!payload) return;
   shownRunId = run.id;
   if (liveShown) leaveLiveMode();

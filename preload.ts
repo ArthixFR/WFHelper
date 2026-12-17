@@ -153,6 +153,7 @@ import {
   ARBI_SCHED_SET_OCCURRENCE,
   ARBI_SCHED_SET_FAVORITE,
   ARBI_SCHED_SET_LEAD,
+  ARBI_TIERS_GET,
   WORKBENCH_ACK_OVERRIDE,
   WORKBENCH_CANCEL_RUN,
   WORKBENCH_EXECUTE_PLAN,
@@ -458,6 +459,7 @@ try {
     setArbiScheduleOccurrence: inv<"setArbiScheduleOccurrence">(ARBI_SCHED_SET_OCCURRENCE),
     setArbiScheduleFavorite: inv<"setArbiScheduleFavorite">(ARBI_SCHED_SET_FAVORITE),
     setArbiScheduleLead: inv<"setArbiScheduleLead">(ARBI_SCHED_SET_LEAD),
+    getArbiTiers: inv<"getArbiTiers">(ARBI_TIERS_GET),
 
     notifySelectionComplete: inv<"notifySelectionComplete">(INVENTORY_SELECTION_COMPLETE),
   } satisfies PreloadAPI);

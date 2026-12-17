@@ -5,6 +5,7 @@ import type {
   ArbiRunRecord,
   ArbiRunStats,
 } from "./arbiTypes";
+import { arbiTierFor, type ArbiTier, type ArbiTierMap } from "./arbiTiers";
 
 /** Compact payload for the summary overlay, after a run or while it goes on. */
 export interface ArbiSummaryPayload {
@@ -13,6 +14,8 @@ export interface ArbiSummaryPayload {
   /** Empty while live. */
   id: string;
   node: string;
+  /** Community tier of the node; null when the node or the tier list is unknown. */
+  tier: ArbiTier | null;
   missionType: ArbiMissionType;
   missionTypeRaw: string | null;
   durationSec: number;
@@ -57,7 +60,10 @@ function squadNames(players: readonly string[]): string[] {
 }
 
 /** Live counterpart of the summary; null for a client, whose log has no AI data. */
-export function buildArbiLivePayload(live: ArbiLiveStats): ArbiSummaryPayload | null {
+export function buildArbiLivePayload(
+  live: ArbiLiveStats,
+  tiers: ArbiTierMap | null = null,
+): ArbiSummaryPayload | null {
   if (!live.hostTelemetry) return null;
   const minutes = live.elapsedSec / 60;
   const perMinute = (value: number | null): number | null =>
@@ -67,6 +73,7 @@ export function buildArbiLivePayload(live: ArbiLiveStats): ArbiSummaryPayload | 
     live: true,
     id: "",
     node: live.node,
+    tier: arbiTierFor(tiers, live.solNode),
     missionType: live.missionType,
     missionTypeRaw: live.missionTypeRaw,
     durationSec: live.elapsedSec,
@@ -88,7 +95,10 @@ export function buildArbiLivePayload(live: ArbiLiveStats): ArbiSummaryPayload | 
 }
 
 /** Returns an overlay payload only for eligible completed live runs. */
-export function buildArbiSummaryPayload(run: ArbiRunRecord): ArbiSummaryPayload | null {
+export function buildArbiSummaryPayload(
+  run: ArbiRunRecord,
+  tiers: ArbiTierMap | null = null,
+): ArbiSummaryPayload | null {
   if (run.source !== "live") return null;
   if (run.rotations < 2) return null;
   if (run.endReason !== "mission-end" && run.endReason !== "aborted") return null;
@@ -109,6 +119,7 @@ export function buildArbiSummaryPayload(run: ArbiRunRecord): ArbiSummaryPayload 
     live: false,
     id: run.id,
     node: run.node,
+    tier: arbiTierFor(tiers, run.solNode),
     missionType: run.missionType,
     missionTypeRaw: run.missionTypeRaw ?? null,
     durationSec: run.durationSec,

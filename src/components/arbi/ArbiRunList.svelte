@@ -6,6 +6,9 @@
   import { formatDuration, missionKindLabel } from "../../lib/arbi/arbiChartData.js";
   import { ARBI_MISSION_TYPE_KEYS } from "../../lib/arbi/arbiLabels.js";
   import { isIncompleteRun } from "../../lib/arbi/arbiCompare.js";
+  import { arbiTiers } from "../../stores/arbiTiers.js";
+  import { arbiTierFor } from "../../../config/shared/arbiTiers.js";
+  import ArbiTierBadge from "./ArbiTierBadge.svelte";
   import RunList from "./RunList.svelte";
 
   interface Props {
@@ -48,7 +51,11 @@
 
 {#snippet cells(run: ArbiRunRecord)}
   <td class="px-3 py-2 font-semibold text-text-primary">
-    {run.node}
+    <ArbiTierBadge
+      tier={arbiTierFor($arbiTiers, run.solNode)}
+      size="xs"
+      class="mr-1 align-[1px]"
+    />{run.node}
     {#if run.source === "imported"}
       <span
         class="ml-1.5 rounded border border-border px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-text-muted"

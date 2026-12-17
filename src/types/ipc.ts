@@ -825,6 +825,10 @@ export interface IpcInvokeMap {
     args: [minutes: number];
     return: ArbiScheduleAlerts | null;
   };
+  getArbiTiers: {
+    args: [];
+    return: ArbiTiersPayload;
+  };
   notifySelectionComplete: {
     args: [payload: { name: string; owned: number }];
     return: boolean;
@@ -928,6 +932,7 @@ import type {
   ArbiSchedulePayload,
 } from "../../config/shared/arbiScheduleTypes.js";
 export type { ArbiScheduleAlerts, ArbiScheduleEntry };
+import type { ArbiTiersPayload } from "../../config/shared/arbiTiers.js";
 
 import type {
   PtImportResult,

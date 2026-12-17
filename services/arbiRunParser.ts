@@ -752,6 +752,7 @@ export function createArbiParser(): ArbiParser {
           }
         : {}),
       node: r.node,
+      solNode: r.solNode,
       missionType: r.missionType,
       missionTypeRaw: r.missionTypeRaw,
       elapsedSec,

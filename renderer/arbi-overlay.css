@@ -86,6 +86,50 @@ body {
   line-height: 1.2;
 }
 
+#run-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.45rem;
+  row-gap: 0.15rem;
+}
+
+#run-tier {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid color-mix(in oklab, currentColor 50%, transparent);
+  border-radius: 4px;
+  background: color-mix(in oklab, currentColor 12%, transparent);
+  font-family: var(--font-display, "Rajdhani", sans-serif);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+#run-tier[hidden] {
+  display: none;
+}
+
+#run-tier[data-tier="S"] {
+  color: var(--warning, #f5a623);
+}
+#run-tier[data-tier="A"] {
+  color: var(--success, #34d399);
+}
+#run-tier[data-tier="B"] {
+  color: var(--info, #60a5fa);
+}
+#run-tier[data-tier="C"] {
+  color: var(--muted);
+}
+#run-tier[data-tier="D"] {
+  color: var(--danger, #f87171);
+}
+
 #header-right {
   display: flex;
   align-items: flex-start;
@@ -229,6 +273,7 @@ html.is-overlay-dragging * {
 }
 
 #run-node {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 #run-extra {

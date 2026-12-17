@@ -16,6 +16,9 @@
   import ArbiTimeline from "./ArbiTimeline.svelte";
   import ArbiDroneCadenceChart from "./ArbiDroneCadenceChart.svelte";
   import ArbiSpawnMap from "./ArbiSpawnMap.svelte";
+  import { arbiTiers } from "../../stores/arbiTiers.js";
+  import { arbiTierFor } from "../../../config/shared/arbiTiers.js";
+  import ArbiTierBadge from "./ArbiTierBadge.svelte";
   import type { ArbiRunRecord } from "../../types/ipc.js";
   import { deleteArbiRun, updateArbiNotes, updateArbiTags } from "../../stores/arbiRuns.js";
   import { formatDuration, formatRunDate, missionKindLabel } from "../../lib/arbi/arbiChartData.js";
@@ -284,7 +287,10 @@
         >
       </div>
       <div class="flex flex-col">
-        <span class="text-lg font-bold leading-tight text-text-primary">{run.node}</span>
+        <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="text-lg font-bold leading-tight text-text-primary">{run.node}</span>
+          <ArbiTierBadge tier={arbiTierFor($arbiTiers, run.solNode)} size="md" />
+        </span>
         <span class="text-xs text-text-muted">
           {formatRunDate(run.startedAt)} · {typeLabel} · {endReasonLabel}
           {#if run.source === "imported"}· {$tr("common.imported")}{/if}

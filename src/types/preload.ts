@@ -347,6 +347,7 @@ export interface PreloadAPI {
   setArbiScheduleLead: (
     minutes: IpcInvokeMap["setArbiScheduleLead"]["args"][0],
   ) => Promise<IpcInvokeMap["setArbiScheduleLead"]["return"]>;
+  getArbiTiers: () => Promise<IpcInvokeMap["getArbiTiers"]["return"]>;
 
   ledgerQuery: (
     query: IpcInvokeMap["ledgerQuery"]["args"][0],

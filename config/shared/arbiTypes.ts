@@ -99,6 +99,8 @@ export interface ArbiRunStats {
 /** What the parser knows about the run still going, for the live overlay. */
 export interface ArbiLiveStats {
   node: string;
+  /** Star chart node id once the log has named it (e.g. "SolNode167"). */
+  solNode?: string | null;
   missionType: ArbiMissionType;
   missionTypeRaw: string | null;
   /** Combat time so far, game seconds. */

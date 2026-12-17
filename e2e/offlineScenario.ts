@@ -133,6 +133,11 @@ export function createOfflineScenario(
       { pattern: "^https://assets\\.wfhelper\\.com/", status: 404, body: {} },
       { pattern: "^https://browse\\.wf/arbys\\.txt$", status: 503, body: {} },
       {
+        pattern: "^https://browse\\.wf/supplemental-data/arbyTiers\\.js$",
+        status: 503,
+        body: {},
+      },
+      {
         pattern:
           "^https://api\\.wfhelper\\.com/v1/(?:snapshot|baro-history|bootstrap|wfm-items|adversary-vendors|nightwave-offerings|wfcd-relics)(?:\\?|$)",
         status: 503,

@@ -67,6 +67,14 @@ describe("buildArbiSummaryPayload", () => {
     });
   });
 
+  it("carries the node tier from the tier list, F when the list leaves it out", () => {
+    const tiers = { SolNode149: "A" } as const;
+    expect(buildArbiSummaryPayload(makeRun(), tiers)?.tier).toBe("A");
+    expect(buildArbiSummaryPayload(makeRun({ solNode: "SolNode1" }), tiers)?.tier).toBe("F");
+    expect(buildArbiSummaryPayload(makeRun({ solNode: null }), tiers)?.tier).toBeNull();
+    expect(buildArbiSummaryPayload(makeRun())?.tier).toBeNull();
+  });
+
   it("sums saturation pct across all buckets at 15+ enemies", () => {
     const payload = buildArbiSummaryPayload(makeRun());
     // 30.25 + 5.5, rounded to one decimal
@@ -185,6 +193,12 @@ describe("buildArbiLivePayload", () => {
 
   it("gives no rates before any time has passed", () => {
     expect(buildArbiLivePayload({ ...live, elapsedSec: 0 })?.killsPerMin).toBeNull();
+  });
+
+  it("carries the node tier once the log names the node", () => {
+    const tiers = { SolNode23: "S" } as const;
+    expect(buildArbiLivePayload({ ...live, solNode: "SolNode23" }, tiers)?.tier).toBe("S");
+    expect(buildArbiLivePayload(live, tiers)?.tier).toBeNull();
   });
 
   it("gives nothing for a client run", () => {
