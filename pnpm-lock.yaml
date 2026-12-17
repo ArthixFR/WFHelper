@@ -20,8 +20,8 @@ importers:
         specifier: 1.0.2
         version: 1.0.2
       '@wfcd/items':
-        specifier: ^1.1276.58
-        version: 1.1276.58(warframe-worldstate-data@3.7.1)
+        specifier: ^1.1276.63
+        version: 1.1276.63(warframe-worldstate-data@3.7.1)
       chokidar:
         specifier: ^4.0.0
         version: 4.0.3
@@ -1343,8 +1343,8 @@ packages:
   '@vitest/utils@4.1.10':
     resolution: {integrity: sha512-fy9am/HWxbaGt/Sawrp90vt6Y6jQwf1RX77cz3uwoJwJVMli/e1IEwRPnMNJ7vKfPTwo0diXifkpPvwH9v7nGA==}
 
-  '@wfcd/items@1.1276.58':
-    resolution: {integrity: sha512-VtPtD4sVUQRO4Yl5bv/cvtyYln+jo5BMXzs8cTShzHOg+9GaG5Wch1BI1Y+9QDk5MHjmT8FcXC9tvnFYZbCYXQ==}
+  '@wfcd/items@1.1276.63':
+    resolution: {integrity: sha512-FoiCX1fMym0qc8DdrLl4hQGCVxduW+VRvaokuwzusAHxVejvpXRgumXNHmQPmtwMkhJNAlY3xW15CwTLBZshyQ==}
     peerDependencies:
       warframe-worldstate-data: ^3.0.0
 
@@ -4159,7 +4159,7 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.1
 
-  '@wfcd/items@1.1276.58(warframe-worldstate-data@3.7.1)':
+  '@wfcd/items@1.1276.63(warframe-worldstate-data@3.7.1)':
     dependencies:
       warframe-worldstate-data: 3.7.1
 
