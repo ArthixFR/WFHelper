@@ -49,7 +49,7 @@ export const RIVEN_STAT_LABEL_TAGS: ReadonlyArray<readonly [english: string, loc
     ["Chance to Gain Combo Count", `${UPGRADES}ComboPointsMissOnHitMod`],
     ["Additional Combo Count Chance", `${UPGRADES}MeleeComboGainExtraChance`],
     // Two Update 44 rolls reuse an older mod's label; the others are written by hand below.
-    ["Ammo Efficiency", "/Lotus/Language/Mods/ViperUnlimitedAmmo_desc"],
+    ["Ammo Efficiency", `${UPGRADES}RadiationAmmoEfficiencyPistolModDesc`],
     ["Melee Damage on Heavy Attack", `${UPGRADES}MeleeDamageBuffOnHeavyDesc`],
   ]);
 
