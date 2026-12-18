@@ -21,6 +21,7 @@
   import type { WfmContract } from "../types/market.js";
   import RivenDetailModal from "../modals/RivenDetailModal.svelte";
   import RivenFinder from "../components/RivenFinder.svelte";
+  import RivenPlanner from "../components/RivenPlanner.svelte";
   import HeaderTabs from "../components/HeaderTabs.svelte";
   import SegmentedControl from "../components/SegmentedControl.svelte";
   import SharedFilterBar from "../components/SharedFilterBar.svelte";
@@ -41,13 +42,13 @@
   } from "../lib/rivenLabels.js";
 
   type RivenSortKey = "name" | "disposition" | "rerolls" | "grade" | "attr_grade";
-  type RivenViewTab = "unveiled" | "veiled" | "finder";
+  type RivenViewTab = "unveiled" | "veiled" | "finder" | "planner";
 
   const VIEW_TAB_KEY = "wf_rivens_tab";
 
   function restoreViewTab(): RivenViewTab {
     const raw = readStorage(VIEW_TAB_KEY);
-    return raw === "veiled" || raw === "finder" ? raw : "unveiled";
+    return raw === "veiled" || raw === "finder" || raw === "planner" ? raw : "unveiled";
   }
 
   let rivens: DecodedRiven[] = $state([]);
@@ -88,6 +89,7 @@
     { key: "unveiled", label: $tr("rivens.tab.unveiled") },
     { key: "veiled", label: $tr("rivens.tab.veiled") },
     { key: "finder", label: $tr("rivens.tab.finder") },
+    { key: "planner", label: $tr("rivens.tab.planner") },
   ]);
   const SORT_OPTIONS: Array<[RivenSortKey, string]> = $derived([
     ["name", $tr("common.name")],
@@ -730,6 +732,8 @@
     {/if}
   {:else if viewTab === "finder"}
     <RivenFinder />
+  {:else if viewTab === "planner"}
+    <RivenPlanner />
   {/if}
 </section>
 

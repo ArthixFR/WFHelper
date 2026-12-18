@@ -18,6 +18,8 @@ let _showAuctions = true;
 let _scanningKey = "overlay.riven.scanning";
 let _bannerKey = "overlay.riven.readFailed";
 let _renderedStats = [];
+/** Last plan verdict for the new-roll card, kept to re-render on a language change. */
+let _planProgress = null;
 
 const t = window.overlayI18n.t;
 function el(id) {
@@ -251,6 +253,29 @@ function applyGradingToStats(gradingResult) {
   // Update tracked stats for best-attribute matching
   _currentStats = statsToMatchable(stats);
   refreshBestAttributeHighlights();
+}
+
+function planProgressKey(progress) {
+  if (!progress) return null;
+  if (progress.target) return "overlay.riven.planTarget";
+  if (progress.spliceReady) return "overlay.riven.planSplice";
+  if (progress.lockReady) return "overlay.riven.planLock";
+  return null;
+}
+
+/** The new-roll panel says when its card meets, or advances, the active plan. */
+function renderPlanProgress() {
+  const box = el("plan-progress");
+  if (!box) return;
+  const key = _isLeft ? null : planProgressKey(_planProgress);
+  box.classList.toggle("is-hidden", !key);
+  box.classList.toggle("is-target", Boolean(_planProgress && _planProgress.target));
+  box.textContent = key ? t(key) : "";
+}
+
+function onPlanProgress(progress) {
+  _planProgress = progress && typeof progress === "object" ? progress : null;
+  renderPlanProgress();
 }
 
 function onGradingInitial(grading) {
@@ -515,6 +540,7 @@ function renderPanelLabel() {
 
 function onSessionStart(weapon) {
   _rollCount = 0;
+  onPlanProgress(null);
   _currentStats = [];
   _hasDisplayedStats = false;
   _pendingBestAttrs = null;
@@ -638,6 +664,7 @@ function onRescan() {
 
 function onSessionEnd() {
   hideScanning();
+  onPlanProgress(null);
   _currentStats = [];
   _hasDisplayedStats = false;
   _pendingBestAttrs = null;
@@ -826,7 +853,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   window.rivenOverlay.onThemeVars((vars) => window.overlayTheme.applyThemeVars(vars));
-  window.rivenOverlay.onMessages((messages) => finishBootstrap(window.overlayI18n.apply(messages)));
+  window.rivenOverlay.onMessages((messages) => {
+    finishBootstrap(window.overlayI18n.apply(messages));
+    renderPlanProgress();
+  });
   window.rivenOverlay.onSessionStart((weapon) => onSessionStart(weapon));
   window.rivenOverlay.onInitialStats((stats, lowConfidence) =>
     onInitialStats(stats, lowConfidence),
@@ -858,6 +888,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   window.rivenOverlay.onGradingInitial((grading) => onGradingInitial(grading));
   window.rivenOverlay.onGradingRoll((payload) => onGradingRoll(payload));
+  window.rivenOverlay.onPlanProgress((progress) => onPlanProgress(progress));
   window.rivenOverlay.onBestAttributes((attrs) => renderBestAttributes(attrs));
   window.rivenOverlay.onSimilarListings((listings) => renderSimilarListings(listings));
   window.rivenOverlay.onSimilarAuctions((shown) => setShowAuctions(shown));

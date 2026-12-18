@@ -19,6 +19,8 @@ import type {
   WfmUserProfile,
 } from "./market.js";
 import type { DropRow, DropSearchMode, DropSearchResult } from "../../config/shared/dropTypes.js";
+import type { PlannerWeapon } from "../../config/shared/rivenOdds.js";
+import type { RivenPlannerEntry, RivenPlannerState } from "../../config/shared/rivenPlanState.js";
 import type { SpawnNode } from "../../config/shared/spawnNodeTypes.js";
 import type { SyndicateNames } from "../../config/shared/syndicateTypes.js";
 import type { SyndicateWikiData } from "../../config/shared/syndicateWikiTypes.js";
@@ -671,6 +673,30 @@ export interface IpcInvokeMap {
   gradeRivenContracts: {
     args: [contracts: RivenContractGradeRequest[]];
     return: RivenContractGradesResult;
+  };
+  getRivenPlannerWeapons: {
+    args: [];
+    return: string[];
+  };
+  getRivenPlannerWeapon: {
+    args: [weapon: string];
+    return: PlannerWeapon | null;
+  };
+  getRivenPlannerState: {
+    args: [];
+    return: RivenPlannerState;
+  };
+  saveRivenPlan: {
+    args: [entry: RivenPlannerEntry];
+    return: RivenPlannerState;
+  };
+  deleteRivenPlan: {
+    args: [weapon: string];
+    return: RivenPlannerState;
+  };
+  activateRivenPlan: {
+    args: [weapon: string | null, ding?: boolean];
+    return: RivenPlannerState;
   };
   createRivenAuction: {
     args: [payload: CreateRivenAuctionPayload];

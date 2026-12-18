@@ -243,6 +243,24 @@ export interface PreloadAPI {
   gradeRivenContracts: (
     contracts: IpcInvokeMap["gradeRivenContracts"]["args"][0],
   ) => Promise<IpcInvokeMap["gradeRivenContracts"]["return"]>;
+  getRivenPlannerWeapons: (
+    ...args: IpcInvokeMap["getRivenPlannerWeapons"]["args"]
+  ) => Promise<IpcInvokeMap["getRivenPlannerWeapons"]["return"]>;
+  getRivenPlannerWeapon: (
+    ...args: IpcInvokeMap["getRivenPlannerWeapon"]["args"]
+  ) => Promise<IpcInvokeMap["getRivenPlannerWeapon"]["return"]>;
+  getRivenPlannerState: (
+    ...args: IpcInvokeMap["getRivenPlannerState"]["args"]
+  ) => Promise<IpcInvokeMap["getRivenPlannerState"]["return"]>;
+  saveRivenPlan: (
+    ...args: IpcInvokeMap["saveRivenPlan"]["args"]
+  ) => Promise<IpcInvokeMap["saveRivenPlan"]["return"]>;
+  deleteRivenPlan: (
+    ...args: IpcInvokeMap["deleteRivenPlan"]["args"]
+  ) => Promise<IpcInvokeMap["deleteRivenPlan"]["return"]>;
+  activateRivenPlan: (
+    ...args: IpcInvokeMap["activateRivenPlan"]["args"]
+  ) => Promise<IpcInvokeMap["activateRivenPlan"]["return"]>;
   getArbiRuns: () => Promise<IpcInvokeMap["getArbiRuns"]["return"]>;
   refreshArbiRuns: () => Promise<IpcInvokeMap["refreshArbiRuns"]["return"]>;
   setArbiRunVitus: (

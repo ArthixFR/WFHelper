@@ -16,6 +16,7 @@ import {
   OVERLAY_INTERACTION_MODE,
   RIVEN_GRADING_INITIAL,
   RIVEN_GRADING_ROLL,
+  RIVEN_PLAN_PROGRESS,
   RIVEN_BEST_ATTRIBUTES,
   RIVEN_SIMILAR_LISTINGS,
   RIVEN_SET_SIMILAR_AUCTIONS,
@@ -76,6 +77,8 @@ contextBridge.exposeInMainWorld("rivenOverlay", {
     onRivenIpc(RIVEN_GRADING_INITIAL, (_event: unknown, grading: unknown) => cb(grading)),
   onGradingRoll: (cb: (grading: unknown) => void) =>
     onRivenIpc(RIVEN_GRADING_ROLL, (_event: unknown, grading: unknown) => cb(grading)),
+  onPlanProgress: (cb: (progress: unknown) => void) =>
+    onRivenIpc(RIVEN_PLAN_PROGRESS, (_event: unknown, progress: unknown) => cb(progress)),
   onBestAttributes: (cb: (attrs: unknown) => void) =>
     onRivenIpc(RIVEN_BEST_ATTRIBUTES, (_event: unknown, attrs: unknown) => cb(attrs)),
   onSimilarListings: (cb: (listings: unknown) => void) =>

@@ -16,6 +16,7 @@ import {
   syncUnfocusHide,
 } from "./overlay/zOrder";
 import * as rivenSession from "./overlay/rivenSession";
+import { planProgressFor, ringPlanProgress } from "./rivenPlannerIpc";
 import * as rivenScan from "./overlay/rivenScan";
 import {
   readFitsInWeapon,
@@ -60,6 +61,7 @@ import {
   RIVEN_OPEN_AUCTION,
   RIVEN_GRADING_INITIAL,
   RIVEN_GRADING_ROLL,
+  RIVEN_PLAN_PROGRESS,
   RIVEN_BEST_ATTRIBUTES,
   RIVEN_SIMILAR_LISTINGS,
   RIVEN_SIMILAR_AUCTIONS,
@@ -689,12 +691,24 @@ function gradedStatCount(stats: rivenScan.RivenStat[]): number | undefined {
   return count ? count.buffs + count.curses : undefined;
 }
 
+let _lastPlanSignature = "";
+
+/** Holds the new card against the active riven plan; rings once per distinct card. */
+function sendPlanProgress(graded: rivenGrading.RivenGradeResult | null): void {
+  const progress = graded ? planProgressFor(_rivenWeaponName, graded.stats) : null;
+  sendToRivenWindows(RIVEN_PLAN_PROGRESS, progress);
+  const signature = graded ? graded.stats.map((s) => `${s.name}:${s.grade}`).join("|") : "";
+  if (progress && signature !== _lastPlanSignature) ringPlanProgress(progress);
+  _lastPlanSignature = signature;
+}
+
 function sendRollGrades(left: rivenScan.RivenStat[], right: rivenScan.RivenStat[]): void {
   const leftGraded = tryGradeStats(left);
   const rightGraded = tryGradeStats(right);
   if (leftGraded || rightGraded) {
     sendToRivenWindows(RIVEN_GRADING_ROLL, { left: leftGraded, right: rightGraded });
   }
+  sendPlanProgress(rightGraded);
 }
 
 /** A card read short of 4 stats may still be mid-reveal: read it once more and
@@ -921,6 +935,7 @@ export function onRivenRollConfirmed(): void {
   if (!isRivenOverlayEnabled()) return;
   log.info("[OverlayRoute] onRivenRollConfirmed -> scheduling roll scan");
   rivenSession.onRollConfirmed(getRivenWindows());
+  sendToRivenWindows(RIVEN_PLAN_PROGRESS, null);
   triggerRollScan();
 }
 

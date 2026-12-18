@@ -142,6 +142,7 @@ const FRENCH_SAME_AS_ENGLISH = new Set([
   "rivens.detail.public",
   "rivens.detail.rollWeight.strong",
   "rivens.detail.wfmLink",
+  "rivens.planner.splice",
   "rivens.rerollCount",
   "rivens.sort.disposition",
   "rivens.stat.zoom",

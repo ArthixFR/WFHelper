@@ -11,9 +11,17 @@ import {
   rivenLabelParts,
 } from "../../ipc/overlay/rivenStatLocale";
 
+// The bundled name table, over DE's own string table for the rolls it lags behind on.
 function nameTable(locale: string): Record<string, string> {
-  const file = path.resolve(process.cwd(), "src", "data", "itemNames", `${locale}.json`);
-  return JSON.parse(fs.readFileSync(file, "utf-8")) as Record<string, string>;
+  const read = (...parts: string[]): Record<string, string> =>
+    JSON.parse(fs.readFileSync(path.resolve(process.cwd(), ...parts), "utf-8")) as Record<
+      string,
+      string
+    >;
+  return {
+    ...read("node_modules", "warframe-public-export-plus", `dict.${locale}.json`),
+    ...read("src", "data", "itemNames", `${locale}.json`),
+  };
 }
 
 function summary(stats: RivenStat[]): Array<[string, boolean, number | null]> {
@@ -80,6 +88,29 @@ describe("localized riven stat reads", () => {
       ["Multishot", true, 60.1],
       ["Weapon Recoil", true, 35.2],
     ]);
+  });
+
+  // Spliced traits come from DE's own string table, so every client language has them.
+  it("reads spliced traits on a Russian card", () => {
+    setGameLocale("ru");
+    const stats = parseRivenStats(
+      [
+        "+150,2% шанс крит. урона",
+        "+85,2% к урону по уязвимым местам",
+        "+90,1% коррозийного урона",
+      ].join("\n"),
+    );
+    expect(summary(stats)).toEqual([
+      ["Critical Chance", true, 150.2],
+      ["Weak Point Damage", true, 85.2],
+      ["Corrosive", true, 90.1],
+    ]);
+  });
+
+  it("reads a French spliced trait from DE's label", () => {
+    setGameLocale("fr");
+    const stats = parseRivenStats("+85,2% de Dégâts aux Points Faibles");
+    expect(summary(stats)).toEqual([["Weak Point Damage", true, 85.2]]);
   });
 
   it("reads what the Paddle model returns: no accents, a misread letter", () => {

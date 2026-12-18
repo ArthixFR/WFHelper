@@ -113,6 +113,7 @@ import * as snapshotCacheIpc from "./ipc/snapshotCacheIpc";
 import * as rankedHotsetIpc from "./ipc/rankedHotsetIpc";
 import * as statsIpc from "./ipc/statsIpc";
 import * as rivensIpc from "./ipc/rivensIpc";
+import * as rivenPlannerIpc from "./ipc/rivenPlannerIpc";
 import * as tradeNotificationIpc from "./ipc/tradeNotificationIpc";
 import * as notificationLogIpc from "./ipc/notificationLogIpc";
 import * as notificationChannelsIpc from "./ipc/notificationChannelsIpc";
@@ -538,6 +539,7 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
   rankedHotsetIpc.register();
   statsIpc.register();
   rivensIpc.register();
+  rivenPlannerIpc.register();
   tradeNotificationIpc.register();
   arbiIpc.register();
   profitTakerIpc.register();

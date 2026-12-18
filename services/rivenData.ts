@@ -476,6 +476,19 @@ export function resolveRivenType(weaponName: string): string | null {
   return RIVEN_MODS_BY_HOLSTER[holster] || null;
 }
 
+/** What the riven planner reads about one weapon, or null when it takes no riven. */
+export function getRivenWeaponFacts(weaponName: string): {
+  uniqueName: string;
+  rivenTypeKey: string;
+  compatibilityTags: readonly string[];
+} | null {
+  ensureBuilt();
+  const info = _weaponByNameLc.get(weaponName.toLowerCase());
+  const rivenTypeKey = resolveRivenType(weaponName);
+  if (!info || !rivenTypeKey) return null;
+  return { uniqueName: info.uniqueName, rivenTypeKey, compatibilityTags: info.compatibilityTags };
+}
+
 /** Returns the upgrade entries for a riven mod type. */
 function getRivenTypeEntries(rivenTypeKey: string): UpgradeEntry[] {
   ensureBuilt();

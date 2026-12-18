@@ -163,7 +163,7 @@ function describeChallengeGroup(challengeType: string): string {
   return template.replace(/\s*\{n\}\s*/g, " ").trim();
 }
 
-function getRivenTypeLabel(itemType: string): string {
+export function getRivenTypeLabel(itemType: string): string {
   for (const [key, label] of Object.entries(RIVEN_TYPE_LABELS)) {
     if (itemType.includes(key)) return label;
   }

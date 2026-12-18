@@ -110,6 +110,19 @@ export function readPepDict(locale: string): Readonly<Record<string, string>> | 
   return dict ? (dict as Record<string, string>) : undefined;
 }
 
+/** Only `keys` of one language's string table; a table nobody cached is dropped after. */
+export function pickPepDictKeys(locale: string, keys: Iterable<string>): Record<string, string> {
+  if (!PEP_LOCALE.test(locale)) return {};
+  const dict = asRecord(readPepFile(`dict.${locale}.json`, false));
+  const out: Record<string, string> = {};
+  if (!dict) return out;
+  for (const key of keys) {
+    const value = dict[key];
+    if (typeof value === "string") out[key] = value;
+  }
+  return out;
+}
+
 /** Every Export table name, in the order the package entry loads them. */
 export function listPepExports(): string[] {
   return fs

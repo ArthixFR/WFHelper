@@ -3,7 +3,8 @@
 // names the parser knows before it runs; every repair downstream stays English.
 
 import { foldDiacritics } from "../../config/shared/textNormalize";
-import { getGameLocale, localizeName } from "../../services/gameLocale";
+import { getGameLocale } from "../../services/gameLocale";
+import { rivenLabelTemplate } from "../../services/rivenLabels";
 import { levenshteinDistance } from "../../services/rewardScannerUtils";
 
 const UPGRADES = "/Lotus/Language/Upgrades/";
@@ -48,37 +49,33 @@ export const RIVEN_STAT_LABEL_TAGS: ReadonlyArray<readonly [english: string, loc
     ["Initial Combo", `${UPGRADES}ComboInitialBonusModDesc`],
     ["Chance to Gain Combo Count", `${UPGRADES}ComboPointsMissOnHitMod`],
     ["Additional Combo Count Chance", `${UPGRADES}MeleeComboGainExtraChance`],
-    // Two Update 44 rolls reuse an older mod's label; the others are written by hand below.
+    // Update 44 rolls and spliced traits. Ammo Efficiency first reused a Viper mod's label.
     ["Ammo Efficiency", "/Lotus/Language/Mods/ViperUnlimitedAmmo_desc"],
+    ["Ammo Efficiency", `${UPGRADES}RadiationAmmoEfficiencyPistolModDesc`],
     ["Melee Damage on Heavy Attack", `${UPGRADES}MeleeDamageBuffOnHeavyDesc`],
+    ["Status Damage", `${UPGRADES}WeaponStatusDamage`],
+    ["Corrosive", `${UPGRADES}WeaponCorrosiveDamage`],
+    ["Radiation", `${UPGRADES}WeaponRadiationDamage`],
+    ["Magnetic", `${UPGRADES}WeaponMagneticDamage`],
+    ["Viral", `${UPGRADES}WeaponViralDamage`],
+    ["Blast", `${UPGRADES}WeaponExplosionDamage`],
+    ["Gas", `${UPGRADES}WeaponGasDamage`],
+    ["Damage to Orokin", `${UPGRADES}WeaponFactionDamageCorruptedDesc`],
+    ["Damage to Techrot", `${UPGRADES}WeaponFactionDamageTechrotDesc`],
+    ["Damage to Scaldra", `${UPGRADES}WeaponFactionDamageScaldraDesc`],
+    ["Parry Angle", `${UPGRADES}ParryAngleNoPercentModDesc`],
+    ["Heavy Attack Wind Up Speed", `${UPGRADES}WeaponHeavyChargeSpeed`],
+    ["Weak Point Damage", `${UPGRADES}WeaponWeakpointDamage`],
+    ["Weak Point Critical Chance", `${UPGRADES}WeaponWeakpointCriticalChance`],
+    ["Magazine Reloaded/s when Holstered", `${UPGRADES}WeaponHolsteredAutoReloadRate`],
+    ["Slam Attack Damage", `${UPGRADES}WeaponMeleeSlamDmgBonusModDesc`],
   ]);
 
-/** Update 44 rolls and spliced traits have no localized label in DE's public
- *  export, so they are written by hand, per game language. The French ones are
- *  the labels a French client prints on its riven cards. */
-const SPLICED_STAT_LABELS: Readonly<
+/** A card may print an element's own name instead of its riven label. */
+const LABEL_ALIASES: Readonly<
   Record<string, ReadonlyArray<readonly [english: string, label: string]>>
 > = Object.freeze({
-  fr: [
-    ["Status Damage", "de Dégâts d'Effet de Statut"],
-    ["Corrosive", "Corrosif"],
-    ["Radiation", "Radiations"],
-    ["Magnetic", "Magnétique"],
-    ["Viral", "Viral"],
-    ["Blast", "Explosif"],
-    // The element's own name, should a card print it.
-    ["Blast", "Explosion"],
-    ["Gas", "Gaz"],
-    ["Damage to Orokin", "points de Dégâts aux Orokins"],
-    ["Damage to Techrot", "points de Dégâts aux Techrots"],
-    ["Damage to Scaldra", "points de Dégâts aux Scaldras"],
-    ["Parry Angle", "Angle de Parade"],
-    ["Heavy Attack Wind Up Speed", "de Vitesse d'Élan d'Attaque Lourde"],
-    ["Weak Point Damage", "de Dégâts aux Points Faibles"],
-    ["Weak Point Critical Chance", "de Chances de Critique sur Points Faibles"],
-    ["Magazine Reloaded/s when Holstered", "du Chargeur Rechargé/s lorsque Rengainé"],
-    ["Slam Attack Damage", "de Dégâts de Frappe au Sol"],
-  ],
+  fr: [["Blast", "Explosion"]],
 });
 
 /** The bracketed qualifiers two labels carry, worded as the parser strips them. */
@@ -144,7 +141,7 @@ function buildPhraseTable(): PhraseTable | null {
 
   for (const [english, tag] of RIVEN_STAT_LABEL_TAGS) {
     // Missing means the client prints the English label; the parser reads it as is.
-    const template = localizeName(tag, "");
+    const template = rivenLabelTemplate(tag);
     if (!template) continue;
     const { main, qualifier } = rivenLabelParts(template);
     const tokens = tokensOf(main);
@@ -156,7 +153,7 @@ function buildPhraseTable(): PhraseTable | null {
     const englishQualifier = RIVEN_STAT_QUALIFIERS[tag];
     if (qualifier && englishQualifier) add(tokensOf(qualifier), englishQualifier, true);
   }
-  for (const [english, label] of SPLICED_STAT_LABELS[getGameLocale()] ?? []) {
+  for (const [english, label] of LABEL_ALIASES[getGameLocale()] ?? []) {
     const tokens = tokensOf(label);
     add(tokens, english);
     let core = tokens;
@@ -169,12 +166,7 @@ function buildPhraseTable(): PhraseTable | null {
   const alternatives = phrases.map(
     (phrase) => `(${phrase.tokens.map(escapeRegExp).join(WORD_GAP)})`,
   );
-  const english = [
-    ...new Set([
-      ...RIVEN_STAT_LABEL_TAGS.map(([label]) => label),
-      ...Object.values(SPLICED_STAT_LABELS).flatMap((labels) => labels.map(([label]) => label)),
-    ]),
-  ];
+  const english = [...new Set([...RIVEN_STAT_LABEL_TAGS.map(([label]) => label)])];
   return {
     phrases,
     pattern: new RegExp(

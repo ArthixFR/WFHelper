@@ -135,6 +135,13 @@ export const RIVENS_GRADE_CONTRACTS = "grade-riven-contracts";
 export const RIVENS_CREATE_AUCTION = "create-riven-auction";
 export const RIVENS_UPDATE_AUCTION = "update-riven-auction";
 export const RIVENS_DELETE_AUCTION = "delete-riven-auction";
+export const RIVEN_PLANNER_WEAPONS = "riven-planner:weapons";
+export const RIVEN_PLANNER_WEAPON = "riven-planner:weapon";
+export const RIVEN_PLANNER_STATE = "riven-planner:state";
+export const RIVEN_PLANNER_SAVE = "riven-planner:save";
+export const RIVEN_PLANNER_DELETE = "riven-planner:delete";
+export const RIVEN_PLANNER_ACTIVATE = "riven-planner:activate";
+export const RIVEN_PLAN_PROGRESS = "riven-plan-progress";
 
 export const OVERLAY_GET_SETTINGS = "overlay:get-settings";
 export const OVERLAY_SET_SETTINGS = "overlay:set-settings";
