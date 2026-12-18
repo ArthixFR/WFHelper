@@ -49,8 +49,7 @@ export const RIVEN_STAT_LABEL_TAGS: ReadonlyArray<readonly [english: string, loc
     ["Initial Combo", `${UPGRADES}ComboInitialBonusModDesc`],
     ["Chance to Gain Combo Count", `${UPGRADES}ComboPointsMissOnHitMod`],
     ["Additional Combo Count Chance", `${UPGRADES}MeleeComboGainExtraChance`],
-    // Update 44 rolls and spliced traits. Ammo Efficiency first reused a Viper mod's label.
-    ["Ammo Efficiency", "/Lotus/Language/Mods/ViperUnlimitedAmmo_desc"],
+    // Update 44 rolls and spliced traits.
     ["Ammo Efficiency", `${UPGRADES}RadiationAmmoEfficiencyPistolModDesc`],
     ["Melee Damage on Heavy Attack", `${UPGRADES}MeleeDamageBuffOnHeavyDesc`],
     ["Status Damage", `${UPGRADES}WeaponStatusDamage`],
