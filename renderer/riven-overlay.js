@@ -1,5 +1,6 @@
 import { canonicalRivenStatName, formatRivenListingStatValue } from "./riven-similarity.js";
 import { localizeRivenStatName } from "./riven-stat-labels.js";
+import { planIconElement } from "./riven-plan-icons.js";
 
 const _side = new URLSearchParams(window.location.search).get("side") || "left";
 const _isLeft = _side === "left";
@@ -90,6 +91,7 @@ function rollBarColor(rollFloat, isCurse) {
 function buildStatRow(stat) {
   const row = document.createElement("div");
   row.className = "stat-row" + (stat.positive ? " stat-positive" : " stat-negative");
+  row.setAttribute("data-stat-name", stat.name || "");
 
   // Colored quality dot
   var dot = document.createElement("span");
@@ -177,6 +179,7 @@ function renderStats(stats) {
   for (const stat of _renderedStats) {
     list.appendChild(buildStatRow(stat));
   }
+  markPlanRows();
   container.classList.remove("is-hidden");
 
   _currentStats = statsToMatchable(_renderedStats);
@@ -248,6 +251,7 @@ function applyGradingToStats(gradingResult) {
   for (const stat of stats) {
     list.appendChild(buildStatRow(stat));
   }
+  markPlanRows();
   container.classList.remove("is-hidden");
 
   // Update tracked stats for best-attribute matching
@@ -255,22 +259,113 @@ function applyGradingToStats(gradingResult) {
   refreshBestAttributeHighlights();
 }
 
-function planProgressKey(progress) {
-  if (!progress) return null;
-  if (progress.target) return "overlay.riven.planTarget";
-  if (progress.spliceReady) return "overlay.riven.planSplice";
-  if (progress.lockReady) return "overlay.riven.planLock";
+/** What to do with this card, naming the stats involved. */
+function planHeadline(progress) {
+  const name = (stat) => localizeRivenStatName(stat, t);
+  if (progress.target) return t("overlay.riven.planTarget");
+  if (progress.spliceReady && progress.spliceStats) {
+    return t("overlay.riven.planSplice", {
+      first: name(progress.spliceStats[0]),
+      second: name(progress.spliceStats[1]),
+    });
+  }
+  if (progress.lockReady && progress.lockStat) {
+    return t("overlay.riven.planLock", { stat: name(progress.lockStat) });
+  }
   return null;
 }
 
-/** The new-roll panel says when its card meets, or advances, the active plan. */
+function planGoalText(progress) {
+  const goal = progress.goal;
+  if (!goal) return null;
+  let what;
+  if (goal.kind === "layout") what = t("overlay.riven.planGoal.layout");
+  else if (goal.kind === "splice") what = t("overlay.riven.planGoal.splice");
+  else if (goal.kind === "lock" && progress.lockStat) {
+    what = t("overlay.riven.planGoal.lock", {
+      stat: localizeRivenStatName(progress.lockStat, t),
+    });
+  } else what = t("overlay.riven.planGoal.final");
+  const params = { goal: what, odds: oneIn(goal.chance) };
+  return goal.then ? t("overlay.riven.planThen", params) : t("overlay.riven.planGoal", params);
+}
+
+/** "1 in N" for a per-cycle chance, with a decimal while N is small. */
+function oneIn(chance) {
+  if (!(chance > 0)) return "\u221E";
+  const n = 1 / chance;
+  return n.toLocaleString(undefined, { maximumFractionDigits: n < 10 ? 1 : 0 });
+}
+
+function planStatusText(progress) {
+  const parts = [
+    t("overlay.riven.planMatched", { matched: progress.matched, slots: progress.slots }),
+    t(progress.layoutOk ? "overlay.riven.planLayoutOk" : "overlay.riven.planLayoutWrong"),
+  ];
+  return parts.join(" \u00B7 ");
+}
+
+const PLAN_MARK_KEYS = {
+  wanted: "overlay.riven.markWanted",
+  toLock: "overlay.riven.markToLock",
+  locked: "overlay.riven.markLocked",
+  splice: "overlay.riven.markSplice",
+};
+
+/** The plan's mark for one stat of the card: the lock first, then a splice ingredient. */
+function planMarkFor(stat, progress) {
+  if (!stat) return null;
+  if (!progress) return null;
+  if (stat === progress.lockStat && progress.lockHeld) return "locked";
+  if (stat === progress.lockStat && progress.lockReady) return "toLock";
+  if (progress.spliceStats && progress.spliceStats.includes(stat)) return "splice";
+  if ((progress.matchedStats || []).includes(stat)) return "wanted";
+  return null;
+}
+
+/** Puts the plan's icon, or a held lock's, in front of each stat name it concerns. */
+function markPlanRows() {
+  const progress = _isLeft ? null : _planProgress;
+  for (const row of document.querySelectorAll("#stats-list .stat-row")) {
+    const name = row.querySelector(".stat-name");
+    if (!name) continue;
+    const old = name.querySelector(".plan-mark");
+    if (old) old.remove();
+    const mark = planMarkFor(row.getAttribute("data-stat-name"), progress);
+    row.setAttribute("data-plan-mark", mark || "");
+    if (!mark) continue;
+    const icon = document.createElement("span");
+    icon.className = "plan-mark plan-mark-" + mark;
+    icon.title = t(PLAN_MARK_KEYS[mark]);
+    icon.appendChild(planIconElement(mark));
+    name.prepend(icon);
+  }
+}
+
+/** The new-roll panel holds its card against the plan the app follows. */
 function renderPlanProgress() {
   const box = el("plan-progress");
   if (!box) return;
-  const key = _isLeft ? null : planProgressKey(_planProgress);
-  box.classList.toggle("is-hidden", !key);
-  box.classList.toggle("is-target", Boolean(_planProgress && _planProgress.target));
-  box.textContent = key ? t(key) : "";
+  const progress = _isLeft ? null : _planProgress;
+  const headline = progress ? planHeadline(progress) : null;
+  box.classList.toggle("is-hidden", !progress);
+  box.classList.toggle("is-target", Boolean(progress && progress.target));
+  box.classList.toggle("is-ready", Boolean(headline));
+  box.textContent = "";
+  markPlanRows();
+  if (!progress) return;
+  const lines = [
+    ["plan-headline", headline],
+    ["plan-status", planStatusText(progress)],
+    ["plan-next", planGoalText(progress)],
+  ];
+  for (const [className, text] of lines) {
+    if (!text) continue;
+    const line = document.createElement("div");
+    line.className = className;
+    line.textContent = text;
+    box.appendChild(line);
+  }
 }
 
 function onPlanProgress(progress) {

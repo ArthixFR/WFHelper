@@ -6,6 +6,7 @@
   import ThemedInput from "./ThemedInput.svelte";
   import ThemedPanel from "./ThemedPanel.svelte";
   import SegmentedControl from "./SegmentedControl.svelte";
+  import { PLAN_ICONS } from "../../renderer/riven-plan-icons.js";
   import {
     RIVEN_GRADES,
     RIVEN_LAYOUTS,
@@ -32,6 +33,13 @@
   const SAVE_DELAY_MS = 300;
   const NEGATIVE_SLOT = 3;
   const SIDES = ["positive", "negative"] as const;
+  /** The marks the riven overlay puts on a rolled card, as the legend shows them. */
+  const OVERLAY_MARKS = [
+    { kind: "wanted", key: "overlay.riven.markWanted", color: "text-accent-bright" },
+    { kind: "toLock", key: "overlay.riven.markToLock", color: "text-warning" },
+    { kind: "locked", key: "overlay.riven.markLocked", color: "text-success" },
+    { kind: "splice", key: "overlay.riven.markSplice", color: "text-accent-bright" },
+  ] as const;
   const SELECT_CLASS =
     "h-6 leading-none cursor-pointer rounded-[var(--radius-md)] border border-[color:var(--ui-control-border)] bg-bg-surface px-1.5 py-0 text-xs text-text-primary [&_option]:bg-bg-surface [&_option]:text-text-primary";
 
@@ -574,6 +582,28 @@
           />
           <span>{$tr("rivens.planner.ding")}</span>
         </label>
+        <div
+          class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted"
+          data-riven-planner-legend
+        >
+          <span>{$tr("rivens.planner.legend")}</span>
+          {#each OVERLAY_MARKS as mark (mark.kind)}
+            <span class="inline-flex items-center gap-1">
+              <svg class="w-3 h-3 {mark.color}" viewBox="0 0 16 16" aria-hidden="true">
+                {#each PLAN_ICONS[mark.kind] as part, index (index)}
+                  <path
+                    d={part.d}
+                    fill={part.fill ? "currentColor" : "none"}
+                    stroke={part.fill ? "none" : "currentColor"}
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  />
+                {/each}
+              </svg>
+              {$tr(mark.key)}
+            </span>
+          {/each}
+        </div>
       </div>
     {/if}
   </div>

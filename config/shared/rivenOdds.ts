@@ -852,10 +852,41 @@ interface ReadRoll {
 export interface RollProgress {
   /** The card is the whole target. */
   target: boolean;
+  /** The card has the target's number of positives and negative. */
+  layoutOk: boolean;
+  /** Target slots the card fills (any order), out of `slots`. */
+  matched: number;
+  slots: number;
+  /** The card traits filling those slots. */
+  matchedTags: string[];
+  /** The trait the plan locks, whether or not the card has it. */
+  lockTag: string | null;
+  /** The ingredient pair on the card, when `spliceReady`. */
+  spliceTags: [string, string] | null;
   /** The lock's trait sits on the card at its grade, in the target layout. */
   lockReady: boolean;
   /** Two ingredients of the planned splice sit together, one at the grade. */
   spliceReady: boolean;
+}
+
+/** The card positives filling the most target slots, each positive in one slot. */
+function slotsFilled(tags: readonly string[], slots: readonly (readonly string[])[]): string[] {
+  const owner = new Array<number>(slots.length).fill(-1);
+  const accepts = (s: number, tag: string): boolean =>
+    slots[s].length === 0 || slots[s].includes(tag);
+  const claim = (i: number, seen: boolean[]): boolean => {
+    for (let s = 0; s < slots.length; s++) {
+      if (seen[s] || !accepts(s, tags[i])) continue;
+      seen[s] = true;
+      if (owner[s] < 0 || claim(owner[s], seen)) {
+        owner[s] = i;
+        return true;
+      }
+    }
+    return false;
+  };
+  for (let i = 0; i < tags.length; i++) claim(i, new Array<boolean>(slots.length).fill(false));
+  return owner.filter((i) => i >= 0).map((i) => tags[i]);
 }
 
 /** Can each card positive take a distinct slot that accepts it? */
@@ -877,13 +908,31 @@ function fillsSlots(tags: readonly string[], slots: readonly (readonly string[])
 
 export function rollProgress(weapon: PlannerWeapon, plan: RivenPlan, roll: ReadRoll): RollProgress {
   const shape = shapeOf(plan, weapon);
-  const none: RollProgress = { target: false, lockReady: false, spliceReady: false };
+  const none: RollProgress = {
+    target: false,
+    layoutOk: false,
+    matched: 0,
+    slots: 0,
+    matchedTags: [],
+    lockTag: null,
+    spliceTags: null,
+    lockReady: false,
+    spliceReady: false,
+  };
   if (typeof shape === "string") return none;
   const inLayout =
     roll.positives.length === shape.positives && Boolean(roll.negative) === shape.negative;
   const grades = new Map<string, string | null>();
   for (const t of roll.positives) grades.set(t.tag, t.grade);
   const tags = roll.positives.map((t) => t.tag);
+  const negativeFits = Boolean(
+    shape.negative &&
+    roll.negative &&
+    (plan.negatives.length === 0 || plan.negatives.includes(roll.negative.tag)),
+  );
+  const matchedTags = slotsFilled(tags, plan.positives);
+  if (negativeFits && roll.negative) matchedTags.push(roll.negative.tag);
+  const slots = shape.positives + (shape.negative ? 1 : 0);
 
   let lockReady = false;
   if (shape.lockTag && inLayout) {
@@ -897,19 +946,21 @@ export function rollProgress(weapon: PlannerWeapon, plan: RivenPlan, roll: ReadR
     lockReady = hit !== undefined && gradeAtLeast(hit, plan.lock?.grade ?? null);
   }
 
-  let spliceReady = false;
+  let spliceTags: [string, string] | null = null;
   const splice = shape.splice ? weapon.splices.find((s) => s.tag === shape.splice) : null;
   if (splice && inLayout && !tags.includes(splice.tag)) {
     const on = new Map<string, string | null>(grades);
     // A splice keeps the stronger roll: a harsh negative is a good ingredient.
     if (roll.negative) on.set(roll.negative.tag, mirrorGrade(roll.negative.grade));
-    spliceReady = splice.recipes.some(
+    const pair = splice.recipes.find(
       ([a, b]) =>
         on.has(a) &&
         on.has(b) &&
         (gradeAtLeast(on.get(a), plan.spliceGrade) || gradeAtLeast(on.get(b), plan.spliceGrade)),
     );
+    spliceTags = pair ? [pair[0], pair[1]] : null;
   }
+  const spliceReady = spliceTags !== null;
 
   let target = inLayout && fillsSlots(tags, plan.positives);
   if (target && shape.negative && plan.negatives.length > 0) {
@@ -920,5 +971,47 @@ export function rollProgress(weapon: PlannerWeapon, plan: RivenPlan, roll: ReadR
     const g = shape.lockNegative ? roll.negative?.grade : grades.get(shape.lockTag);
     target = gradeAtLeast(g, plan.lock.grade);
   }
-  return { target, lockReady, spliceReady };
+  return {
+    target,
+    layoutOk: inLayout,
+    matched: matchedTags.length,
+    slots,
+    matchedTags,
+    lockTag: shape.lockTag,
+    spliceTags,
+    lockReady,
+    spliceReady,
+  };
+}
+
+/** What the player hunts next. `then` marks a goal that starts once they act on
+ *  this card (lock its trait, splice its pair); otherwise it is still the hunt.
+ *  `lockHeld`: the lock already sits on the card the player rolled from. */
+export function nextGoal(
+  weapon: PlannerWeapon,
+  plan: RivenPlan,
+  result: PlanResult,
+  roll: ReadRoll,
+  progress: RollProgress,
+  lockHeld = false,
+): { stage: StageResult; then: boolean } | null {
+  const shape = shapeOf(plan, weapon);
+  if (typeof shape === "string" || !result.ok || progress.target) return null;
+  const stage = (kind: StageKind): StageResult | null =>
+    result.stages.find((s) => s.kind === kind) ?? null;
+  const hunt = (kind: StageKind) => {
+    const found = (!progress.layoutOk && stage("layout")) || stage(kind);
+    return found ? { stage: found, then: false } : null;
+  };
+  const after = (kind: StageKind) => {
+    const found = stage(kind) ?? stage("final");
+    return found ? { stage: found, then: true } : null;
+  };
+  const lockPending = Boolean(shape.lockTag && !shape.lockVintage && !lockHeld);
+  if (shape.splice && !roll.positives.some((t) => t.tag === shape.splice)) {
+    return progress.spliceReady ? after(lockPending ? "lock" : "final") : hunt("splice");
+  }
+  // A locked trait sits on every later card, so a card without it at its grade is still hunting.
+  if (lockPending && !progress.lockReady) return hunt("lock");
+  return lockPending ? after("final") : hunt("final");
 }

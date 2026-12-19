@@ -5,6 +5,7 @@ import {
   choose,
   evaluatePlan,
   gradeChance,
+  nextGoal,
   rollProgress,
   type PlannerTrait,
   type PlannerWeapon,
@@ -206,6 +207,133 @@ describe("rollProgress", () => {
     // A harsh curse grades low but rolled high, and the splice keeps that roll.
     expect(rollProgress(w, p, card("C-")).spliceReady).toBe(true);
     expect(rollProgress(w, p, card("S")).spliceReady).toBe(false);
+  });
+});
+
+describe("roll status for the overlay", () => {
+  const w = weapon(TEN.map((t) => trait(t, "allowed", "allowed")));
+  const p = plan({
+    layout: "3p1n",
+    positives: [["a"], ["b"], ["c"]],
+    negatives: ["d"],
+    lock: { slot: 0, grade: "A" },
+  });
+  const result = evaluatePlan(w, p);
+  const card = (positives: Array<[string, string]>, negative: string | null) => ({
+    positives: positives.map(([tag, grade]) => ({ tag, grade })),
+    negative: negative ? { tag: negative, grade: "B" } : null,
+  });
+
+  it("counts the target stats a card holds and checks its layout", () => {
+    const roll = card(
+      [
+        ["b", "B"],
+        ["e", "B"],
+        ["a", "C"],
+      ],
+      "d",
+    );
+    const progress = rollProgress(w, p, roll);
+    expect(progress).toMatchObject({ layoutOk: true, matched: 3, slots: 4, target: false });
+    const short = rollProgress(
+      w,
+      p,
+      card(
+        [
+          ["b", "B"],
+          ["e", "B"],
+        ],
+        null,
+      ),
+    );
+    expect(short).toMatchObject({ layoutOk: false, matched: 1, slots: 4 });
+  });
+
+  it("points at the layout, then the lock, then the whole target", () => {
+    const goalOf = (roll: ReturnType<typeof card>, held = false) => {
+      const goal = nextGoal(w, p, result, roll, rollProgress(w, p, roll), held);
+      return goal && `${goal.stage.kind}${goal.then ? " then" : ""}`;
+    };
+    expect(
+      goalOf(
+        card(
+          [
+            ["a", "S"],
+            ["e", "B"],
+          ],
+          null,
+        ),
+      ),
+    ).toBe("layout");
+    // Right layout, but the lock's stat is missing or below its grade.
+    expect(
+      goalOf(
+        card(
+          [
+            ["b", "B"],
+            ["e", "B"],
+            ["f", "B"],
+          ],
+          "d",
+        ),
+      ),
+    ).toBe("lock");
+    expect(
+      goalOf(
+        card(
+          [
+            ["a", "C"],
+            ["e", "B"],
+            ["f", "B"],
+          ],
+          "d",
+        ),
+      ),
+    ).toBe("lock");
+    // Lock it, then hunt the rest; once it is held every card carries it.
+    expect(
+      goalOf(
+        card(
+          [
+            ["a", "A+"],
+            ["e", "B"],
+            ["f", "B"],
+          ],
+          "d",
+        ),
+      ),
+    ).toBe("final then");
+    expect(
+      goalOf(
+        card(
+          [
+            ["a", "A+"],
+            ["e", "B"],
+            ["f", "B"],
+          ],
+          "d",
+        ),
+        true,
+      ),
+    ).toBe("final");
+  });
+
+  it("names the stats that fill the target and the lock's trait", () => {
+    const progress = rollProgress(
+      w,
+      p,
+      card(
+        [
+          ["b", "B"],
+          ["e", "B"],
+          ["a", "C"],
+        ],
+        "d",
+      ),
+    );
+    expect([...progress.matchedTags].sort()).toEqual(["a", "b", "d"]);
+    expect(progress.lockTag).toBe("a");
+    expect(progress.spliceTags).toBeNull();
   });
 });
 

@@ -11,7 +11,13 @@ import {
 } from "../services/rivenPlanStore";
 import { getNotificationSound } from "../services/notificationSound";
 import { normalizeNotificationVolume } from "../config/shared/notificationSound";
-import { rollProgress, type ReadTrait, type RollProgress } from "../config/shared/rivenOdds";
+import {
+  evaluatePlan,
+  nextGoal,
+  rollProgress,
+  type ReadTrait,
+  type RollProgress,
+} from "../config/shared/rivenOdds";
 import { applyOverrides, sanitizePlannerEntry } from "../config/shared/rivenPlanState";
 import {
   NOTIFICATION_SOUND_PLAY,
@@ -42,6 +48,34 @@ interface PlanCardStat {
 
 interface RivenPlanProgress extends RollProgress {
   weapon: string;
+  /** English card labels, which the overlay translates itself. */
+  matchedStats: string[];
+  lockStat: string | null;
+  /** The lock already sits on the card the player rolled from. */
+  lockHeld: boolean;
+  spliceStats: [string, string] | null;
+  /** What the player hunts next and its odds per cycle; `then` once they act on this card. */
+  goal: { kind: string; then: boolean; chance: number; rolls: number } | null;
+}
+
+interface ReadCard {
+  roll: { positives: ReadTrait[]; negative: ReadTrait | null };
+  /** Tag to the English label the card printed. */
+  labels: Map<string, string>;
+}
+
+function readCard(rivenTypeKey: string, stats: readonly PlanCardStat[]): ReadCard | null {
+  const positives: ReadTrait[] = [];
+  let negative: ReadTrait | null = null;
+  const labels = new Map<string, string>();
+  for (const stat of stats) {
+    const tag = cardTag(rivenTypeKey, stat.name);
+    if (!tag) return null;
+    labels.set(tag, stat.name);
+    if (stat.positive) positives.push({ tag, grade: stat.grade });
+    else negative = { tag, grade: stat.grade };
+  }
+  return { roll: { positives, negative }, labels };
 }
 
 /** Turns an English card label into the tag the weapon's pool uses. */
@@ -51,10 +85,12 @@ function cardTag(rivenTypeKey: string, name: string): string | null {
   return rivenData.findUpgradeEntry(rivenTypeKey, tag)?.tag ?? tag;
 }
 
-/** How a freshly rolled card stands against the active plan, when it is for this weapon. */
+/** How a freshly rolled card stands against the active plan, when it is for this weapon.
+ *  `held` names the stats a lock carried over from the card it was rolled from. */
 export function planProgressFor(
   weaponName: string,
   stats: readonly PlanCardStat[],
+  held: readonly string[] = [],
 ): RivenPlanProgress | null {
   const state = getPlannerState();
   const entry = state.follow && state.active ? state.entries[state.active] : null;
@@ -64,19 +100,44 @@ export function planProgressFor(
   const facts = rivenData.getRivenWeaponFacts(entry.weapon);
   const built = buildPlannerWeapon(entry.weapon);
   if (!facts || !built) return null;
-  const positives: ReadTrait[] = [];
-  let negative: ReadTrait | null = null;
-  for (const stat of stats) {
-    const tag = cardTag(facts.rivenTypeKey, stat.name);
-    if (!tag) return null;
-    if (stat.positive) positives.push({ tag, grade: stat.grade });
-    else negative = { tag, grade: stat.grade };
-  }
-  const progress = rollProgress(applyOverrides(built, entry.overrides), entry.plan, {
-    positives,
-    negative,
-  });
-  return { weapon: entry.weapon, ...progress };
+  const card = readCard(facts.rivenTypeKey, stats);
+  if (!card) return null;
+  const weapon = applyOverrides(built, entry.overrides);
+  const progress = rollProgress(weapon, entry.plan, card.roll);
+  const lockLabel = progress.lockTag ? card.labels.get(progress.lockTag) : undefined;
+  const lockHeld = lockLabel !== undefined && held.includes(lockLabel);
+  if (lockHeld) progress.lockReady = false;
+  const found = nextGoal(
+    weapon,
+    entry.plan,
+    evaluatePlan(weapon, entry.plan),
+    card.roll,
+    progress,
+    lockHeld,
+  );
+  // The bleaker end of an uncertain pool, so the overlay never promises too much.
+  const goal = found
+    ? {
+        kind: found.stage.kind,
+        then: found.then,
+        chance: found.stage.chance.min,
+        rolls: found.stage.rolls.max,
+      }
+    : null;
+  const melee = built.rivenType === "Melee" || built.rivenType === "Zaw";
+  const label = (tag: string): string =>
+    card.labels.get(tag) ?? rivenData.getStatDisplayName(tag, melee);
+  return {
+    weapon: entry.weapon,
+    ...progress,
+    matchedStats: progress.matchedTags.map(label),
+    lockStat: progress.lockTag ? label(progress.lockTag) : null,
+    lockHeld,
+    spliceStats: progress.spliceTags
+      ? [label(progress.spliceTags[0]), label(progress.spliceTags[1])]
+      : null,
+    goal,
+  };
 }
 
 /** Rings the app's notification sound for a card that advances the plan. */

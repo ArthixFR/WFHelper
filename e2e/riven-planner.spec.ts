@@ -7,6 +7,7 @@ import {
   evaluateInMain,
   launchElectronTestHarness,
   openView,
+  overlayWindow,
   type ElectronTestHarness,
 } from "./electronTestHarness";
 
@@ -81,5 +82,94 @@ test.describe("riven roll planner", () => {
       .toBeNull();
     const after = await page.evaluate(() => window.api.getRivenPlannerState());
     expect(after.entries.Soma).toBeUndefined();
+  });
+
+  test("the new-roll panel shows the plan status and each stat's range", async () => {
+    const app = harness!.app;
+    await evaluateInMain(app, async ({ app: electronApp }) => {
+      const moduleApi = process.getBuiltinModule("module") as {
+        createRequire: (filename: string) => (id: string) => Record<string, unknown>;
+      };
+      const load = moduleApi.createRequire(`${electronApp.getAppPath()}/.electron-build/main.js`);
+      (load("./ipc/rivenOverlayIpc.js").onRivenSessionOpen as () => void)();
+    });
+    const right = await overlayWindow(harness!, "side=right");
+    await expect(right.locator("#panel-label")).toHaveText("New roll", { timeout: 30_000 });
+
+    await evaluateInMain(app, ({ BrowserWindow }) => {
+      const stats = [
+        { name: "Critical Chance", value: 150, positive: true, grade: "B", rollFloat: 0.5 },
+        { name: "Multishot", value: 88.4, positive: true, grade: "A", rollFloat: 0.8 },
+        { name: "Fire Rate", value: 60.1, positive: true, grade: "C", rollFloat: 0.2 },
+        { name: "Zoom", value: 40.2, positive: false, grade: "B", rollFloat: 0.5 },
+      ];
+      const progress = {
+        weapon: "Soma",
+        target: false,
+        layoutOk: true,
+        matched: 2,
+        slots: 4,
+        matchedTags: ["WeaponCritChanceMod", "WeaponZoomFovMod"],
+        matchedStats: ["Critical Chance", "Zoom"],
+        lockTag: "WeaponCritChanceMod",
+        lockStat: "Critical Chance",
+        lockHeld: false,
+        lockReady: true,
+        spliceTags: null,
+        spliceStats: null,
+        spliceReady: false,
+        goal: { kind: "final", then: true, chance: 1 / 190, rolls: 190 },
+      };
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.webContents.getURL().includes("side=right")) continue;
+        win.webContents.send("riven-grading-roll", {
+          left: null,
+          right: { stats, overallGrade: "B", attributeGrade: "Good" },
+        });
+        win.webContents.send("riven-plan-progress", progress);
+      }
+    });
+
+    const box = right.locator("#plan-progress");
+    await expect(box).toBeVisible();
+    await expect(box).toContainText("Keep this cycle, then lock Critical Chance");
+    await expect(box).toContainText("2/4 target stats");
+    await expect(box).toContainText("right layout");
+    await expect(box).toContainText("Then: the whole target, 1 in 190 per cycle");
+    const rows = right.locator("#stats-list .stat-row");
+    // An open lock asks for the lock, a star marks the other stat the target wants.
+    await expect(rows.nth(0)).toHaveAttribute("data-plan-mark", "toLock");
+    await expect(rows.nth(1)).toHaveAttribute("data-plan-mark", "");
+    await expect(rows.nth(3)).toHaveAttribute("data-plan-mark", "wanted");
+    await expect(rows.nth(0).locator(".plan-mark")).toHaveAttribute("title", "Lock this stat");
+    await right.screenshot({ path: test.info().outputPath("riven-overlay-plan.png") });
+
+    // Once the lock carries over from the previous card it shows closed.
+    await evaluateInMain(app, ({ BrowserWindow }) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.webContents.getURL().includes("side=right")) continue;
+        win.webContents.send("riven-plan-progress", {
+          weapon: "Soma",
+          target: false,
+          layoutOk: true,
+          matched: 2,
+          slots: 4,
+          matchedTags: ["WeaponCritChanceMod", "WeaponZoomFovMod"],
+          matchedStats: ["Critical Chance", "Zoom"],
+          lockTag: "WeaponCritChanceMod",
+          lockStat: "Critical Chance",
+          lockHeld: true,
+          lockReady: false,
+          spliceTags: null,
+          spliceStats: null,
+          spliceReady: false,
+          goal: { kind: "final", then: false, chance: 1 / 190, rolls: 190 },
+        });
+      }
+    });
+    await expect(rows.nth(0)).toHaveAttribute("data-plan-mark", "locked");
+    await expect(box).toContainText("Goal: the whole target, 1 in 190 per cycle");
+    await expect(box).not.toContainText("then lock");
+    await right.screenshot({ path: test.info().outputPath("riven-overlay-locked.png") });
   });
 });
