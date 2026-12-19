@@ -24,6 +24,8 @@ let _bannerKey = "overlay.riven.readFailed";
 let _renderedStats = [];
 /** Last plan verdict for the new-roll card, kept to re-render on a language change. */
 let _planProgress = null;
+/** Stats a lock carried from the previous card to the new one, by name. */
+let _heldStats = [];
 
 const t = window.overlayI18n.t;
 function el(id) {
@@ -336,6 +338,8 @@ const PLAN_MARK_KEYS = {
 /** The plan's mark for one stat of the card: the lock first, then a splice ingredient. */
 function planMarkFor(stat, progress) {
   if (!stat) return null;
+  // A lock shows on both cards, plan or no plan.
+  if (_heldStats.includes(stat)) return "locked";
   if (!progress) return null;
   if (stat === progress.lockStat && progress.lockHeld) return "locked";
   if (stat === progress.lockStat && progress.lockReady) return "toLock";
@@ -402,8 +406,10 @@ function onGradingInitial(grading) {
 
 function onGradingRoll(payload) {
   if (!payload) return;
+  _heldStats = Array.isArray(payload.held) ? payload.held : [];
   const side = _isLeft ? payload.left : payload.right;
   applyGradingToStats(side);
+  markPlanRows();
 }
 
 function fillBestRow(row, names, side, labelKey) {
@@ -667,6 +673,7 @@ function renderPanelLabel() {
 
 function onSessionStart(weapon) {
   _rollCount = 0;
+  _heldStats = [];
   onPlanProgress(null);
   _currentStats = [];
   _hasDisplayedStats = false;
@@ -791,6 +798,7 @@ function onRescan() {
 
 function onSessionEnd() {
   hideScanning();
+  _heldStats = [];
   onPlanProgress(null);
   _currentStats = [];
   _hasDisplayedStats = false;

@@ -173,5 +173,36 @@ test.describe("riven roll planner", () => {
     await expect(box).toContainText("Goal: the whole target, 1 in 190 per cycle");
     await expect(box).not.toContainText("then lock");
     await right.screenshot({ path: test.info().outputPath("riven-overlay-locked.png") });
+
+    // Without a plan, a stat kept at its exact value shows locked on both cards.
+    const left = await overlayWindow(harness!, "side=left");
+    await evaluateInMain(app, ({ BrowserWindow }) => {
+      const card = (rest: { name: string; value: number }) => ({
+        stats: [
+          { name: "Multishot", value: 88.4, positive: true, grade: "A", rollFloat: 0.8 },
+          { ...rest, positive: true, grade: "B", rollFloat: 0.5 },
+        ],
+        overallGrade: "B",
+        attributeGrade: "Good",
+      });
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.webContents.getURL().includes("riven-overlay")) continue;
+        win.webContents.send("riven-plan-progress", null);
+        win.webContents.send("riven-grading-roll", {
+          left: card({ name: "Damage", value: 120 }),
+          right: card({ name: "Fire Rate", value: 60.1 }),
+          held: ["Multishot"],
+        });
+      }
+    });
+
+    for (const panel of [left, right]) {
+      const first = panel.locator("#stats-list .stat-row").first();
+      await expect(first).toHaveAttribute("data-plan-mark", "locked");
+      await expect(panel.locator("#stats-list .stat-row").nth(1)).toHaveAttribute(
+        "data-plan-mark",
+        "",
+      );
+    }
   });
 });

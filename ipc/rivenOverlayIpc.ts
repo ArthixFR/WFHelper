@@ -17,6 +17,7 @@ import {
 } from "./overlay/zOrder";
 import * as rivenSession from "./overlay/rivenSession";
 import { planProgressFor, ringPlanProgress } from "./rivenPlannerIpc";
+import { heldStats } from "../config/shared/rivenLocks";
 import * as rivenScan from "./overlay/rivenScan";
 import {
   readFitsInWeapon,
@@ -696,8 +697,11 @@ function gradedStatCount(stats: rivenScan.RivenStat[]): number | undefined {
 let _lastPlanSignature = "";
 
 /** Holds the new card against the active riven plan; rings once per distinct card. */
-function sendPlanProgress(graded: rivenGrading.RivenGradeResult | null): void {
-  const progress = graded ? planProgressFor(_rivenWeaponName, graded.stats) : null;
+function sendPlanProgress(
+  graded: rivenGrading.RivenGradeResult | null,
+  held: readonly string[],
+): void {
+  const progress = graded ? planProgressFor(_rivenWeaponName, graded.stats, held) : null;
   sendToRivenWindows(RIVEN_PLAN_PROGRESS, progress);
   const signature = graded ? graded.stats.map((s) => `${s.name}:${s.grade}`).join("|") : "";
   if (progress && signature !== _lastPlanSignature) ringPlanProgress(progress);
@@ -707,10 +711,12 @@ function sendPlanProgress(graded: rivenGrading.RivenGradeResult | null): void {
 function sendRollGrades(left: rivenScan.RivenStat[], right: rivenScan.RivenStat[]): void {
   const leftGraded = tryGradeStats(left);
   const rightGraded = tryGradeStats(right);
+  // Stats a lock or a splice carried over keep their exact value.
+  const held = leftGraded && rightGraded ? heldStats(leftGraded.stats, rightGraded.stats) : [];
   if (leftGraded || rightGraded) {
-    sendToRivenWindows(RIVEN_GRADING_ROLL, { left: leftGraded, right: rightGraded });
+    sendToRivenWindows(RIVEN_GRADING_ROLL, { left: leftGraded, right: rightGraded, held });
   }
-  sendPlanProgress(rightGraded);
+  sendPlanProgress(rightGraded, held);
 }
 
 /** A card read short of 4 stats may still be mid-reveal: read it once more and
