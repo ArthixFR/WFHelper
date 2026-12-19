@@ -18,6 +18,7 @@ type PublicRateLimitRoute =
 	| 'baro-history'
 	| 'adversary-vendors'
 	| 'nightwave-offerings'
+	| 'natahgasa-wares'
 	| 'wfcd-relics';
 
 function publicLimiter(env: Env, route: PublicRateLimitRoute): RateLimit {

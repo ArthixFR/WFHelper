@@ -8,8 +8,8 @@ and admin commands.
 
 - `src/index.ts` handles CORS rejection, route dispatch, 404 responses, request logging, and cron.
 - `src/routes/public.ts` serves the health, bootstrap, snapshot, item-catalog, supporters,
-  top-traded, baro-history, price-history, adversary-vendor, nightwave-offerings, wfcd-relics, price,
-  meta, and order routes.
+  top-traded, baro-history, price-history, adversary-vendor, nightwave-offerings, natahgasa-wares,
+  wfcd-relics, price, meta, and order routes.
 - `src/routes/admin.ts` serves the authenticated prewarm, catalog, hotset, and status routes, the
   supporter exclusion and sync routes, and the daily active user count (`stats/active-users`).
 - `src/routes/feedback.ts` validates opt-in reports and forwards them to a private Discord webhook.
@@ -560,6 +560,30 @@ with `wiki_unavailable` or `wiki_unparsed` on route `nightwave-offerings:refresh
 doc is written. The doc carries a 30-day TTL and caps tabs at 12, sections at 40 per tab, items at
 120 per section and creds at 1000. The desktop app validates every row again on read and falls
 back to its built-in permanent list when the route is absent or unreachable.
+
+## Natahgasa wares (wiki-sourced)
+
+`GET /v1/natahgasa-wares` serves KV key `natahgasa-wares:doc:v1` as
+`{ ok: true, generatedAt, source: "wiki", listedSince, wares }`, where a ware is
+`{ name, link, prices }` and a price is `{ currency, count }`. The route shares the Nightwave
+store's contract: public, no bootstrap token, the prices/meta rate limit, one hour of edge cache
+with a body ETag, and an uncached `404 {"ok":false,"error":"natahgasa_wares_not_ready"}` before
+the first refresh.
+
+Natahgasa's weekly stock (Tau, Update 45) is in neither the world state nor DE's export, so the
+source is the player-reported list on the `Natahgasa` wiki page, read through `api.php`
+(`prop=revisions`, content plus timestamp) with the `WFHelper-worker/1.0` user agent.
+`services/natahgasaWares.ts` reads the `{{OfferingsBox|image|link|name|currency|cost|...}}`
+cards inside the `{{CustomCollapsible|Wares}}` box (or a `===Wares===` section), with
+`currency2`/`cost2` as the second price and Credits as the template's default currency.
+
+`listedSince` is the revision timestamp at which the parsed wares last differed from the stored
+ones, so an unrelated edit keeps it and the app can tell a list older than the Monday 00:00 UTC
+reset. `refreshNatahgasaWares()` runs as cron stage `cron:natahgasa-wares` on the prewarm
+tick and rebuilds at most hourly. A fetch failure or fewer than three cards keeps the stored doc
+and logs status 204 with `wiki_unavailable` or `wiki_unparsed` on route
+`natahgasa-wares:refresh`. The doc carries a 30-day TTL and caps wares at 20 and prices at four
+per ware.
 
 ## WFCD relics (npm-sourced)
 

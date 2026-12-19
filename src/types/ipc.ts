@@ -295,6 +295,10 @@ export interface IpcInvokeMap {
     args: [mirrorUrl: string];
     return: string | null;
   };
+  getNatahgasaWares: {
+    args: [];
+    return: NatahgasaWaresDoc | null;
+  };
   getWfmItems: {
     args: [];
     return: WfmItemsLookup;
@@ -959,6 +963,7 @@ import type {
 } from "../../config/shared/arbiScheduleTypes.js";
 export type { ArbiScheduleAlerts, ArbiScheduleEntry };
 import type { ArbiTiersPayload } from "../../config/shared/arbiTiers.js";
+import type { NatahgasaWaresDoc } from "../../config/shared/natahgasaWares.js";
 
 import type {
   PtImportResult,

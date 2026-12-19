@@ -6,6 +6,7 @@ import * as itemDb from "../services/itemDatabase";
 import { setGameLocale } from "../services/gameLocale";
 import { getSyndicateNames } from "../services/syndicateNames";
 import { getSyndicateWiki } from "../services/syndicateWiki";
+import { getNatahgasaWares } from "../services/natahgasaWares";
 import * as wfmCatalog from "../services/wfmCatalog";
 import * as masteryHelper from "../services/masteryHelper";
 import * as codexProfile from "../services/codexProfile";
@@ -34,6 +35,7 @@ import {
   DB_GET_RELIC_DATABASE,
   DB_GET_RELIC_DATA_INFO,
   ICON_SOURCE_GET,
+  NATAHGASA_WARES_GET,
   DROP_SEARCH,
   DROP_ITEM_SOURCES,
   SPAWN_NODES_GET,
@@ -256,6 +258,9 @@ function register(): void {
   handleAuthorized(ICON_SOURCE_GET, assertMainRendererSender, (_event, mirrorUrl: unknown) =>
     itemDb.iconSourceForMirrorUrl(mirrorUrl),
   );
+
+  // Fixed wiki page only; the renderer passes nothing that could steer the fetch.
+  handleAuthorized(NATAHGASA_WARES_GET, assertMainRendererSender, () => getNatahgasaWares());
 
   handleAuthorized(LINUX_DISPLAY_GET, assertMainRendererSender, () => linuxDisplay.info());
 

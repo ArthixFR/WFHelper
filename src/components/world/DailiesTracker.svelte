@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+
   import CollapsibleSection from "../CollapsibleSection.svelte";
   import { nextDailyResetUtc, nextWeeklyResetUtc, parseIsoDate, timeTo } from "../../lib/format.js";
   import { tr, type MessageKey, type Translator } from "../../lib/i18n.js";
@@ -24,6 +26,7 @@
     resolveVendorItems,
     type CircuitChoice,
   } from "../../lib/world.js";
+  import ItemImage from "../ItemImage.svelte";
   import IconButtonCard from "./IconButtonCard.svelte";
   import VendorRotations from "./VendorRotations.svelte";
   import WorldToggleIcon from "./WorldToggleIcon.svelte";
@@ -55,6 +58,17 @@
     trackerLive,
   } from "../../lib/world/dailiesLive.js";
   import { loadCollapsedSections, toggleCollapsedSection } from "../../lib/world/useWorldView.js";
+  import {
+    isNatahgasaListCurrent,
+    type NatahgasaWaresDoc,
+  } from "../../../config/shared/natahgasaWares.js";
+  import {
+    loadNatahgasaWares,
+    resolveNatahgasaWares,
+    type NatahgasaWareView,
+  } from "../../lib/world/natahgasaWares.js";
+  import { buildItemNameIndex } from "../../lib/world/nightwaveOfferings.js";
+  import { log } from "../../lib/log.js";
 
   const GROUP_TITLES: Record<TrackerGroup, MessageKey> = {
     daily: "dailies.groupDaily",
@@ -105,6 +119,10 @@
     vendor?: "coda" | "tenet" | undefined;
     /** 1999 calendar days, shown as day blocks when expanded. */
     calendar?: CalendarDay[] | undefined;
+    /** Natahgasa's wiki-listed wares with their two resource prices; empty until loaded. */
+    wares?: NatahgasaWareView[] | undefined;
+    /** The listed wares predate this week's reset, so they are last week's. */
+    waresStale?: boolean | undefined;
     badge?: string | undefined;
     /** Partial progress toward a requirement, synced from the inventory. */
     progress?: { current: number; required: number } | undefined;
@@ -170,6 +188,43 @@
     ),
   });
 
+  let natahgasaDoc = $state<NatahgasaWaresDoc | null>(null);
+
+  // The loader reuses an answer younger than an hour, so expanding the row is
+  // also how a list fetched before the Monday reset gets refreshed.
+  function refreshNatahgasa(): void {
+    void loadNatahgasaWares()
+      .then((doc) => {
+        if (doc) natahgasaDoc = doc;
+      })
+      .catch((e: unknown) => {
+        log.warn("[Dailies] Natahgasa wares load failed:", e);
+      });
+  }
+
+  onMount(refreshNatahgasa);
+
+  const natahgasaWares = $derived(
+    natahgasaDoc
+      ? resolveNatahgasaWares(natahgasaDoc.wares, $itemDb, buildItemNameIndex($itemDb))
+      : [],
+  );
+  const natahgasaCurrent = $derived(
+    natahgasaDoc ? isNatahgasaListCurrent(natahgasaDoc, nowMs) : false,
+  );
+
+  function natahgasaDetail(t: Translator): string | undefined {
+    if (natahgasaWares.length === 0) return undefined;
+    return natahgasaCurrent
+      ? t("dailies.itemCount", { count: String(natahgasaWares.length) })
+      : t("dailies.natahgasaStale");
+  }
+
+  function toggleExpanded(id: string): void {
+    expanded = { ...expanded, [id]: !expanded[id] };
+    if (id === "natahgasa" && expanded[id]) refreshNatahgasa();
+  }
+
   /** Search reads the raw stock names; VendorRotations owns the rendered strip. */
   function vendorWeaponNames(kind: "coda" | "tenet"): string[] {
     return kind === "coda" ? codaBatch(nowMs).weapons : TENET_MELEE_STOCK;
@@ -210,15 +265,21 @@
           : task.id === "varzia" || task.id === "darvo"
             ? vendorStock[task.id]
             : [];
+      const natahgasa = task.id === "natahgasa" && natahgasaWares.length > 0;
       return {
         ...row,
         custom: Boolean(task.label),
         retimeable: task.period === "daily" || task.period === "weekly",
-        detail: live.detail ?? (autoDetail ? t(autoDetail.key, autoDetail.params) : undefined),
+        detail:
+          (task.id === "natahgasa" ? natahgasaDetail(t) : live.detail) ??
+          (autoDetail ? t(autoDetail.key, autoDetail.params) : undefined),
         lines: live.lines?.length ? live.lines : undefined,
         circuit: circuit.length > 0 ? circuit : undefined,
         vendor: VENDOR_ROWS[task.id],
         calendar: live.calendar?.length ? live.calendar : undefined,
+        // Always set for her row, so the toggle is there even before the list loads.
+        wares: task.id === "natahgasa" ? natahgasaWares : undefined,
+        waresStale: natahgasa ? !natahgasaCurrent : undefined,
         expiry: live.expiry,
       };
     });
@@ -322,6 +383,9 @@
       return true;
     }
     if (row.vendor && vendorWeaponNames(row.vendor).some((n) => n.toLowerCase().includes(needle))) {
+      return true;
+    }
+    if (row.wares?.some((ware) => `${ware.name} ${ware.label}`.toLowerCase().includes(needle))) {
       return true;
     }
     return Boolean(
@@ -510,14 +574,14 @@
                   >
                 {/if}
 
-                {#if row.lines || row.circuit || row.calendar || row.vendor}
+                {#if row.lines || row.circuit || row.calendar || row.vendor || row.wares}
                   <button
                     class="dailies-icon"
                     title={expanded[row.id] ? $tr("dailies.collapse") : $tr("dailies.expand")}
                     aria-label={expanded[row.id] ? $tr("dailies.collapse") : $tr("dailies.expand")}
                     aria-expanded={Boolean(expanded[row.id])}
                     data-task-expand={row.id}
-                    onclick={() => (expanded = { ...expanded, [row.id]: !expanded[row.id] })}
+                    onclick={() => toggleExpanded(row.id)}
                   >
                     <WorldToggleIcon collapsed={!expanded[row.id]} />
                   </button>
@@ -617,6 +681,50 @@
                         onClick={() => openItem(choice.uniqueName)}
                       />
                     {/each}
+                  </div>
+                {/if}
+                {#if row.wares}
+                  <div class="dailies-wares" data-natahgasa-wares>
+                    {#if row.wares.length === 0}
+                      <p class="dailies-wares-note">{$tr("dailies.natahgasaUnavailable")}</p>
+                    {:else if row.waresStale}
+                      <p class="dailies-wares-note">{$tr("dailies.natahgasaPrevious")}</p>
+                    {/if}
+                    {#each row.wares as ware (ware.key)}
+                      <div class="dailies-ware">
+                        {#if ware.uniqueName}
+                          {@const uniqueName = ware.uniqueName}
+                          <button class="dailies-cal-chip" onclick={() => openItem(uniqueName)}>
+                            <ItemImage
+                              src={ware.imageUrl}
+                              alt={ware.label}
+                              cls="h-[30px]! w-[30px]!"
+                            />
+                            <span>{ware.label}</span>
+                          </button>
+                        {:else}
+                          <span class="dailies-cal-chip dailies-cal-chip--plain">{ware.label}</span>
+                        {/if}
+                        <span class="dailies-ware-prices">
+                          {#each ware.prices as price, index (index)}
+                            <span class="dailies-ware-price" title={price.label}>
+                              {#if price.imageUrl}
+                                <ItemImage
+                                  src={price.imageUrl}
+                                  alt={price.label}
+                                  cls="h-[18px]! w-[18px]!"
+                                />
+                              {/if}
+                              {price.count.toLocaleString()}
+                              {#if !price.imageUrl}{price.label}{/if}
+                            </span>
+                          {/each}
+                        </span>
+                      </div>
+                    {/each}
+                    {#if row.wares.length > 0}
+                      <p class="dailies-wares-note">{$tr("dailies.natahgasaSource")}</p>
+                    {/if}
                   </div>
                 {/if}
                 {#if row.calendar}
@@ -841,6 +949,7 @@
   .dailies-sublist + .dailies-row,
   .dailies-cal + .dailies-row,
   .dailies-icons + .dailies-row,
+  .dailies-wares + .dailies-row,
   .dailies-vendorwrap + .dailies-row {
     border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   }
@@ -1001,6 +1110,44 @@
     height: 30px;
     object-fit: contain;
     width: 30px;
+  }
+
+  .dailies-wares {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.1rem 0.75rem 0.5rem 2.05rem;
+  }
+
+  .dailies-ware {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.6rem;
+    justify-content: space-between;
+  }
+
+  .dailies-ware-prices {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .dailies-ware-price {
+    align-items: center;
+    color: var(--text-primary);
+    display: inline-flex;
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    gap: 0.2rem;
+    white-space: nowrap;
+  }
+
+  .dailies-wares-note {
+    color: var(--text-secondary);
+    font-size: 0.66rem;
+    margin: 0;
+    opacity: 0.75;
   }
 
   .dailies-icons {

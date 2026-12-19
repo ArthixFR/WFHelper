@@ -8,6 +8,7 @@ import { getWorkerConfig } from './config';
 import { refreshAdversaryVendors } from './services/adversaryVendors';
 import { archiveBaroVisit, archiveDailyPrices, retryBaroVisit, sweepRivenArchive } from './services/history';
 import { logEvent, takeResponseLogFields } from './services/logging';
+import { refreshNatahgasaWares } from './services/natahgasaWares';
 import { refreshNightwaveOfferings } from './services/nightwaveOfferings';
 import { prewarmBatch, prewarmOrderSummaryCatalog } from './services/prewarm';
 import { foldPriceHistory } from './services/priceHistory';
@@ -61,6 +62,7 @@ function routeMetadata(req: Request): RouteMetadata {
 	if (pathname === '/v1/top-traded') return { type: 'request', route: '/v1/top-traded' };
 	if (pathname === '/v1/adversary-vendors') return { type: 'request', route: '/v1/adversary-vendors' };
 	if (pathname === '/v1/nightwave-offerings') return { type: 'request', route: '/v1/nightwave-offerings' };
+	if (pathname === '/v1/natahgasa-wares') return { type: 'request', route: '/v1/natahgasa-wares' };
 	if (pathname === '/v1/wfcd-relics') return { type: 'request', route: '/v1/wfcd-relics' };
 	if (pathname === '/v1/baro-history') return { type: 'request', route: '/v1/baro-history' };
 
@@ -235,6 +237,7 @@ export default {
 			}
 			await runCronStage('cron:adversary-vendors', () => refreshAdversaryVendors(env));
 			await runCronStage('cron:nightwave-offerings', () => refreshNightwaveOfferings(env));
+			await runCronStage('cron:natahgasa-wares', () => refreshNatahgasaWares(env));
 			await runCronStage('cron:wfcd-relics', () => refreshWfcdRelics(env));
 			logEvent({
 				type: 'cron',

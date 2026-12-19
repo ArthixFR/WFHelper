@@ -13,6 +13,7 @@ import {
 	getOrHydratePrice,
 } from '../services/readThrough';
 import { readAdversaryVendorsDoc } from '../services/adversaryVendors';
+import { readNatahgasaWaresDoc } from '../services/natahgasaWares';
 import { readNightwaveOfferingsDoc } from '../services/nightwaveOfferings';
 import { readWfcdRelicsBody } from '../services/wfcdRelics';
 import { readBaroHistory } from '../services/baroHistory';
@@ -49,6 +50,7 @@ const routeStats = {
 	priceHistoryRequests: 0,
 	adversaryVendorsRequests: 0,
 	nightwaveOfferingsRequests: 0,
+	natahgasaWaresRequests: 0,
 	wfcdRelicsRequests: 0,
 	baroHistoryRequests: 0,
 };
@@ -68,6 +70,8 @@ const ADVERSARY_VENDORS_CACHE_CONTROL = 'public, max-age=3600';
 const ADVERSARY_VENDORS_CACHE_VERSION = 1;
 const NIGHTWAVE_OFFERINGS_CACHE_CONTROL = 'public, max-age=3600';
 const NIGHTWAVE_OFFERINGS_CACHE_VERSION = 1;
+const NATAHGASA_WARES_CACHE_CONTROL = 'public, max-age=3600';
+const NATAHGASA_WARES_CACHE_VERSION = 1;
 const WFCD_RELICS_CACHE_CONTROL = 'public, max-age=3600';
 // Bump when the trimmed row shape changes; the ETag otherwise follows the npm version only.
 const WFCD_RELICS_CACHE_VERSION = 1;
@@ -605,6 +609,33 @@ export async function handlePublicRoutes(req: Request, url: URL, env: Env, ctx?:
 		const body = JSON.stringify({ ok: true, generatedAt: doc.generatedAt, source: doc.source, tabs: doc.tabs });
 		const etag = await clientBodyEtag(body, NIGHTWAVE_OFFERINGS_CACHE_VERSION);
 		return freshDocResponse(body, etag, NIGHTWAVE_OFFERINGS_CACHE_CONTROL, cacheKey, req, env, ctx);
+	}
+
+	if (req.method === 'GET' && url.pathname === '/v1/natahgasa-wares') {
+		// Same contract as the Nightwave store: one cron-owned wiki mirror, no bootstrap.
+		const guardResponse = await guardPublicRequest(req, env, 'natahgasa-wares');
+		if (guardResponse) return guardResponse;
+
+		routeStats.natahgasaWaresRequests += 1;
+		const cacheKey = new Request(`${url.origin}/v1/natahgasa-wares?v=${NATAHGASA_WARES_CACHE_VERSION}`, { method: 'GET' });
+		const cachedResponse = await caches.default.match(cacheKey);
+		if (cachedResponse) return edgeCachedDocResponse(cachedResponse, NATAHGASA_WARES_CACHE_CONTROL, req, env);
+
+		const doc = await readNatahgasaWaresDoc(env);
+		if (!doc) {
+			// Nothing published yet; never cached, so the first refresh shows up at once.
+			return annotateResponse(jsonResponse({ ok: false, error: 'natahgasa_wares_not_ready' }, req, env, 404), { cacheHit: false });
+		}
+
+		const body = JSON.stringify({
+			ok: true,
+			generatedAt: doc.generatedAt,
+			source: doc.source,
+			listedSince: doc.listedSince,
+			wares: doc.wares,
+		});
+		const etag = await clientBodyEtag(body, NATAHGASA_WARES_CACHE_VERSION);
+		return freshDocResponse(body, etag, NATAHGASA_WARES_CACHE_CONTROL, cacheKey, req, env, ctx);
 	}
 
 	if (req.method === 'GET' && url.pathname === '/v1/wfcd-relics') {

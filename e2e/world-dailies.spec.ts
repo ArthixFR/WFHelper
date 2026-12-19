@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { DB_GET_WORLD_STATE } from "../config/shared/ipcChannels";
+import { DB_GET_WORLD_STATE, NATAHGASA_WARES_GET } from "../config/shared/ipcChannels";
 import type { WorldStateRaw } from "../services/types/gameData";
 import type { WorldState } from "../src/types/world";
 
@@ -62,6 +62,74 @@ test("Archon Hunt names the boss and its shard reward", async () => {
   }
 });
 
+test("Natahgasa lists her wiki wares with both prices", async () => {
+  const harness = await launchElectronTestHarness("wfh-natahgasa-e2e-");
+  const page = harness.page;
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    // The main process answers in place of the live wiki read, as it would once the
+    // backend mirror has nothing; the list reaches the row through preload and IPC.
+    await evaluateInMain(
+      harness.app,
+      ({ ipcMain }, channel) => {
+        const now = Date.now();
+        const doc = {
+          generatedAt: now,
+          listedSince: now - 60_000,
+          wares: [
+            {
+              name: "Riven Splicer",
+              link: "Riven Splicer",
+              prices: [
+                { currency: "Universal Amniotika", count: 40 },
+                { currency: "Sentient Vitalizer", count: 500 },
+              ],
+            },
+            {
+              name: "5 X Vosfor Cache",
+              link: "Vosfor Cache",
+              prices: [{ currency: "Chips", count: 10000 }],
+            },
+            {
+              name: "Omni Forma",
+              link: "Omni Forma",
+              prices: [{ currency: "Chips", count: 315000 }],
+            },
+          ],
+        };
+        ipcMain.removeHandler(channel);
+        ipcMain.handle(channel, () => doc);
+      },
+      NATAHGASA_WARES_GET,
+    );
+    await setLayoutViewport(page, 1440, 1000);
+    await openView(page, "world");
+    await page.locator('[data-tour-tab="dailies"]').click();
+    await page.locator("[data-tracker-search]").fill("Natahgasa");
+    const row = page.locator('[data-task="natahgasa"]').locator("xpath=ancestor::div[1]");
+    await expect(row).toContainText("Natahgasa");
+    await expect(row.locator(".dailies-detail")).toContainText("3");
+    await row.locator('[data-task-expand="natahgasa"]').click();
+    const wares = page.locator("[data-natahgasa-wares]");
+    await expect(wares).toContainText("Riven Splicer");
+    await expect(wares).toContainText("5 X Vosfor Cache");
+    await expect(wares).toContainText("500");
+
+    // The expanded wares are searchable too.
+    await page.locator("[data-tracker-search]").fill("vosfor");
+    await expect(page.locator('[data-task="natahgasa"]')).toHaveCount(1);
+    await page.locator("[data-tracker-search]").fill("Natahgasa");
+    await page.screenshot({
+      path: test.info().outputPath("natahgasa-wares.png"),
+      animations: "disabled",
+    });
+    expect(errors).toEqual([]);
+  } finally {
+    await closeElectronTestHarness(harness);
+  }
+});
+
 // Each test is self-contained: a failed test restarts the worker, which re-runs
 // beforeAll with a fresh sandbox and empty localStorage.
 test.describe("World dailies tracker", () => {
@@ -73,6 +141,15 @@ test.describe("World dailies tracker", () => {
   test.beforeAll(async () => {
     harness = await launchElectronTestHarness("wfh-dailies-e2e-");
     page = harness.page;
+    // Keeps the live wiki out of these tests; Natahgasa then has no list to show.
+    await evaluateInMain(
+      harness.app,
+      ({ ipcMain }, channel) => {
+        ipcMain.removeHandler(channel);
+        ipcMain.handle(channel, () => null);
+      },
+      NATAHGASA_WARES_GET,
+    );
   });
 
   test.afterAll(async () => {
@@ -103,6 +180,17 @@ test.describe("World dailies tracker", () => {
   test("the World tab offers the tracker as its own sub-tab", async () => {
     await openView(page, "world");
     await expect(page.locator('[data-tour-tab="dailies"]')).toBeVisible();
+  });
+
+  test("Natahgasa keeps her toggle while the wares are unavailable", async () => {
+    await openDailies();
+    await page.locator("[data-tracker-search]").fill("Natahgasa");
+
+    await taskRow("natahgasa").locator('[data-task-expand="natahgasa"]').click();
+    await expect(page.locator("[data-natahgasa-wares]")).toContainText("not available yet");
+
+    await taskRow("natahgasa").locator('[data-task-expand="natahgasa"]').click();
+    await page.locator("[data-tracker-search]").fill("");
   });
 
   test("search narrows the visible tasks", async () => {

@@ -139,7 +139,7 @@ export function createOfflineScenario(
       },
       {
         pattern:
-          "^https://api\\.wfhelper\\.com/v1/(?:snapshot|baro-history|bootstrap|wfm-items|adversary-vendors|nightwave-offerings|wfcd-relics)(?:\\?|$)",
+          "^https://api\\.wfhelper\\.com/v1/(?:snapshot|baro-history|bootstrap|wfm-items|adversary-vendors|nightwave-offerings|natahgasa-wares|wfcd-relics)(?:\\?|$)",
         status: 503,
         body: { error: "fixture_unavailable" },
       },

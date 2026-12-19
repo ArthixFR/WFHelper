@@ -4,7 +4,7 @@ import {
   VENDOR_ROTATION_ANCHORS,
   VENDOR_ROTATION_MS,
 } from "../../../config/shared/vendorRotation.js";
-import { activeWindow, WEEK_MS } from "../format.js";
+import { activeWindow, nextWeeklyResetUtc, WEEK_MS } from "../format.js";
 import type { MessageKey, Translator } from "../i18n.js";
 import type { ArchonHunt, CalendarDay, Sortie, WorldState } from "../../types/world.js";
 import { circuitChoices } from "../world.js";
@@ -140,6 +140,10 @@ export function trackerLive(
       detail: t("dailies.codaBatch", { batch: codaBatch(nowMs).batch }),
       expiry: fourDayResetIso("coda", new Date(nowMs)),
     };
+  }
+  // Her stock turns over on the weekly reset, so the countdown is worth showing.
+  if (id === "natahgasa") {
+    return { expiry: nextWeeklyResetUtc(new Date(nowMs)).toISOString() };
   }
   if (id === "bird3") {
     const color = bird3ShardColor(nowMs);

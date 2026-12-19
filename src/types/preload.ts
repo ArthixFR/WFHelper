@@ -51,6 +51,7 @@ export interface PreloadAPI {
   getIconSource: (
     mirrorUrl: IpcInvokeMap["getIconSource"]["args"][0],
   ) => Promise<IpcInvokeMap["getIconSource"]["return"]>;
+  getNatahgasaWares: () => Promise<IpcInvokeMap["getNatahgasaWares"]["return"]>;
   getWfmItems: () => Promise<IpcInvokeMap["getWfmItems"]["return"]>;
   getSyndicateNames: () => Promise<IpcInvokeMap["getSyndicateNames"]["return"]>;
   getSyndicateWiki: () => Promise<IpcInvokeMap["getSyndicateWiki"]["return"]>;

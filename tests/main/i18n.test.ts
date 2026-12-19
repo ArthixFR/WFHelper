@@ -89,6 +89,7 @@ const FRENCH_SAME_AS_ENGLISH = new Set([
   "common.type",
   "common.wiki",
   "customCss.placeholder",
+  "dailies.task.natahgasa",
   "dailies.task.palladino",
   "dailies.task.sortie",
   "dashboard.lastMission.pickerOption",
