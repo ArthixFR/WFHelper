@@ -1809,6 +1809,18 @@ describe("rollRescanReason", () => {
     expect(rollRescanReason(rolled, [currentCard], 4)).toBe("reads 3 stat(s) but its values fit 4");
     expect(rollRescanReason(rolled, [currentCard], 3)).toBeNull();
   });
+
+  it("rescans a read with some stats out of range, not one with all of them", () => {
+    const rolled: RivenStat[] = [
+      { name: "Impact", positive: true, value: 109.8 },
+      { name: "Ammo Maximum", positive: true, value: 108.2 },
+    ];
+    expect(rollRescanReason(rolled, [currentCard], 2, 1)).toBe(
+      "has 1 stat(s) out of range for the weapon",
+    );
+    // Every stat off points at a wrong weapon, which a rescan cannot fix.
+    expect(rollRescanReason(rolled, [currentCard], 2, 2)).toBeNull();
+  });
 });
 
 describe("isLaterRevealOf", () => {

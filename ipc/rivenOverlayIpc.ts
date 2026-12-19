@@ -708,6 +708,23 @@ function sendPlanProgress(
   _lastPlanSignature = signature;
 }
 
+/** Stats of a read that no roll of this weapon can show: a misread or a half-revealed card. */
+function misfitCount(stats: rivenScan.RivenStat[]): number {
+  return hasRivenWeapon() ? rivenGrading.countMisfits(_rivenWeaponName, stats) : 0;
+}
+
+/** A fresh read of the new card that is at least as long and holds fewer impossible stats. */
+function isBetterRollRead(
+  candidate: rivenScan.RivenStat[],
+  current: rivenScan.RivenStat[],
+  knownCards: rivenScan.RivenStat[][],
+): boolean {
+  if (candidate.length === 0 || looksLikeStaleCardRead(candidate, knownCards)) return false;
+  if (current.length === 0 || looksLikeStaleCardRead(current, knownCards)) return true;
+  if (candidate.length !== current.length) return candidate.length > current.length;
+  return misfitCount(candidate) < misfitCount(current);
+}
+
 function sendRollGrades(left: rivenScan.RivenStat[], right: rivenScan.RivenStat[]): void {
   const leftGraded = tryGradeStats(left);
   const rightGraded = tryGradeStats(right);
@@ -761,8 +778,15 @@ function triggerRollScan(delayMs = ROLL_SCAN_DELAY_MS): void {
     try {
       let panels = await rivenScan.scanNewRoll();
       if (!rollScanGeneration.isCurrent(mySerial)) return;
+      // The read with the fewest impossible stats, should the glow never clear.
+      let best = panels;
       for (let rescan = 0; rescan < MAX_ROLL_STALE_RESCANS; rescan++) {
-        const reason = rollRescanReason(panels.right, knownCards, gradedStatCount(panels.right));
+        const reason = rollRescanReason(
+          panels.right,
+          knownCards,
+          gradedStatCount(panels.right),
+          misfitCount(panels.right),
+        );
         if (!reason) break;
         log.warn(
           `[RivenScan] roll result ${reason} (rescan ${rescan + 1}/${MAX_ROLL_STALE_RESCANS}) - waiting ${ROLL_STALE_RESCAN_DELAY_MS}ms`,
@@ -771,6 +795,11 @@ function triggerRollScan(delayMs = ROLL_SCAN_DELAY_MS): void {
         if (!rollScanGeneration.isCurrent(mySerial)) return;
         panels = await rivenScan.scanNewRoll();
         if (!rollScanGeneration.isCurrent(mySerial)) return;
+        if (isBetterRollRead(panels.right, best.right, knownCards)) best = panels;
+      }
+      if (best !== panels && isBetterRollRead(best.right, panels.right, knownCards)) {
+        log.info("[RivenScan] keeping an earlier read with fewer out-of-range stats");
+        panels = best;
       }
       if (looksLikeStaleCardRead(panels.right, knownCards)) {
         log.warn("[RivenScan] roll result still matches a pre-roll card");

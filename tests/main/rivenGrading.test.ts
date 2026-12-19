@@ -11,6 +11,7 @@ vi.mock("../../services/logger", () => ({
 
 import {
   correctScannedStats,
+  countMisfits,
   floatToGrade,
   gradeRiven,
   unparseBuff,
@@ -1023,5 +1024,36 @@ describe("a stated rank", () => {
     const nonsense = gradeRiven("Boar", RANK_0_BOAR, 42)!;
 
     expect(nonsense.stats.map((s) => s.grade)).toEqual(searched.stats.map((s) => s.grade));
+  });
+});
+
+// Field log, 2026-12-18: an Artax roll scanned while the reveal's red glow covered
+// the middle of two lines, read "x1,52Degats" and "e+110,lectrique" (accents dropped here).
+describe("countMisfits", () => {
+  const glowRead = [
+    { name: "Damage", positive: true, value: 1.52, multiplier: true },
+    { name: "Electricity", positive: true, value: 11 },
+    { name: "Critical Damage", positive: true, value: 139.1 },
+    { name: "Status Chance", positive: false, value: 88.9 },
+  ];
+
+  it("flags the stats the glow mangled", () => {
+    expect(countMisfits("Artax", glowRead)).toBe(2);
+  });
+
+  it("passes the card once the glow is gone", () => {
+    const clear = [
+      { name: "Damage to Infested", positive: true, value: 1.52, multiplier: true },
+      { name: "Electricity", positive: true, value: 110.9 },
+      glowRead[2],
+      glowRead[3],
+    ];
+    expect(countMisfits("Artax", clear)).toBe(0);
+  });
+
+  it("holds every stat to the card's one rank", () => {
+    // 11% Electricity alone fits a rank 0 card; beside a rank 8 Critical Damage it cannot.
+    expect(countMisfits("Artax", [glowRead[1]])).toBe(0);
+    expect(countMisfits("Artax", [glowRead[1], glowRead[2]])).toBe(1);
   });
 });

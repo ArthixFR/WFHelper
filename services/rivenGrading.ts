@@ -8,6 +8,7 @@ import {
   SPECIFIC_FIT_ATTEN,
   BASE_DRAIN,
   NON_PERCENTAGE_TAGS,
+  isMultiplierTag,
 } from "./rivenConstants";
 import { getGoodRolls, type GoodRollData } from "./rivenBestAttributes";
 import { clamp01 } from "./rewardScannerUtils";
@@ -183,15 +184,23 @@ function plausibleStatCounts(numBuffs: number, numCurses: number): [number, numb
   return counts;
 }
 
-export function correctScannedStats(
-  weaponName: string,
-  stats: ScannedStat[],
-): { stats: ScannedStat[]; corrections: number } {
+interface RangeCheck {
+  rivenTypeKey: string;
+  isMelee: boolean;
+  /** How far a value sits outside the tag's range at its best rank (or at `level`)
+   *  and layout; null when the tag cannot roll on this weapon at all. */
+  violationFor: (
+    tag: string,
+    stat: ScannedStat,
+    displayedValue: number,
+    level?: number,
+  ) => number | null;
+}
+
+function rangeCheck(weaponName: string, stats: ScannedStat[]): RangeCheck | null {
   const baseDisposition = rivenData.getWeaponDisposition(weaponName);
   const rivenTypeKey = rivenData.resolveRivenType(weaponName);
-  if (baseDisposition == null || !rivenTypeKey || stats.length === 0) {
-    return { stats, corrections: 0 };
-  }
+  if (baseDisposition == null || !rivenTypeKey || stats.length === 0) return null;
 
   const isMelee = rivenData.isMeleeWeapon(weaponName);
   const statCounts = plausibleStatCounts(
@@ -204,7 +213,12 @@ export function correctScannedStats(
   ];
 
   // Null when the tag cannot roll on this weapon at all.
-  const violationFor = (tag: string, stat: ScannedStat, displayedValue: number): number | null => {
+  const violationFor = (
+    tag: string,
+    stat: ScannedStat,
+    displayedValue: number,
+    level?: number,
+  ): number | null => {
     const entry = rivenData.findUpgradeEntry(rivenTypeKey, tag);
     if (!entry) return null;
     // Only an explicit false rules a direction out: newer export records omit the flags.
@@ -214,6 +228,7 @@ export function correctScannedStats(
       for (const [numBuffs, numCurses] of statCounts) {
         // A chat-linked card shows its values at the mod's own rank, not max.
         for (let lvl = 0; lvl <= MAX_RIVEN_MOD_RANK; lvl++) {
+          if (level !== undefined && lvl !== level) continue;
           const f = stat.positive
             ? unparseBuff(displayedValue, entry.baseValue, disp, numBuffs, numCurses, tag, lvl)
             : unparseCurse(displayedValue, entry.baseValue, disp, numBuffs, numCurses, tag, lvl);
@@ -223,6 +238,53 @@ export function correctScannedStats(
     }
     return best;
   };
+  return { rivenTypeKey, isMelee, violationFor };
+}
+
+/** Stats a card cannot hold on this weapon at any rank or layout: misreads, or a
+ *  card caught while its reveal animation still covered part of the text. */
+export function countMisfits(weaponName: string, stats: ScannedStat[]): number {
+  const check = rangeCheck(weaponName, stats);
+  if (!check) return 0;
+  let fixed = 0;
+  const ranged: Array<{ stat: ScannedStat; tag: string; value: number }> = [];
+  for (const stat of stats) {
+    const scannedTag = rivenData.statNameToTag(stat.name);
+    if (!scannedTag || stat.value == null || !Number.isFinite(stat.value)) continue;
+    const tag = weaponDamageTag(scannedTag, check.isMelee);
+    // An x value is a faction multiplier; on any other stat the name was misread.
+    if (stat.multiplier) {
+      if (!isMultiplierTag(tag)) fixed++;
+      continue;
+    }
+    if (
+      SPLICED_RIVEN_TRAITS.has(stat.name) &&
+      !rivenData.findUpgradeEntry(check.rivenTypeKey, tag)
+    ) {
+      continue;
+    }
+    ranged.push({ stat, tag, value: stat.value });
+  }
+  // Every stat of a card shows at the card's one rank: "+11% Electricity" fits rank 0
+  // alone, but not beside a +139.1% Critical Damage that only rank 8 explains.
+  let fewest = ranged.length;
+  for (let level = 0; level <= MAX_RIVEN_MOD_RANK; level++) {
+    const off = ranged.filter(({ stat, tag, value }) => {
+      const violation = check.violationFor(tag, stat, value, level);
+      return violation == null || violation > CORRECTION_MISFIT_THRESHOLD;
+    }).length;
+    fewest = Math.min(fewest, off);
+  }
+  return fixed + fewest;
+}
+
+export function correctScannedStats(
+  weaponName: string,
+  stats: ScannedStat[],
+): { stats: ScannedStat[]; corrections: number } {
+  const check = rangeCheck(weaponName, stats);
+  if (!check) return { stats, corrections: 0 };
+  const { rivenTypeKey, isMelee, violationFor } = check;
 
   let corrections = 0;
 

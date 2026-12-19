@@ -797,6 +797,7 @@ export function rollRescanReason(
   scanned: RivenStat[],
   knownCards: RivenStat[][],
   gradedStatCount?: number,
+  misfits = 0,
 ): string | null {
   if (scanned.length === 0) return "read nothing";
   if (looksLikeStaleCardRead(scanned, knownCards)) return "matches a pre-roll card";
@@ -804,6 +805,10 @@ export function rollRescanReason(
   // larger card mean the scan caught it mid-reveal.
   if (gradedStatCount != null && gradedStatCount > scanned.length) {
     return `reads ${scanned.length} stat(s) but its values fit ${gradedStatCount}`;
+  }
+  // Its glow can also cover part of a line. Every stat off means a wrong weapon instead.
+  if (misfits > 0 && misfits < scanned.length) {
+    return `has ${misfits} stat(s) out of range for the weapon`;
   }
   return null;
 }
