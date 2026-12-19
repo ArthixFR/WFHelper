@@ -339,14 +339,22 @@ describe("rivenData", () => {
       expect(rivenData.resolveRivenType("Prisma Burst Laser")).toContain("PistolRandomModRare");
     });
 
+    it("resolves hound weapons, tagged HOUND_WEAPON, to the melee riven", () => {
+      for (const name of ["Akaten", "Batoten", "Lacerten"]) {
+        expect(rivenData.resolveRivenType(name)).toContain("MeleeWeaponRandomModRare");
+        expect(rivenData.getRivenWeaponFacts(name)?.companion).toBe(true);
+      }
+      expect(rivenData.getRivenWeaponFacts("Skana")?.companion).toBe(false);
+    });
+
     it("does not invent a riven type for weapons that cannot roll one", () => {
       expect(rivenData.resolveRivenType("Artemis Bow")).toBeNull(); // exalted
       expect(rivenData.resolveRivenType("Shadow Claws")).toBeNull(); // exalted
       expect(rivenData.resolveRivenType("Sirocco")).toBeNull(); // operator amp
-      expect(rivenData.resolveRivenType("Batoten")).toBeNull(); // hound weapon
     });
 
     it("treats a melee-holstered companion weapon as melee", () => {
+      expect(rivenData.isMeleeWeapon("Akaten")).toBe(true);
       expect(rivenData.isMeleeWeapon("Deconstructor")).toBe(true);
       expect(rivenData.isMeleeWeapon("Verglas")).toBe(false);
       expect(rivenData.isMeleeWeapon("Skana")).toBe(true);
@@ -558,6 +566,20 @@ describe("gradeRiven", () => {
       "Attack Speed": "C+",
       Impact: "B+",
     });
+  });
+
+  it("grades a hound weapon card on the melee pool", () => {
+    const result = gradeRiven("Akaten", [
+      { name: "Critical Chance", positive: true, value: 202.5 },
+      { name: "Critical Damage", positive: true, value: 101.3 },
+      { name: "Attack Speed", positive: true, value: 61.8 },
+      { name: "Impact", positive: false, value: 107.7 },
+    ]);
+    expect(result).not.toBeNull();
+    for (const stat of result!.stats) {
+      expect(stat.rollFloat).toBeGreaterThan(0.4);
+      expect(stat.rollFloat).toBeLessThan(0.6);
+    }
   });
 
   it("returns null for an impossible buff/curse shape instead of clamped S grades", () => {

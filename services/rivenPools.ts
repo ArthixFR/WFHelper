@@ -25,9 +25,6 @@ const PHYSICAL_EXCLUDED_BELOW = 0.2;
 const PHYSICAL_ALLOWED_ABOVE = 0.3;
 /** Rolls on projectile weapons only. */
 const PROJECTILE_SPEED_TAG = "WeaponProjectileSpeedMod";
-/** NotSentinel traits never roll on companion weapons; older rivens keep them
- *  only while locked, so they are vintage there. */
-const SENTINEL_WEAPON_TAG = "SENTINEL_WEAPON";
 const GRIMOIRE_PATH = /\/Grimoire\//i;
 /** Removed from Grimoire rivens in Hotfix 38.0.10; the other Grimoire limits never rolled. */
 const GRIMOIRE_VINTAGE = new Set(["WeaponClipMaxMod"]);
@@ -129,7 +126,9 @@ export function buildPlannerWeapon(weaponName: string): PlannerWeapon | null {
   const ctx = {
     damage: damagePerShot(facts.uniqueName),
     modular: MODULAR_TYPES.has(rivenType),
-    sentinel: facts.compatibilityTags.includes(SENTINEL_WEAPON_TAG),
+    // NotSentinel traits never roll on companion weapons, hound ones included;
+    // older rivens keep them only while locked, so they are vintage there.
+    sentinel: facts.companion,
     grimoire: GRIMOIRE_PATH.test(facts.uniqueName),
   };
   const projectile = facts.compatibilityTags.includes("PROJECTILE");

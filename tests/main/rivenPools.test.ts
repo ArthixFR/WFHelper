@@ -45,6 +45,14 @@ describe("buildPlannerWeapon", () => {
     expect(traitOf("Soma", "WeaponZoomFovMod").vintage).toBe(false);
   });
 
+  it("gives hound weapons the melee pool without the companion-only removals", () => {
+    expect(buildPlannerWeapon("Akaten")?.rivenType).toBe("Melee");
+    const combo = traitOf("Lacerten", "ComboDurationMod");
+    expect(combo.positive).toBe("excluded");
+    expect(combo.vintage).toBe(true);
+    expect(traitOf("Skana", "ComboDurationMod").positive).toBe("allowed");
+  });
+
   it("leaves modular physical traits unresolved", () => {
     const kitgun = plannerWeaponNames().find((n) => n === "Catchmoon");
     expect(kitgun).toBe("Catchmoon");

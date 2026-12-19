@@ -166,9 +166,14 @@ const RIVEN_MODS_BY_CATEGORY: Record<string, string> = {
   DrifterMelee: MELEE_RIVEN_KEY,
 };
 
-/** DE's marker for a companion weapon, the only riven-capable group outside the
- * four main product categories. */
-const SENTINEL_WEAPON_TAG = "SENTINEL_WEAPON";
+/** DE's markers for a companion weapon, the only riven-capable group outside the
+ * four main product categories: sentinel and MOA guns carry SENTINEL_WEAPON, the
+ * hound ones (Akaten, Batoten, Lacerten) HOUND_WEAPON. */
+const COMPANION_WEAPON_TAGS: readonly string[] = ["SENTINEL_WEAPON", "HOUND_WEAPON"];
+
+function isCompanionWeapon(info: WeaponInfo): boolean {
+  return info.compatibilityTags.some((tag) => COMPANION_WEAPON_TAGS.includes(tag));
+}
 
 // Companion weapons have NO stat pool of their own - the only randomized
 // sentinel entry is the VEILED `RawSentinelWeaponRandomMod`, which has no
@@ -465,10 +470,10 @@ export function resolveRivenType(weaponName: string): string | null {
   if (byCategory) return byCategory;
 
   // Only companion weapons get the holster fallback. A leftover omegaAttenuation
-  // proves nothing - exalted, hound and Sirocco all carry one without rivens.
+  // proves nothing - exalted weapons and Sirocco carry one without rivens.
   // The veiled mod is the real marker: RawSentinelWeaponRandomMod exists, and no
-  // veiled exalted/hound/amp riven does.
-  if (!info.compatibilityTags.includes(SENTINEL_WEAPON_TAG)) return null;
+  // veiled exalted/amp riven does. Hound weapons share it and holster as MELEE.
+  if (!isCompanionWeapon(info)) return null;
 
   // Burst Laser and its Prime/Prisma variants carry no holsterCategory at all;
   // the class is still stated, in the path.
@@ -481,12 +486,19 @@ export function getRivenWeaponFacts(weaponName: string): {
   uniqueName: string;
   rivenTypeKey: string;
   compatibilityTags: readonly string[];
+  /** Sentinel, MOA or hound weapon: DE's NotSentinel rolls never land on it. */
+  companion: boolean;
 } | null {
   ensureBuilt();
   const info = _weaponByNameLc.get(weaponName.toLowerCase());
   const rivenTypeKey = resolveRivenType(weaponName);
   if (!info || !rivenTypeKey) return null;
-  return { uniqueName: info.uniqueName, rivenTypeKey, compatibilityTags: info.compatibilityTags };
+  return {
+    uniqueName: info.uniqueName,
+    rivenTypeKey,
+    compatibilityTags: info.compatibilityTags,
+    companion: isCompanionWeapon(info),
+  };
 }
 
 /** Returns the upgrade entries for a riven mod type. */
