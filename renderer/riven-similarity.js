@@ -17,10 +17,42 @@ export function canonicalRivenStatName(name) {
   return STAT_NAME_CANON[n] || n;
 }
 
+// Stats the game shows as raw values, not percents: "+2.8 Range",
+// "+1.2 Punch Through", "+12 Initial Combo", "+5.8s Combo Duration".
+// WFM calls initial combo "channeling_damage".
+/** @type {Map<string, string>} */
+const FLAT_STAT_UNITS = new Map([
+  ["range", ""],
+  ["punch through", ""],
+  ["initial combo", ""],
+  ["channeling damage", ""],
+  ["combo duration", "s"],
+]);
+
+/** @param {string | null | undefined} name */
+function flatStatUnit(name) {
+  return FLAT_STAT_UNITS.get(canonicalRivenStatName((name || "").replace(/_/g, " "))) ?? null;
+}
+
+/** @param {string | null | undefined} name */
+export function isFlatRivenStat(name) {
+  return flatStatUnit(name) != null;
+}
+
+/** The suffix a stat's value takes: "%" for most, "s" or nothing for raw ones. */
+/** @param {string | null | undefined} name */
+export function rivenStatUnit(name) {
+  return flatStatUnit(name) ?? "%";
+}
+
 // WFM sends the in-game signed value (zoom -4.4, recoil 4.6) and faction
 // damage as a multiplier (0.98), whether the stat is a buff or a curse.
 /** @param {{ name?: string | null, value: number }} stat */
 export function formatRivenListingStatValue(stat) {
   if (/^Damage Vs /i.test(stat.name || "")) return `x${stat.value.toFixed(2)}`;
-  return `${stat.value < 0 ? "−" : "+"}${Math.abs(Math.round(stat.value))}%`;
+  const sign = stat.value < 0 ? "−" : "+";
+  if (isFlatRivenStat(stat.name)) {
+    return `${sign}${Math.abs(Math.round(stat.value * 10) / 10)}${rivenStatUnit(stat.name)}`;
+  }
+  return `${sign}${Math.abs(Math.round(stat.value))}%`;
 }

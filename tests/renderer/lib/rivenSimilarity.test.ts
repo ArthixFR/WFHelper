@@ -3,7 +3,20 @@ import { describe, expect, it } from "vitest";
 import {
   canonicalRivenStatName,
   formatRivenListingStatValue,
+  rivenStatUnit,
 } from "../../../renderer/riven-similarity.js";
+
+describe("rivenStatUnit", () => {
+  it("gives raw stats their in-game unit and other stats a percent", () => {
+    expect(rivenStatUnit("Range")).toBe("");
+    expect(rivenStatUnit("Punch Through")).toBe("");
+    expect(rivenStatUnit("Initial Combo")).toBe("");
+    expect(rivenStatUnit("channeling_damage")).toBe("");
+    expect(rivenStatUnit("Combo Duration")).toBe("s");
+    expect(rivenStatUnit("Critical Chance")).toBe("%");
+    expect(rivenStatUnit(null)).toBe("%");
+  });
+});
 
 describe("canonicalRivenStatName", () => {
   it("merges names that share one underlying attribute", () => {
@@ -34,6 +47,16 @@ describe("formatRivenListingStatValue", () => {
     expect(formatRivenListingStatValue({ name: "Weapon Recoil", value: 4.6 })).toBe("+5%");
     expect(formatRivenListingStatValue({ name: "Critical Damage", value: 110 })).toBe("+110%");
     expect(formatRivenListingStatValue({ name: "Multishot", value: -30.2 })).toBe("−30%");
+  });
+
+  it("prints melee range in metres, with no percent", () => {
+    expect(formatRivenListingStatValue({ name: "Range", value: 2.84 })).toBe("+2.8");
+    expect(formatRivenListingStatValue({ name: "range", value: -1.2 })).toBe("−1.2");
+  });
+
+  it("prints punch through raw and combo duration in seconds", () => {
+    expect(formatRivenListingStatValue({ name: "Punch Through", value: 1.24 })).toBe("+1.2");
+    expect(formatRivenListingStatValue({ name: "Combo Duration", value: 5.8 })).toBe("+5.8s");
   });
 
   it("prints faction damage as the multiplier WFM sends", () => {

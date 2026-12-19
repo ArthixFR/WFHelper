@@ -10,6 +10,7 @@
   import {
     canonicalRivenStatName,
     formatRivenListingStatValue,
+    rivenStatUnit,
   } from "../../renderer/riven-similarity.js";
   import { localizeRivenStatName } from "../../renderer/riven-stat-labels.js";
   import {
@@ -466,7 +467,7 @@
                 >
                   {stat.multiplier
                     ? `x${stat.displayValue}`
-                    : `${stat.displayValue >= 0 ? "+" : ""}${stat.displayValue}%`}
+                    : `${stat.displayValue >= 0 ? "+" : ""}${stat.displayValue}${rivenStatUnit(stat.name)}`}
                 </span>
                 <span
                   class="text-base text-text-primary overflow-hidden text-ellipsis whitespace-nowrap"

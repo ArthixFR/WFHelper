@@ -1,4 +1,8 @@
-import { canonicalRivenStatName, formatRivenListingStatValue } from "./riven-similarity.js";
+import {
+  canonicalRivenStatName,
+  formatRivenListingStatValue,
+  rivenStatUnit,
+} from "./riven-similarity.js";
 import { localizeRivenStatName } from "./riven-stat-labels.js";
 import { rollRange } from "./riven-roll-range.js";
 import { planIconElement } from "./riven-plan-icons.js";
@@ -116,7 +120,7 @@ function buildStatRow(stat) {
       typeof stat.displayPositive === "boolean" ? stat.displayPositive : stat.positive;
     const sign = displayPositive ? "+" : "\u2212";
     if (stat.value != null) {
-      valueEl.textContent = sign + stat.value + "%";
+      valueEl.textContent = sign + stat.value + rivenStatUnit(stat.name);
     } else {
       valueEl.textContent = sign;
     }

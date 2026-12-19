@@ -35,6 +35,7 @@
   import { readStorage, writeStorage } from "../lib/persistence.js";
   import { tr } from "../lib/i18n.js";
   import { localizeRivenStatName } from "../../renderer/riven-stat-labels.js";
+  import { rivenStatUnit } from "../../renderer/riven-similarity.js";
   import {
     RIVEN_ATTR_GRADE_KEYS,
     RIVEN_ATTR_GRADE_ORDER,
@@ -304,7 +305,7 @@
       <span class="font-bold shrink-0 {stat.positive ? 'text-success' : 'text-danger'}">
         {stat.multiplier
           ? `x${stat.displayValue}`
-          : `${stat.displayValue >= 0 ? "+" : ""}${stat.displayValue}%`}
+          : `${stat.displayValue >= 0 ? "+" : ""}${stat.displayValue}${rivenStatUnit(stat.name)}`}
       </span>
       {#if elementIcon(stat.name)}
         <img class={iconCls} src={elementIcon(stat.name)} alt="" />
