@@ -21,8 +21,10 @@ export interface RivenPlannerEntry {
 }
 
 export interface RivenPlannerState {
-  /** Weapon whose plan the roll overlay checks, by English name. */
+  /** The plan edited last, by English weapon name: the one the roll overlay checks. */
   active: string | null;
+  /** The roll overlay checks new cards against the active plan. */
+  follow: boolean;
   /** Play the notification sound when a rolled card meets the active plan. */
   ding: boolean;
   entries: Record<string, RivenPlannerEntry>;
@@ -46,7 +48,7 @@ export function defaultRivenPlan(layout: RivenLayout = "3p1n"): RivenPlan {
 }
 
 export function emptyPlannerState(): RivenPlannerState {
-  return { active: null, ding: true, entries: {} };
+  return { active: null, follow: true, ding: true, entries: {} };
 }
 
 /** The weapon with a player's corrections laid over the export's pool. */
@@ -147,6 +149,7 @@ export function sanitizePlannerState(raw: unknown): RivenPlannerState {
     }
   }
   if (typeof raw.active === "string" && state.entries[raw.active]) state.active = raw.active;
+  state.follow = raw.follow !== false;
   state.ding = raw.ding !== false;
   return state;
 }

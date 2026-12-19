@@ -25,9 +25,14 @@ function save(next: RivenPlannerState): RivenPlannerState {
   return next;
 }
 
+/** Saves a plan and makes it the one the roll overlay follows. */
 export function savePlannerEntry(entry: RivenPlannerEntry): RivenPlannerState {
   const current = getPlannerState();
-  return save({ ...current, entries: { ...current.entries, [entry.weapon]: entry } });
+  return save({
+    ...current,
+    active: entry.weapon,
+    entries: { ...current.entries, [entry.weapon]: entry },
+  });
 }
 
 export function deletePlannerEntry(weapon: string): RivenPlannerState {
@@ -37,9 +42,8 @@ export function deletePlannerEntry(weapon: string): RivenPlannerState {
   return save({ ...current, entries, active: current.active === weapon ? null : current.active });
 }
 
-/** Points the roll overlay at a saved plan, or at none. */
-export function setActivePlan(weapon: string | null, ding?: boolean): RivenPlannerState {
+/** Turns the roll overlay's plan check, or its sound, on or off. */
+export function setPlanFollow(follow?: boolean, ding?: boolean): RivenPlannerState {
   const current = getPlannerState();
-  const active = weapon && current.entries[weapon] ? weapon : null;
-  return save({ ...current, active, ding: ding ?? current.ding });
+  return save({ ...current, follow: follow ?? current.follow, ding: ding ?? current.ding });
 }

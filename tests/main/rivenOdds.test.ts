@@ -11,6 +11,7 @@ import {
   type PoolState,
   type RivenPlan,
 } from "../../config/shared/rivenOdds";
+import { sanitizePlannerState } from "../../config/shared/rivenPlanState";
 
 function trait(
   tag: string,
@@ -205,5 +206,12 @@ describe("rollProgress", () => {
     // A harsh curse grades low but rolled high, and the splice keeps that roll.
     expect(rollProgress(w, p, card("C-")).spliceReady).toBe(true);
     expect(rollProgress(w, p, card("S")).spliceReady).toBe(false);
+  });
+});
+
+describe("planner state", () => {
+  it("follows the plan by default and keeps a saved choice", () => {
+    expect(sanitizePlannerState({}).follow).toBe(true);
+    expect(sanitizePlannerState({ follow: false }).follow).toBe(false);
   });
 });

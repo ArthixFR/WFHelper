@@ -694,8 +694,8 @@ export interface IpcInvokeMap {
     args: [weapon: string];
     return: RivenPlannerState;
   };
-  activateRivenPlan: {
-    args: [weapon: string | null, ding?: boolean];
+  setRivenPlanFollow: {
+    args: [follow?: boolean, ding?: boolean];
     return: RivenPlannerState;
   };
   createRivenAuction: {

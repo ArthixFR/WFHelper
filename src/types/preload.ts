@@ -258,9 +258,9 @@ export interface PreloadAPI {
   deleteRivenPlan: (
     ...args: IpcInvokeMap["deleteRivenPlan"]["args"]
   ) => Promise<IpcInvokeMap["deleteRivenPlan"]["return"]>;
-  activateRivenPlan: (
-    ...args: IpcInvokeMap["activateRivenPlan"]["args"]
-  ) => Promise<IpcInvokeMap["activateRivenPlan"]["return"]>;
+  setRivenPlanFollow: (
+    ...args: IpcInvokeMap["setRivenPlanFollow"]["args"]
+  ) => Promise<IpcInvokeMap["setRivenPlanFollow"]["return"]>;
   getArbiRuns: () => Promise<IpcInvokeMap["getArbiRuns"]["return"]>;
   refreshArbiRuns: () => Promise<IpcInvokeMap["refreshArbiRuns"]["return"]>;
   setArbiRunVitus: (

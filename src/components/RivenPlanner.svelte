@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { invoke } from "../lib/ipc.js";
+  import { confirmWithDialog, invoke } from "../lib/ipc.js";
   import { locale, tr, type MessageKey } from "../lib/i18n.js";
   import { readStorage, writeStorage } from "../lib/persistence.js";
   import ThemedInput from "./ThemedInput.svelte";
@@ -76,7 +76,27 @@
   const traitByTag = $derived(new Map((effective?.traits ?? []).map((t) => [t.tag, t])));
   const spliceTags = $derived(new Set((effective?.splices ?? []).map((s) => s.tag)));
   const usedSplice = $derived(plan.positives.flat().find((t) => spliceTags.has(t)) ?? null);
-  const following = $derived(Boolean(weapon && plannerState?.active === weapon.name));
+  const following = $derived(plannerState?.follow !== false);
+
+  /** A lock change worth a fifth of the Kuva or more, to offer with one click. */
+  const suggestion = $derived.by(() => {
+    if (!effective || !result?.ok) return null;
+    const base = $state.snapshot(plan);
+    const options: Array<RivenPlan["lock"]> = [];
+    if (base.lock) options.push(null);
+    for (const slot of [...base.positives.keys(), ...(shape.negative ? [NEGATIVE_SLOT] : [])]) {
+      if (slot !== base.lock?.slot && canLock(slot)) {
+        options.push({ slot, grade: base.lock?.grade ?? null });
+      }
+    }
+    let best: { lock: RivenPlan["lock"]; result: NonNullable<typeof result> } | null = null;
+    for (const lock of options) {
+      const other = evaluatePlan(effective, { ...base, lock });
+      if (other.ok && (!best || other.kuva.max < best.result.kuva.max))
+        best = { lock, result: other };
+    }
+    return best && best.result.kuva.max < result.kuva.max * 0.8 ? best : null;
+  });
 
   const LAYOUT_OPTIONS = $derived(
     RIVEN_LAYOUTS.map((value) => ({ value, label: layoutLabel(value) })),
@@ -246,22 +266,33 @@
     scheduleSave();
   });
 
-  async function setFollowing(on: boolean): Promise<void> {
+  /** Forgets this weapon's plan; the overlay stops checking rolls when it was the followed one. */
+  async function deletePlan(): Promise<void> {
     if (!weapon) return;
+    const name = weapon.name;
+    const ok = await confirmWithDialog($tr("rivens.planner.deleteConfirm", { weapon: name }), $tr);
+    if (!ok) return;
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
-    await invoke("saveRivenPlan", {
-      weapon: weapon.name,
-      plan: $state.snapshot(plan),
-      overrides: $state.snapshot(overrides),
-    });
-    plannerState = await invoke("activateRivenPlan", on ? weapon.name : null);
+    // Cleared before the plan resets, so the reset is not saved straight back.
+    weaponRequest += 1;
+    loadedWeapon = "";
+    weapon = null;
+    weaponSearch = "";
+    plan = defaultRivenPlan();
+    overrides = {};
+    writeStorage(LAST_WEAPON_KEY, "");
+    plannerState = await invoke("deleteRivenPlan", name);
+  }
+
+  async function setFollowing(on: boolean): Promise<void> {
+    plannerState = await invoke("setRivenPlanFollow", on);
   }
 
   async function setDing(on: boolean): Promise<void> {
-    plannerState = await invoke("activateRivenPlan", plannerState?.active ?? null, on);
+    plannerState = await invoke("setRivenPlanFollow", undefined, on);
   }
 
   onMount(async () => {
@@ -292,6 +323,18 @@
 
   function kuva(n: number): string {
     return number(Math.round(n / 100) * 100);
+  }
+
+  /** "N" of "1 in N" for a chance per cycle. */
+  function oneIn(p: number): string {
+    if (!(p > 0)) return "\u221E";
+    const n = 1 / p;
+    return number(n, n < 10 ? 1 : 0);
+  }
+
+  /** "1 in N" across an interval of chances: the likelier end is the smaller N. */
+  function oddsSpan(chance: Interval): string {
+    return span({ min: 1 / chance.max, max: 1 / chance.min }, (n) => oneIn(1 / n));
   }
 
   function percent(p: number): string {
@@ -364,6 +407,13 @@
           </div>
         {/if}
       </div>
+      {#if weapon && plannerState?.entries[weapon.name]}
+        <button
+          class="self-end border-0 bg-transparent p-0 text-xs text-text-muted cursor-pointer hover:text-danger"
+          data-riven-planner-delete
+          onclick={() => void deletePlan()}>{$tr("rivens.planner.deletePlan")}</button
+        >
+      {/if}
     </div>
 
     {#if weapon}
@@ -547,9 +597,14 @@
             <strong class="text-accent-bright">{span(result.kuva, kuva)}</strong></span
           >
         </div>
+        <div class="text-sm text-text-primary" data-riven-planner-odds>
+          {$tr("rivens.planner.finalChance", {
+            odds: oddsSpan(result.finalChance),
+            chance: span(result.finalChance, percent),
+          })}
+        </div>
         <div class="text-xs text-text-muted">
-          {$tr("rivens.planner.finalChance", { chance: span(result.finalChance, percent) })}
-          · {$tr("rivens.planner.attempts", {
+          {$tr("rivens.planner.attempts", {
             half: span(result.attempts50, (n) => number(n)),
             most: span(result.attempts90, (n) => number(n)),
           })}
@@ -558,6 +613,28 @@
           <div class="text-xs text-warning">{$tr("rivens.planner.uncertain")}</div>
         {/if}
       </ThemedPanel>
+
+      {#if suggestion}
+        {@const lockTag = suggestion.lock ? slotTags(suggestion.lock.slot)[0] : null}
+        <ThemedPanel
+          className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm text-text-primary"
+        >
+          <span class="flex-1 min-w-0" data-riven-planner-suggestion
+            >{$tr(lockTag ? "rivens.planner.suggestLock" : "rivens.planner.suggestNoLock", {
+              stat: nameOf(lockTag),
+              rolls: span(suggestion.result.rolls, rolls),
+              kuva: span(suggestion.result.kuva, kuva),
+              rollsNow: span(result.rolls, rolls),
+              kuvaNow: span(result.kuva, kuva),
+            })}</span
+          >
+          <button
+            class="py-1 px-2.5 rounded border border-accent text-accent text-xs cursor-pointer hover:bg-accent hover:text-bg-base"
+            onclick={() => (plan.lock = suggestion?.lock ?? null)}
+            >{$tr("rivens.planner.apply")}</button
+          >
+        </ThemedPanel>
+      {/if}
 
       <ol class="flex flex-col gap-1.5 m-0 p-0 list-none">
         {#each result.stages as stage, index (index)}
@@ -568,7 +645,11 @@
                 <span class="text-sm text-text-primary">{stageText(stage)}</span>
               </div>
               <div class="flex flex-wrap gap-x-4 text-xs text-text-muted pl-5">
-                <span>{$tr("rivens.planner.perRoll", { chance: span(stage.chance, percent) })}</span
+                <span
+                  >{$tr("rivens.planner.perRoll", {
+                    odds: oddsSpan(stage.chance),
+                    chance: span(stage.chance, percent),
+                  })}</span
                 >
                 <span
                   >{$tr("rivens.planner.expectedRolls", { rolls: span(stage.rolls, rolls) })}</span

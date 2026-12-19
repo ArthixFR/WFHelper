@@ -140,7 +140,7 @@ export const RIVEN_PLANNER_WEAPON = "riven-planner:weapon";
 export const RIVEN_PLANNER_STATE = "riven-planner:state";
 export const RIVEN_PLANNER_SAVE = "riven-planner:save";
 export const RIVEN_PLANNER_DELETE = "riven-planner:delete";
-export const RIVEN_PLANNER_ACTIVATE = "riven-planner:activate";
+export const RIVEN_PLANNER_FOLLOW = "riven-planner:follow";
 export const RIVEN_PLAN_PROGRESS = "riven-plan-progress";
 
 export const OVERLAY_GET_SETTINGS = "overlay:get-settings";

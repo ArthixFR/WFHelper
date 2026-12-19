@@ -7,7 +7,7 @@ import {
   deletePlannerEntry,
   getPlannerState,
   savePlannerEntry,
-  setActivePlan,
+  setPlanFollow,
 } from "../services/rivenPlanStore";
 import { getNotificationSound } from "../services/notificationSound";
 import { normalizeNotificationVolume } from "../config/shared/notificationSound";
@@ -15,7 +15,7 @@ import { rollProgress, type ReadTrait, type RollProgress } from "../config/share
 import { applyOverrides, sanitizePlannerEntry } from "../config/shared/rivenPlanState";
 import {
   NOTIFICATION_SOUND_PLAY,
-  RIVEN_PLANNER_ACTIVATE,
+  RIVEN_PLANNER_FOLLOW,
   RIVEN_PLANNER_DELETE,
   RIVEN_PLANNER_SAVE,
   RIVEN_PLANNER_STATE,
@@ -57,7 +57,7 @@ export function planProgressFor(
   stats: readonly PlanCardStat[],
 ): RivenPlanProgress | null {
   const state = getPlannerState();
-  const entry = state.active ? state.entries[state.active] : null;
+  const entry = state.follow && state.active ? state.entries[state.active] : null;
   if (!entry || !weaponName) return null;
   const family = rivenData.getRivenFamilySlug(weaponName);
   if (!family || family !== rivenData.getRivenFamilySlug(entry.weapon)) return null;
@@ -117,9 +117,12 @@ export function register(): void {
   });
 
   handleAuthorized(
-    RIVEN_PLANNER_ACTIVATE,
+    RIVEN_PLANNER_FOLLOW,
     assertMainRendererSender,
-    (_event, weapon: unknown, ding: unknown) =>
-      setActivePlan(weaponArg(weapon), typeof ding === "boolean" ? ding : undefined),
+    (_event, follow: unknown, ding: unknown) =>
+      setPlanFollow(
+        typeof follow === "boolean" ? follow : undefined,
+        typeof ding === "boolean" ? ding : undefined,
+      ),
   );
 }

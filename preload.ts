@@ -125,7 +125,7 @@ import {
   RIVEN_PLANNER_STATE,
   RIVEN_PLANNER_SAVE,
   RIVEN_PLANNER_DELETE,
-  RIVEN_PLANNER_ACTIVATE,
+  RIVEN_PLANNER_FOLLOW,
   RIVENS_CREATE_AUCTION,
   RIVENS_UPDATE_AUCTION,
   RIVENS_DELETE_AUCTION,
@@ -389,7 +389,7 @@ try {
     getRivenPlannerState: inv<"getRivenPlannerState">(RIVEN_PLANNER_STATE),
     saveRivenPlan: inv<"saveRivenPlan">(RIVEN_PLANNER_SAVE),
     deleteRivenPlan: inv<"deleteRivenPlan">(RIVEN_PLANNER_DELETE),
-    activateRivenPlan: inv<"activateRivenPlan">(RIVEN_PLANNER_ACTIVATE),
+    setRivenPlanFollow: inv<"setRivenPlanFollow">(RIVEN_PLANNER_FOLLOW),
 
     getArbiRuns: inv<"getArbiRuns">(ARBI_GET_RUNS),
     refreshArbiRuns: inv<"refreshArbiRuns">(ARBI_REFRESH_RUNS),
