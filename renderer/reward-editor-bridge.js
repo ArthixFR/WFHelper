@@ -153,6 +153,7 @@
     "BestAttributes",
     "SimilarListings",
     "SimilarAuctions",
+    "PlanProgress",
   ]) {
     window.rivenOverlay[`on${name}`] = () => () => {};
   }
