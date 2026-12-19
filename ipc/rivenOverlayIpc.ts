@@ -65,6 +65,7 @@ import {
   RIVEN_BEST_ATTRIBUTES,
   RIVEN_SIMILAR_LISTINGS,
   RIVEN_SIMILAR_AUCTIONS,
+  RIVEN_ROLL_RANGES,
   RIVEN_WEAPON_UPDATE,
   RIVEN_RESCAN_REQUEST,
   RIVEN_RESCAN,
@@ -178,6 +179,7 @@ export function markRivenRendererReady(senderId: number): boolean {
     RIVEN_SIMILAR_AUCTIONS,
     ctx.overlaySettings.rivenSimilarAuctionsShown !== false,
   );
+  entry.win.webContents.send(RIVEN_ROLL_RANGES, ctx.overlaySettings.rivenRollRangesShown !== false);
   if (readyRivenRenderers.has(senderId)) return true;
   readyRivenRenderers.add(senderId);
   for (const [channel, args] of rivenLastEvents) entry.win.webContents.send(channel, ...args);

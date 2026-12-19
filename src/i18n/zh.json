@@ -1274,6 +1274,7 @@
   "overlay.riven.planGoal.final": "完整目标",
   "overlay.riven.planLayoutOk": "布局正确",
   "overlay.riven.planLayoutWrong": "布局不对",
+  "overlay.riven.toggleRanges": "显示每个属性的最差和最佳数值",
   "overlay.riven.readFailed": "无法读取裂罅。请保持卡片可见，并将星际战甲的界面语言设置为英语。",
   "overlay.riven.textTooSmall": "裂罅文字太小，无法可靠识别。请提高星际战甲的界面缩放或窗口尺寸。",
   "overlay.riven.rescan": "重新扫描裂罅和关联武器",

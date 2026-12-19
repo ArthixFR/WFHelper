@@ -343,6 +343,7 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
       overlayDragHintDismissed: booleanSetting("overlayDragHintDismissed"),
       linuxOverlaysInteractive: booleanSetting("linuxOverlaysInteractive"),
       rivenSimilarAuctionsShown: booleanSetting("rivenSimilarAuctionsShown"),
+      rivenRollRangesShown: booleanSetting("rivenRollRangesShown"),
       rivenSimilarMinMatch: oneOf(
         RIVEN_SIMILAR_MIN_MATCH_OPTIONS,
         candidate.rivenSimilarMinMatch,

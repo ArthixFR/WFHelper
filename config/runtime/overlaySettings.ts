@@ -154,6 +154,8 @@ export interface OverlaySettings {
   linuxOverlaysInteractive: boolean;
   /** "Similar on WFM" in the riven overlay and riven modal lists bidding auctions too. */
   rivenSimilarAuctionsShown: boolean;
+  /** The riven overlay prints each stat's weakest and strongest roll under its bar. */
+  rivenRollRangesShown: boolean;
   /** Riven modal: lowest match % a partial "Similar on WFM" listing needs. */
   rivenSimilarMinMatch: RivenSimilarMinMatch;
   /** Riven modal: how much the match % weighs roll values against shared stats. */
@@ -245,6 +247,7 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   overlayDragHintDismissed: false,
   linuxOverlaysInteractive: false,
   rivenSimilarAuctionsShown: true,
+  rivenRollRangesShown: true,
   rivenSimilarMinMatch: 50,
   rivenSimilarRollWeight: "moderate",
 });

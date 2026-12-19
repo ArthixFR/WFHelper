@@ -78,6 +78,8 @@ import {
   OVERLAY_SAVE_SCALE,
   RIVEN_SET_SIMILAR_AUCTIONS,
   RIVEN_SIMILAR_AUCTIONS,
+  RIVEN_SET_ROLL_RANGES,
+  RIVEN_ROLL_RANGES,
 } from "../config/shared/ipcChannels";
 import {
   OVERLAY_FORWARDED_COLOR_VARS,
@@ -317,6 +319,14 @@ function shareRivenSimilarAuctions(): void {
   broadcastToRenderers(RIVEN_SIMILAR_AUCTIONS, shown);
 }
 
+let sharedRivenRollRanges = true;
+
+function shareRivenRollRanges(): void {
+  const shown = ctx.overlaySettings.rivenRollRangesShown !== false;
+  sharedRivenRollRanges = shown;
+  rivenOverlayIpc.forEachRivenWindow((win) => win.webContents.send(RIVEN_ROLL_RANGES, shown));
+}
+
 function onRelicRewardTrigger(source = "manual", stalenessMs = 0): void {
   rewardOverlayIpc.onRelicRewardTrigger(
     source,
@@ -441,6 +451,7 @@ function moveInteractiveOverlayWindow(sender: WebContents, rawDelta: unknown): v
 
 function register(): void {
   sharedRivenSimilarAuctions = ctx.overlaySettings.rivenSimilarAuctionsShown !== false;
+  sharedRivenRollRanges = ctx.overlaySettings.rivenRollRangesShown !== false;
   if (process.platform === "win32") {
     // The game-only keyboard hook stops matching once an overlay takes focus.
     const attachInteractionShortcut = (win: BrowserWindow) => {
@@ -578,6 +589,9 @@ function register(): void {
       if ((settings.rivenSimilarAuctionsShown !== false) !== sharedRivenSimilarAuctions) {
         shareRivenSimilarAuctions();
       }
+      if ((settings.rivenRollRangesShown !== false) !== sharedRivenRollRanges) {
+        shareRivenRollRanges();
+      }
       if (
         settings.rivenSimilarMinMatch !== previousSettings.rivenSimilarMinMatch ||
         settings.rivenSimilarRollWeight !== previousSettings.rivenSimilarRollWeight
@@ -599,6 +613,19 @@ function register(): void {
       });
       shareRivenSimilarAuctions();
       return settings.rivenSimilarAuctionsShown;
+    },
+  );
+
+  handleAuthorized(
+    RIVEN_SET_ROLL_RANGES,
+    assertRivenOverlayRendererSender,
+    async (_event, shown: unknown) => {
+      if (typeof shown !== "boolean") throw new Error("Roll ranges setting must be a boolean");
+      const settings = await settingsController.setOverlaySettingsWithLifecycle({
+        rivenRollRangesShown: shown,
+      });
+      shareRivenRollRanges();
+      return settings.rivenRollRangesShown;
     },
   );
 

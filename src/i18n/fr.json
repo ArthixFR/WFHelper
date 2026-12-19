@@ -1152,6 +1152,7 @@
   "overlay.riven.planGoal.final": "la cible complète",
   "overlay.riven.planLayoutOk": "bonne disposition",
   "overlay.riven.planLayoutWrong": "mauvaise disposition",
+  "overlay.riven.toggleRanges": "Afficher le pire et le meilleur roll de chaque stat",
   "overlay.riven.readFailed": "Impossible de lire le riven. Gardez la carte visible et réglez la langue de l'interface de Warframe sur l'anglais.",
   "overlay.riven.textTooSmall": "Le texte du riven est trop petit pour être lu de façon fiable. Augmentez l'échelle de l'interface de Warframe ou la taille de la fenêtre.",
   "overlay.riven.rescan": "Rescanner la carte et l'arme liée",

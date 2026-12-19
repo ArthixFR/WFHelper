@@ -142,6 +142,8 @@ test.describe("riven roll planner", () => {
     await expect(rows.nth(1)).toHaveAttribute("data-plan-mark", "");
     await expect(rows.nth(3)).toHaveAttribute("data-plan-mark", "wanted");
     await expect(rows.nth(0).locator(".plan-mark")).toHaveAttribute("title", "Lock this stat");
+    // 150 at a mid roll spans 135 to 165.
+    await expect(right.locator(".roll-range").first()).toHaveText("135.0165.0");
     await right.screenshot({ path: test.info().outputPath("riven-overlay-plan.png") });
 
     // Once the lock carries over from the previous card it shows closed.

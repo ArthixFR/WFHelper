@@ -1,5 +1,6 @@
 import { canonicalRivenStatName, formatRivenListingStatValue } from "./riven-similarity.js";
 import { localizeRivenStatName } from "./riven-stat-labels.js";
+import { rollRange } from "./riven-roll-range.js";
 import { planIconElement } from "./riven-plan-icons.js";
 
 const _side = new URLSearchParams(window.location.search).get("side") || "left";
@@ -14,6 +15,8 @@ let _hasDisplayedStats = false;
 let _pendingBestAttrs = null;
 let _pendingListings = null;
 let _showAuctions = true;
+/** Each stat's lowest and highest roll under its bar. */
+let _showRanges = true;
 
 // Every panel string is rebuilt from this state, so a language change needs no rescan.
 let _scanningKey = "overlay.riven.scanning";
@@ -53,6 +56,8 @@ function setOverlayInteractiveMode(interactive) {
   const rescanButton = el("btn-rescan");
   if (rescanButton)
     rescanButton.classList.toggle("is-hidden", !_overlayInteractiveMode || !_isLeft);
+  const rangesButton = el("btn-ranges");
+  if (rangesButton) rangesButton.classList.toggle("is-hidden", !_overlayInteractiveMode);
   renderInteractionHint();
   if (!_overlayInteractiveMode) {
     document.documentElement.classList.remove("is-overlay-dragging");
@@ -133,6 +138,8 @@ function buildStatRow(stat) {
 
   // Roll quality progress bar
   if (stat.rollFloat != null && stat.grade && stat.grade !== "?") {
+    var barCol = document.createElement("div");
+    barCol.className = "roll-col";
     var barWrap = document.createElement("div");
     barWrap.className = "roll-bar-wrap";
     var barFill = document.createElement("div");
@@ -143,7 +150,21 @@ function buildStatRow(stat) {
     barFill.style.width = pct + "%";
     barFill.style.setProperty("--roll-grade-color", rollBarColor(stat.rollFloat, !stat.positive));
     barWrap.appendChild(barFill);
-    row.appendChild(barWrap);
+    barCol.appendChild(barWrap);
+    var range = _showRanges ? rollRange(stat) : null;
+    if (range) {
+      // Laid out like the bar: a curse's best roll is its mildest.
+      var ends = stat.positive ? [range.weak, range.strong] : [range.strong, range.weak];
+      var rangeEl = document.createElement("div");
+      rangeEl.className = "roll-range";
+      for (var end of ends) {
+        var endEl = document.createElement("span");
+        endEl.textContent = end.toFixed(range.decimals);
+        rangeEl.appendChild(endEl);
+      }
+      barCol.appendChild(rangeEl);
+    }
+    row.appendChild(barCol);
   }
 
   return row;
@@ -593,6 +614,17 @@ function renderSimilarListings(payload) {
   wrapper.classList.remove("is-hidden");
 }
 
+function setShowRanges(shown) {
+  if (_showRanges === shown) return;
+  _showRanges = shown;
+  const toggle = el("btn-ranges");
+  if (toggle) {
+    toggle.classList.toggle("active", shown);
+    toggle.setAttribute("aria-pressed", String(shown));
+  }
+  if (_hasDisplayedStats) renderStats(_renderedStats);
+}
+
 function setShowAuctions(shown) {
   _showAuctions = shown;
   const toggle = el("btn-similar-auctions");
@@ -932,6 +964,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   el("btn-close").addEventListener("click", () => window.rivenOverlay.close());
   el("btn-rescan").addEventListener("click", () => window.rivenOverlay.requestRescan());
+  el("btn-ranges").addEventListener("click", () => {
+    window.rivenOverlay.setRollRanges(!_showRanges).catch(() => {
+      // a failed save leaves the saved value on screen
+    });
+  });
   el("btn-similar-auctions").addEventListener("click", () => {
     window.rivenOverlay.setSimilarAuctions(!_showAuctions).catch(() => {
       // a failed save leaves the saved value on screen
@@ -987,6 +1024,7 @@ document.addEventListener("DOMContentLoaded", () => {
   window.rivenOverlay.onBestAttributes((attrs) => renderBestAttributes(attrs));
   window.rivenOverlay.onSimilarListings((listings) => renderSimilarListings(listings));
   window.rivenOverlay.onSimilarAuctions((shown) => setShowAuctions(shown));
+  window.rivenOverlay.onRollRanges((shown) => setShowRanges(shown));
 
   window.overlayI18n.onApply(renderDynamicText);
   void window.overlayI18n.load(() => window.rivenOverlay.getMessages()).then(finishBootstrap);

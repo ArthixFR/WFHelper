@@ -181,6 +181,7 @@ module.exports = [
       "renderer/riven-overlay.js",
       "renderer/riven-similarity.js",
       "renderer/riven-stat-labels.js",
+      "renderer/riven-roll-range.js",
       "renderer/riven-plan-icons.js",
     ],
     languageOptions: {

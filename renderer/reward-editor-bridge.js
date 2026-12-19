@@ -136,6 +136,7 @@
     requestRescan: () => {},
     openAuction: () => {},
     setSimilarAuctions: async () => {},
+    setRollRanges: async () => {},
   };
   for (const name of [
     "SessionStart",
@@ -154,6 +155,7 @@
     "SimilarListings",
     "SimilarAuctions",
     "PlanProgress",
+    "RollRanges",
   ]) {
     window.rivenOverlay[`on${name}`] = () => () => {};
   }
