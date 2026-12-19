@@ -192,6 +192,7 @@ export const RIVEN_SIMILAR_AUCTIONS = "riven-similar-auctions";
 export const RIVEN_SET_ROLL_RANGES = "riven-set-roll-ranges";
 export const RIVEN_ROLL_RANGES = "riven-roll-ranges";
 export const RIVEN_RESCAN_REQUEST = "riven-rescan-request";
+export const RIVEN_RESCAN_ROLL_REQUEST = "riven-rescan-roll-request";
 export const RIVEN_RESCAN = "riven-rescan";
 export const RIVEN_WEAPON_MISSING = "riven-weapon-missing";
 

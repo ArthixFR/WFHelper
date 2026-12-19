@@ -195,6 +195,20 @@ test.describe("riven roll planner", () => {
         });
       }
     });
+    // In interactive mode each panel has its own rescan, the new roll's for its card only.
+    await evaluateInMain(app, ({ BrowserWindow }) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (win.webContents.getURL().includes("riven-overlay")) {
+          win.webContents.send("overlay-interaction-mode", { interactive: true });
+        }
+      }
+    });
+    await expect(right.locator("#btn-rescan")).toBeVisible();
+    await expect(right.locator("#btn-rescan")).toHaveAttribute("title", "Rescan the new roll only");
+    await expect(left.locator("#btn-rescan")).toHaveAttribute(
+      "title",
+      "Rescan card and linked weapon",
+    );
 
     for (const panel of [left, right]) {
       const first = panel.locator("#stats-list .stat-row").first();

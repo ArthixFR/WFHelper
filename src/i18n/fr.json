@@ -1156,6 +1156,7 @@
   "overlay.riven.readFailed": "Impossible de lire le riven. Gardez la carte visible et réglez la langue de l'interface de Warframe sur l'anglais.",
   "overlay.riven.textTooSmall": "Le texte du riven est trop petit pour être lu de façon fiable. Augmentez l'échelle de l'interface de Warframe ou la taille de la fenêtre.",
   "overlay.riven.rescan": "Rescanner la carte et l'arme liée",
+  "overlay.riven.rescanRoll": "Relire uniquement le nouveau roll",
   "overlay.riven.rescanning": "Nouveau scan...",
   "overlay.riven.rollReadFailed": "Impossible de lire le nouveau roll. Gardez les deux cartes visibles et réglez la langue de l'interface de Warframe sur l'anglais.",
   "overlay.riven.rolls": "Rolls : {count}",

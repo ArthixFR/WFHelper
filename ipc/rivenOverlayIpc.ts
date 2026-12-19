@@ -69,6 +69,7 @@ import {
   RIVEN_ROLL_RANGES,
   RIVEN_WEAPON_UPDATE,
   RIVEN_RESCAN_REQUEST,
+  RIVEN_RESCAN_ROLL_REQUEST,
   RIVEN_RESCAN,
   RIVEN_WEAPON_MISSING,
 } from "../config/shared/ipcChannels";
@@ -903,6 +904,32 @@ function rescanVisibleRivenCard(): void {
   triggerInitialScan(_rivenScanLayout);
 }
 
+/** Reads the new-roll card again, leaving the current card and the roll count alone. */
+async function rescanNewRollCard(): Promise<void> {
+  const serial = rollScanGeneration.begin();
+  if (_rivenRollScanTimer) {
+    clearTimeout(_rivenRollScanTimer);
+    _rivenRollScanTimer = null;
+  }
+  rivenScan.resetRivenScanAbort();
+  try {
+    const panels = await rivenScan.scanNewRoll();
+    if (!rollScanGeneration.isCurrent(serial)) return;
+    if (panels.right.length === 0 || looksLikeStaleCardRead(panels.right, [_rivenInitialStats])) {
+      log.warn("[RivenScan] new-roll rescan read no new card - keeping the panel as it was");
+      return;
+    }
+    const leftStats = panels.left.length > 0 ? panels.left : _rivenInitialStats;
+    _rivenNewRollStats = panels.right;
+    _rivenHasRollResult = true;
+    rivenSession.onRollCorrected(getRivenWindows(), { left: leftStats, right: panels.right });
+    sendRollGrades(leftStats, panels.right);
+    searchSimilarListings(panels.right);
+  } catch (err) {
+    log.warn("[RivenScan] new-roll rescan failed:", String(err));
+  }
+}
+
 export function onRivenManualRescan(source = "hotkey"): void {
   if (!isRivenOverlayEnabled()) {
     log.info("[OverlayRoute] riven rescan ignored - the riven overlay is off");
@@ -1069,6 +1096,12 @@ export function register(): void {
     if (!isAnyRivenWindowVisible()) return;
     log.info("[OverlayRoute] trigger=riven-manual-rescan");
     rescanVisibleRivenCard();
+  });
+
+  onAuthorized(RIVEN_RESCAN_ROLL_REQUEST, assertRivenOverlayRendererSender, () => {
+    if (!isAnyRivenWindowVisible()) return;
+    log.info("[OverlayRoute] trigger=riven-manual-roll-rescan");
+    void rescanNewRollCard();
   });
 
   onAuthorized(

@@ -56,8 +56,7 @@ function setOverlayInteractiveMode(interactive) {
   const closeButton = el("btn-close");
   if (closeButton) closeButton.classList.toggle("is-hidden", !_overlayInteractiveMode);
   const rescanButton = el("btn-rescan");
-  if (rescanButton)
-    rescanButton.classList.toggle("is-hidden", !_overlayInteractiveMode || !_isLeft);
+  if (rescanButton) rescanButton.classList.toggle("is-hidden", !_overlayInteractiveMode);
   const rangesButton = el("btn-ranges");
   if (rangesButton) rangesButton.classList.toggle("is-hidden", !_overlayInteractiveMode);
   renderInteractionHint();
@@ -935,6 +934,14 @@ function renderLayoutPreview(state) {
   }
 }
 
+/** The new-roll panel's button rereads only its own card. */
+function renderRescanTitle() {
+  const button = el("btn-rescan");
+  if (!button || _isLeft) return;
+  button.removeAttribute("data-i18n-title");
+  button.title = t("overlay.riven.rescanRoll");
+}
+
 function startOverlay() {
   const panel = el("panel");
   if (!_isLeft && panel) panel.classList.add("is-new");
@@ -942,6 +949,7 @@ function startOverlay() {
   renderRollBadge();
   renderScanningText();
   renderErrorBanner();
+  renderRescanTitle();
   setOverlayInteractiveMode(false);
   renderStats([]);
 }
@@ -971,7 +979,9 @@ document.addEventListener("DOMContentLoaded", () => {
   );
 
   el("btn-close").addEventListener("click", () => window.rivenOverlay.close());
-  el("btn-rescan").addEventListener("click", () => window.rivenOverlay.requestRescan());
+  el("btn-rescan").addEventListener("click", () =>
+    _isLeft ? window.rivenOverlay.requestRescan() : window.rivenOverlay.requestRollRescan(),
+  );
   el("btn-ranges").addEventListener("click", () => {
     window.rivenOverlay.setRollRanges(!_showRanges).catch(() => {
       // a failed save leaves the saved value on screen
@@ -995,6 +1005,7 @@ document.addEventListener("DOMContentLoaded", () => {
   window.rivenOverlay.onThemeVars((vars) => window.overlayTheme.applyThemeVars(vars));
   window.rivenOverlay.onMessages((messages) => {
     finishBootstrap(window.overlayI18n.apply(messages));
+    renderRescanTitle();
     renderPlanProgress();
   });
   window.rivenOverlay.onSessionStart((weapon) => onSessionStart(weapon));

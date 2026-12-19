@@ -125,6 +125,7 @@ const OVERLAY_MESSAGE_KEYS = [
   "overlay.riven.planThen",
   "overlay.riven.readFailed",
   "overlay.riven.rescan",
+  "overlay.riven.rescanRoll",
   "overlay.riven.rescanning",
   "overlay.riven.roll",
   "overlay.riven.rollReadFailed",

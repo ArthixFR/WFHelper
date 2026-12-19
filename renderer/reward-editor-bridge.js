@@ -134,6 +134,7 @@
   window.rivenOverlay = {
     ...previewApi,
     requestRescan: () => {},
+    requestRollRescan: () => {},
     openAuction: () => {},
     setSimilarAuctions: async () => {},
     setRollRanges: async () => {},

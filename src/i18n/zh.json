@@ -1278,6 +1278,7 @@
   "overlay.riven.readFailed": "无法读取裂罅。请保持卡片可见，并将星际战甲的界面语言设置为英语。",
   "overlay.riven.textTooSmall": "裂罅文字太小，无法可靠识别。请提高星际战甲的界面缩放或窗口尺寸。",
   "overlay.riven.rescan": "重新扫描裂罅和关联武器",
+  "overlay.riven.rescanRoll": "仅重新扫描新洗练",
   "overlay.riven.rescanning": "重新扫描中...",
   "overlay.riven.roll": "洗卡 {count}",
   "overlay.riven.rollReadFailed": "无法读取新的洗卡结果。请让两张卡都保持可见，并将星际战甲的界面语言设为英文。",
