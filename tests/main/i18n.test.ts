@@ -120,6 +120,7 @@ const FRENCH_SAME_AS_ENGLISH = new Set([
   "overlay.reward.rarity.rare",
   "overlay.reward.setParts",
   "overlay.reward.setPrice",
+  "overlay.riven.roll",
   "overlayEditor.field.rotations",
   "overlayEditor.preview.long",
   "pet.dominant",
