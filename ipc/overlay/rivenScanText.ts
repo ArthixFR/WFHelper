@@ -612,7 +612,10 @@ function parseStatsFromLines(text: string, dropped?: string[]): RivenStat[] {
             const statLower = stat.toLowerCase();
             // Compare the name portion (trimmed to stat length + slack) against the stat
             const dist = levenshteinDistance(fuzzyName.slice(0, statLower.length + 2), statLower);
-            if (dist < bestDist && dist <= maxDist) {
+            // One edit is a quarter of a four-letter name but a third of "Gas": "+141gats"
+            // was the tail of "de Degats", so a short name must be read whole.
+            const budget = Math.min(maxDist, Math.floor(statLower.length / 4));
+            if (dist < bestDist && dist <= budget) {
               bestDist = dist;
               bestStat = stat;
               bestIdx = lineLower.indexOf(namePartLower);

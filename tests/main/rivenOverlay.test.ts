@@ -1241,6 +1241,19 @@ describe("findWeaponInText", () => {
 
 // Real roll-right OCR outputs from 2026-07-07 main.log: the stat crop clips the
 // card's right edge, truncating stat names mid-word.
+// Field log, 2026-12-18: a French Shedu roll read "+141,4% de Degats Critiques" as
+// "+141gats", which one edit turned into a +141% Gas.
+describe("parseRivenStats short stat names", () => {
+  it("does not read a mangled line as a three-letter stat", () => {
+    const stats = parseRivenStats(["+141gats", "+95.4% Toxin", "-50.9% Zoom"].join("\n"));
+    expect(stats.map((stat) => stat.name)).toEqual(["Toxin", "Zoom"]);
+  });
+
+  it("still forgives one misread letter in a longer name", () => {
+    expect(parseRivenStats("+95.4% Toxln").map((stat) => stat.name)).toEqual(["Toxin"]);
+  });
+});
+
 describe("parseRivenStats trait-locked stats", () => {
   // PaddleOCR drops the leading padlock and reads the trailing one as a letter.
   it("reads a locked stat that wraps onto a second line", () => {
