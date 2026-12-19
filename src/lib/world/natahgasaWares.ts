@@ -28,7 +28,7 @@ interface StoredCopy {
   doc: NatahgasaWaresDoc;
 }
 
-export interface NatahgasaPriceView {
+interface NatahgasaPriceView {
   currency: string;
   /** Resource name in the game language, the wiki's English when the catalog lacks it. */
   label: string;

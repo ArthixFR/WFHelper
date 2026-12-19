@@ -4,7 +4,7 @@ import { asRecord } from "./objectValidation";
 // Natahgasa (Tau, Update 45) sells up to nine wares a week, each priced in two Tau
 // resources. Neither the world state nor DE's export carries the live rotation, so
 // the only source is the player-reported list on her wiki page.
-export const NATAHGASA_LIMITS = {
+const NATAHGASA_LIMITS = {
   wares: 20,
   pricesPerWare: 4,
   nameLength: 60,
@@ -15,7 +15,7 @@ export const NATAHGASA_LIMITS = {
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const MONDAY_EPOCH_MS = Date.UTC(1970, 0, 5);
 
-export interface NatahgasaPrice {
+interface NatahgasaPrice {
   /** English resource name, as the wiki spells it. */
   currency: string;
   count: number;
@@ -40,7 +40,7 @@ function parseName(value: unknown): string {
   return typeof value === "string" ? value.trim().slice(0, NATAHGASA_LIMITS.nameLength) : "";
 }
 
-export function parseNatahgasaCount(value: unknown): number | null {
+function parseNatahgasaCount(value: unknown): number | null {
   const count = toFiniteNumber(typeof value === "string" ? value.replace(/[,\s]/g, "") : value);
   return count != null &&
     Number.isSafeInteger(count) &&
