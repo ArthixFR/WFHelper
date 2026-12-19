@@ -1706,7 +1706,11 @@ function createResizeProbe(
   grantTrim: { width: number; height: number } | null = null,
   minContentHeight?: number,
 ) {
-  const display = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1080 } };
+  const display = {
+    id: 1,
+    bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+    workArea: { x: 0, y: 0, width: 1920, height: 1080 },
+  };
   const saves: OverlaySavedWindowBounds[] = [];
   let currentBounds = { x: 300, y: 400, width: 980, height: 140 };
   const windows: FakeResizableWindow[] = [];
@@ -1867,6 +1871,24 @@ describe("overlay resize", () => {
       y: 880,
       displayId: "1",
     });
+  });
+
+  it("keeps a dragged spot over the taskbar but places an automatic one above it", () => {
+    const probe = createResizeProbe(236, null, 0);
+    // A 48 px taskbar the fullscreen game hides.
+    probe.display.workArea = { x: 0, y: 0, width: 1920, height: 1032 };
+    probe.moveTo(350, 880);
+    probe.controller.fitOverlayContentHeight(180);
+    vi.advanceTimersByTime(300);
+    expect(probe.window().getBounds()).toMatchObject({ x: 350, y: 880, height: 180 });
+    probe.controller.fitOverlayContentHeight(300);
+    vi.advanceTimersByTime(300);
+    expect(probe.window().getBounds()).toMatchObject({ y: 1080 - 18 - 300, height: 300 });
+
+    probe.ctx.overlaySettings.overlayWindowBounds = {};
+    probe.controller.fitOverlayContentHeight(600);
+    const automatic = probe.window().getBounds();
+    expect(automatic.y + automatic.height).toBe(1032 - 18);
   });
 
   it("rounds a scaled content height up so the content never falls a pixel short", () => {

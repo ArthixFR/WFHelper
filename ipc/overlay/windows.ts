@@ -425,8 +425,11 @@ export function createOverlayWindowsController(options: OverlayWindowsController
       y = area.y + Math.max(0, topOffset);
     }
 
+    // A spot the user dragged to may cover the taskbar: the game hides it when fullscreen, yet
+    // the work area always leaves it out. An automatic spot still keeps clear of it.
+    const clampArea = savedBounds ? (display?.bounds ?? area) : area;
     return {
-      ...clampIntoArea(x, y, width, height, area, OVERLAY_AREA_MARGIN),
+      ...clampIntoArea(x, y, width, height, clampArea, OVERLAY_AREA_MARGIN),
       width,
       height,
       zoomFactor,
