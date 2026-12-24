@@ -579,13 +579,13 @@
   const hasAnyData = $derived(allEvents.length > 0 || (tablePage?.total ?? 0) > 0);
   const filtersActive = $derived(search.trim() !== "" || typeFilter !== "all");
 
-  // The ledger renders while the analytics queries are still running, so the
-  // other sections reserve no grid slot until their data is in.
+  // The ledger and the warframe.market ranking owe nothing to the analytics
+  // queries; the other sections reserve no grid slot until their data is in.
   const analyticsReady = $derived(!analyticsLoading && (hasAnyData || filtersActive));
   const comparisonReady = $derived(!comparisonLoading && !comparisonFailed);
   const availableSections = $derived(
     !analyticsReady
-      ? ["analytics.ledger"]
+      ? ["analytics.topTraded", "analytics.ledger"]
       : comparisonReady
         ? ANALYTICS_SECTIONS
         : ANALYTICS_SECTIONS.filter((id) => !COMPARISON_SECTIONS.includes(id)),

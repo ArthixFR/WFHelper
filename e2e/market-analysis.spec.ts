@@ -235,3 +235,24 @@ test("analytics summary keeps a long best seller name inside its divided cell", 
     await closeElectronTestHarness(harness);
   }
 });
+
+test("the warframe.market ranking shows before any trade is recorded", async () => {
+  test.setTimeout(180_000);
+  const doc = {
+    generatedAt: Date.now(),
+    windowDays: 7,
+    items: [{ slug: "fixture_item", name: "Fixture Item", volume: 70, median: 12, value: 840 }],
+    byValue: ["fixture_item"],
+  };
+  const harness = await launchElectronTestHarness("wfh-analysis-no-trades-", {
+    // A fresh stored copy answers the ranking without any request.
+    storage: { wf_top_traded_v1: JSON.stringify({ savedAt: Date.now(), etag: null, doc }) },
+  });
+  try {
+    await openView(harness.page, "analytics");
+    await expect(harness.page.locator("[data-analysis-empty]")).toBeVisible({ timeout: 30_000 });
+    await expect(harness.page.locator("[data-analysis-top-traded]")).toContainText("Fixture Item");
+  } finally {
+    await closeElectronTestHarness(harness);
+  }
+});
