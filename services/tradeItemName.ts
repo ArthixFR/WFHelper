@@ -1,4 +1,4 @@
-import { parseTradedItemName } from "../config/shared/tradeItemName";
+import { parseTradedItemName, withTradedItemRank } from "../config/shared/tradeItemName";
 import { englishNamesFor } from "./gameLocale";
 import { TRADE_DIALOG_TEXTS, type TradeDialogTexts } from "./tradeDialogTexts";
 import * as wfmCatalog from "./wfmCatalog";
@@ -53,16 +53,25 @@ export function englishTradedName(name: string, locale: TradeDialogTexts["locale
   return `${weapon ? `${weapon}${base.slice(cut)}` : base} (RIVEN RANK ${rank})`;
 }
 
-export function withEnglishItemNames<
-  T extends { locale?: TradeDialogTexts["locale"]; items: Array<{ displayName: string }> },
+const ARCANE_GAME_REF = /\/CosmeticEnhancers\//i;
+
+/** The dialog shows an arcane's rank as diamonds, so one without any is rank 0.
+ *  Left untagged it would match and price like any rank of the same arcane. */
+function withArcaneRankZero(name: string): string {
+  if (parseTradedItemName(name).rank != null) return name;
+  const gameRef = lookupTradedCatalogItem(name)?.gameRef;
+  return gameRef && ARCANE_GAME_REF.test(gameRef) ? withTradedItemRank(name, 0) : name;
+}
+
+/** The items of a dialog as the ledger and warframe.market know them. */
+export function withCatalogItemNames<
+  T extends { locale: TradeDialogTexts["locale"]; items: Array<{ displayName: string }> },
 >(trade: T): T {
-  const { locale } = trade;
-  if (!locale || locale === "en") return trade;
   return {
     ...trade,
     items: trade.items.map((item) => ({
       ...item,
-      displayName: englishTradedName(item.displayName, locale),
+      displayName: withArcaneRankZero(englishTradedName(item.displayName, trade.locale)),
     })),
   };
 }

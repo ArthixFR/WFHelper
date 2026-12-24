@@ -233,6 +233,23 @@ describe("ledger IPC boundary", () => {
     expect(row?.tradeTax).toBeUndefined();
   });
 
+  it("sets the rank of one item and refuses a rank no item has", async () => {
+    const { tracker } = await setup();
+    const itemRanks = [{ index: 0, rank: 5 }];
+    expect(await invoke("ledger:update-event", "a", { itemRanks })).toEqual({ ok: true });
+    const name = () => tracker.getTradeLog().find((e) => e.id === "a")?.items[0].displayName;
+    expect(name()).toMatch(/^[^()]+ \(RANK 5\)$/);
+    const kept = name();
+
+    for (const bad of [[], [{ index: 0, rank: 11 }], [{ index: 12, rank: 1 }], [null], "5"]) {
+      expect(await invoke("ledger:update-event", "a", { itemRanks: bad })).toEqual({
+        ok: false,
+        error: "invalidPatch",
+      });
+    }
+    expect(name()).toBe(kept);
+  });
+
   it("takes the id and the patch as the two positional args the preload sends", async () => {
     const { tracker } = await setup();
     const preload = fs.readFileSync(path.join(__dirname, "..", "..", "preload.ts"), "utf-8");

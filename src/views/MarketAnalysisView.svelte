@@ -111,6 +111,8 @@
   import { persistedBoolean } from "../lib/persistence.js";
   import { priceCacheRevision } from "../stores/pricing.js";
   import { getCachedMedian } from "../stores/hydration/hydrationCacheHelpers.js";
+  import { createMissingPriceLoader } from "../lib/wfm/missingPrices.js";
+  import { rendererPriceCacheKey } from "../../config/shared/wfmCacheKeys.js";
   import {
     type LedgerErrorCode,
     type LedgerEventPatch,
@@ -126,6 +128,7 @@
     computeFlow,
     distinctItemCategories,
     fifoCostBasis,
+    isTradeRankMissing,
     LEDGER_INPUT_DEBOUNCE_MS,
     loadCategoryOverrides,
     makeItemKindResolver,
@@ -138,6 +141,7 @@
     topItems,
     TRADE_ITEM_KINDS,
     tradeItemPriceCacheKey,
+    tradeItemPriceRef,
     typeRollup,
     withCategoryOverrides,
     worthToday,
@@ -502,6 +506,7 @@
 
   onDestroy(() => {
     destroyed = true;
+    missingPrices.stop();
     if (searchTimer) clearTimeout(searchTimer);
   });
 
@@ -529,6 +534,27 @@
       return key == null ? null : getCachedMedian(key);
     };
   });
+
+  const rankMissing = $derived.by(() => {
+    const lookup = $wfmItems;
+    return (item: TradeItem): boolean => isTradeRankMissing(item, lookup);
+  });
+
+  const maxRankOf = $derived.by(() => {
+    const bySlug = new Map(
+      Object.values($wfmItems).map((entry) => [entry.url_name, entry.maxRank ?? null]),
+    );
+    return (slug: string): number | null => bySlug.get(slug) || null;
+  });
+
+  const priceOf = $derived.by(() => {
+    void $priceCacheRevision;
+    return (slug: string, rank: number): number | null =>
+      getCachedMedian(rendererPriceCacheKey(slug, rank));
+  });
+
+  // The boot snapshot prices only part of the ranks, so the rest is asked for here.
+  const missingPrices = createMissingPriceLoader();
 
   // A riven roll or an unknown name resolves to null and stays an ordinary row.
   const itemLink = $derived.by<AnalyticsItemLink>(() => {
@@ -568,7 +594,12 @@
   const recentDays = $derived(recentDailyFlow(comparisonEvents, 10));
   const today = $derived(todayFlow(comparisonEvents));
   const comparison = $derived(yearComparison(comparisonEvents));
-  const worth = $derived(worthToday(allEvents, resolveMedian));
+  const worth = $derived(worthToday(allEvents, resolveMedian, rankMissing));
+
+  $effect(() => {
+    const lookup = $wfmItems;
+    missingPrices.request(worth.unpriced.flatMap((item) => tradeItemPriceRef(item, lookup) ?? []));
+  });
 
   const distinctItems = $derived(distinctItemCategories(allEvents, resolveKind, overrides));
   const knownCategories = $derived([
@@ -679,7 +710,12 @@
           </div>
         {:else if sectionId === "analytics.topTraded"}
           <div class="mb-3" data-analysis-section="analytics.topTraded">
-            <AnalysisTopTraded {itemLink} />
+            <AnalysisTopTraded
+              {itemLink}
+              {maxRankOf}
+              {priceOf}
+              requestPrices={missingPrices.request}
+            />
           </div>
         {:else if sectionId === "analytics.timeCharts"}
           <div class="mb-3 grid grid-cols-1 gap-3 @5xl:grid-cols-2">
@@ -732,6 +768,7 @@
               offset={tableOffset}
               limit={TABLE_PAGE_SIZE}
               {itemLink}
+              {rankMissing}
               {onSearch}
               {onTypeFilter}
               {onOffset}
@@ -764,6 +801,7 @@
 {#if editing}
   <AnalysisRowEditor
     event={editing}
+    wfmItems={$wfmItems}
     saving={editSaving}
     error={editErrorKey ? $tr(editErrorKey) : null}
     onSave={(patch) => void saveEdit(patch)}

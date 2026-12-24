@@ -29,7 +29,12 @@ export interface LedgerEventPatch {
   /** null clears the stored value; absent leaves it alone. */
   credits?: number | null;
   tradeTax?: number | null;
+  /** Ranks to set, by position in the row's `items`. */
+  itemRanks?: Array<{ index: number; rank: number }>;
 }
+
+/** The highest rank any tradable mod or arcane reaches. */
+export const MAX_TRADED_ITEM_RANK = 10;
 
 export interface LedgerImportRowPreview {
   kind: "parsed" | "duplicate" | "unresolved" | "rejected";

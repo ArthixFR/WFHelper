@@ -9,6 +9,13 @@ const RANK_VALUE = /\b(\d+)\b/;
 const RIVEN_RANK = /riven\s+rank/i;
 const VEILED_RIVEN = /riven\s+mod$/i;
 
+/** The name carrying `rank` the way the trade dialog tags it, or no tag for null. */
+export function withTradedItemRank(displayName: string, rank: number | null): string {
+  const parsed = parseTradedItemName(displayName);
+  const name = parsed.rank == null ? String(displayName || "").trim() : parsed.baseName;
+  return rank == null ? name : `${name} (RANK ${rank})`;
+}
+
 export function parseTradedItemName(displayName: string): ParsedTradedName {
   const name = String(displayName || "").trim();
   const parts = PAREN_SUFFIX.exec(name);

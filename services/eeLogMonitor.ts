@@ -37,7 +37,9 @@ import type { ArbiRunRecord } from "../config/shared/arbiTypes";
 import type { PtRunRecord } from "../config/shared/profitTakerTypes";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import type { TradeType, TradeDirection } from "../config/shared/statsTypes";
+import { withTradedItemRank } from "../config/shared/tradeItemName";
 import {
+  arcaneRankFromPips,
   stripItemGlyphs,
   stripPlatformGlyphs,
   isLogFrameworkLine,
@@ -604,6 +606,8 @@ export function _parseTradeDialog(lines: string[]): ParsedLogTrade | null {
         name = stackMatch[1].trim();
         qty = parseInt(stackMatch[2], 10) || 1;
       }
+      const rank = arcaneRankFromPips(withoutTail);
+      if (rank != null) name = withTradedItemRank(name, rank);
       counts.set(name, (counts.get(name) || 0) + qty);
     }
     const items: ParsedLogTradeItem[] = [];

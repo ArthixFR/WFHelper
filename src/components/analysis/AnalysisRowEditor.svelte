@@ -6,18 +6,20 @@
   import ThemedSelect from "../ThemedSelect.svelte";
   import { tr } from "../../lib/i18n.js";
   import { inputText, numOrUndef } from "../../lib/numberInput.js";
+  import { tradeItemLabel, tradeItemMaxRank } from "../../lib/stats/tradeAnalytics.js";
   import type { LedgerEventPatch } from "../../../config/shared/tradeLedgerTypes.js";
-  import type { TradeEvent, TradeType } from "../../types/ipc.js";
+  import type { TradeEvent, TradeType, WfmItemsLookup } from "../../types/ipc.js";
 
   interface Props {
     event: TradeEvent;
+    wfmItems: WfmItemsLookup;
     saving: boolean;
     error: string | null;
     onSave: (patch: LedgerEventPatch) => void;
     onClose: () => void;
   }
 
-  let { event, saving, error, onSave, onClose }: Props = $props();
+  let { event, wfmItems, saving, error, onSave, onClose }: Props = $props();
 
   // The dialog is keyed on one row and closes on save, so the fields are seeded
   // once; untrack keeps that intentional read out of the reactive graph.
@@ -31,6 +33,34 @@
     untrack(() => (event.tradeTax == null ? "" : String(event.tradeTax))),
   );
 
+  // Only mods and arcanes have a rank to correct.
+  const rankFields = $state(
+    untrack(() =>
+      event.items.flatMap((item, index) => {
+        const max = tradeItemMaxRank(item, wfmItems);
+        if (max == null) return [];
+        const { primary, rank } = tradeItemLabel(item);
+        const value: string | number = rank == null ? "" : String(rank);
+        return [{ index, name: primary, max, rank, value }];
+      }),
+    ),
+  );
+
+  /** Undefined for a rank out of bounds, null for one left empty. */
+  function parseRank(field: (typeof rankFields)[number]): number | null | undefined {
+    if (inputText(field.value) === "") return null;
+    const rank = numOrUndef(field.value);
+    return rank != null && Number.isInteger(rank) && rank >= 0 && rank <= field.max
+      ? rank
+      : undefined;
+  }
+
+  // A known rank can be corrected but not emptied: that would only lose its price.
+  const rankInvalid = (field: (typeof rankFields)[number]): boolean => {
+    const rank = parseRank(field);
+    return rank === undefined || (rank === null && field.rank != null);
+  };
+
   const platParsed = $derived(numOrUndef(platValue));
   const creditsParsed = $derived(numOrUndef(creditsValue));
   const taxParsed = $derived(numOrUndef(taxValue));
@@ -41,7 +71,9 @@
     inputText(creditsValue) !== "" && (creditsParsed == null || creditsParsed < 0),
   );
   const taxInvalid = $derived(inputText(taxValue) !== "" && (taxParsed == null || taxParsed < 0));
-  const blocked = $derived(saving || platInvalid || creditsInvalid || taxInvalid);
+  const blocked = $derived(
+    saving || platInvalid || creditsInvalid || taxInvalid || rankFields.some(rankInvalid),
+  );
 
   // Only changed fields go in the patch, so main never rewrites untouched values.
   function submit(): void {
@@ -61,6 +93,11 @@
     } else if (taxParsed != null && taxParsed !== event.tradeTax) {
       patch.tradeTax = taxParsed;
     }
+    const itemRanks = rankFields.flatMap((field) => {
+      const rank = parseRank(field);
+      return rank == null || rank === field.rank ? [] : [{ index: field.index, rank }];
+    });
+    if (itemRanks.length > 0) patch.itemRanks = itemRanks;
     onSave(patch);
   }
 </script>
@@ -115,6 +152,16 @@
         {/if}
       </label>
     </div>
+
+    {#each rankFields as field (field.index)}
+      <label class="flex flex-col gap-1 text-xs text-text-secondary" data-analysis-field="rank">
+        {$tr("analysis.itemRank", { name: field.name })}
+        <ThemedInput type="number" min="0" max={String(field.max)} bind:value={field.value} />
+        {#if rankInvalid(field)}
+          <span class="text-danger">{$tr("analysis.invalidNumber")}</span>
+        {/if}
+      </label>
+    {/each}
 
     {#if error}
       <p class="m-0 text-xs text-danger" data-analysis-row-editor-error>{error}</p>

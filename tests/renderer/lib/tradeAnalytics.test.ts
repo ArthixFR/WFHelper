@@ -18,6 +18,7 @@ import {
   resolveRangePreset,
   saveCategoryOverrides,
   topItems,
+  isTradeRankMissing,
   tradeItemPriceCacheKey,
   typeRollup,
   UNCATEGORIZED,
@@ -373,6 +374,39 @@ describe("rank rollups", () => {
         "ash prime chassis": { url_name: "ash_prime_chassis" },
       }),
     ).toBe("ash_prime_chassis");
+  });
+
+  it("reads the rank behind a mod's rarity, but not a riven's", () => {
+    const mod: TradeItem = {
+      internalName: "",
+      displayName: "Vicious Bond (RARE RANK 3)",
+      count: 1,
+      direction: "given",
+      wfmSlug: "vicious_bond",
+    };
+    expect(itemKey(mod)).toBe("vicious_bond:r3");
+    expect(tradeItemPriceCacheKey(mod, {})).toBe("vicious_bond:rank-v3:r3");
+    const riven = { ...mod, displayName: "Rifle Riven Mod (RIVEN RANK 0)", wfmSlug: "rifle_riven" };
+    expect(itemKey(riven)).toBe("rifle_riven");
+  });
+
+  it("gives a ranked item no price while its rank is unknown", () => {
+    const lookup = {
+      "arcane energize": { url_name: "arcane_energize", maxRank: 5 },
+      "rankless mod": { url_name: "rankless_mod", maxRank: null },
+    };
+    const unknown = { ...ranked(0), displayName: "Arcane Energize" };
+    expect(isTradeRankMissing(unknown, lookup)).toBe(true);
+    expect(tradeItemPriceCacheKey(unknown, lookup)).toBeNull();
+    expect(isTradeRankMissing(ranked(5), lookup)).toBe(false);
+    expect(tradeItemPriceCacheKey(ranked(5), lookup)).toBe("arcane_energize:rank-v3:r5");
+
+    const rankless = {
+      ...ranked(0),
+      displayName: "Rankless Mod (RANK 0)",
+      wfmSlug: "rankless_mod",
+    };
+    expect(tradeItemPriceCacheKey(rankless, lookup)).toBe("rankless_mod");
   });
 
   it("leaves a rank the cache has no entry for unpriced", () => {

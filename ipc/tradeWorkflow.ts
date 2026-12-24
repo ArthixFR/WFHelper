@@ -5,7 +5,7 @@ import { withScope } from "../services/logger";
 import * as tradeTracker from "../services/tradeTracker";
 import * as tradeWfmMatcher from "../services/tradeWfmMatcher";
 import * as wfmSession from "../services/wfmSession";
-import { withEnglishItemNames } from "../services/tradeItemName";
+import { withCatalogItemNames } from "../services/tradeItemName";
 import type { ParsedLogTrade } from "../services/eeLogMonitor";
 import { isTradeNotificationOverlayEnabled } from "../config/runtime/overlaySettings";
 import { TRADE_RECORDED } from "../config/shared/ipcChannels";
@@ -16,7 +16,7 @@ import type { TradeMatchPayload, TradeNotificationStatus } from "../config/share
 const log = withScope("tradeWorkflow");
 
 export function handleConfirmedTrade(parsed: ParsedLogTrade): void {
-  const trade = withEnglishItemNames(parsed);
+  const trade = withCatalogItemNames(parsed);
   const event = tradeTracker.recordTradeFromLog(trade);
   if (!event) return;
 

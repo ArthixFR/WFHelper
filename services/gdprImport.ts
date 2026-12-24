@@ -7,6 +7,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 
 import { withScope } from "./logger";
+import { withTradedItemRank } from "../config/shared/tradeItemName";
 import { lookupTradedCatalogItem } from "./tradeItemName";
 import { stripPlatformGlyphs } from "./tradeLogSanitize";
 import { normalizeErrorMessage } from "../config/shared/errors";
@@ -541,10 +542,11 @@ function normalizeLoose(value: unknown): string {
 }
 
 /** Item multiset of one trade. Live and imported rows describe direction from
- *  opposite ends of the deal, so only name and count belong in the key. */
+ *  opposite ends of the deal, and an export names no rank, so only the bare name
+ *  and the count belong in the key. */
 function itemSetKey(items: readonly TradeItem[]): string {
   return items
-    .map((item) => `${normalizeLoose(item.displayName)}:${item.count}`)
+    .map((item) => `${normalizeLoose(withTradedItemRank(item.displayName, null))}:${item.count}`)
     .sort()
     .join("|");
 }

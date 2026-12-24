@@ -26,9 +26,8 @@
       <span class="text-xs font-semibold uppercase tracking-wide text-text-muted">
         {$tr("analysis.worthToday")}
       </span>
-      <!-- The median is read from the bare slug, so it is whatever rank sold last. -->
       <span class="text-[0.65rem] text-text-muted">
-        {$tr("analysis.worthTodayHint")} · {$tr("analysis.worthTodayUnranked")}
+        {$tr("analysis.worthTodayHint")} · {$tr("analysis.worthTodayRanked")}
       </span>
     </div>
 
@@ -83,6 +82,10 @@
               data-analysis-item-rank={row.rank}
             >
               {$tr("browse.rankValue", { value: row.rank })}
+            </span>
+          {:else if row.rankMissing}
+            <span class="shrink-0 text-[0.65rem] text-warning" data-analysis-rank-missing>
+              {$tr("analysis.rankMissing")}
             </span>
           {/if}
         </span>

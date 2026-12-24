@@ -25,6 +25,7 @@
     offset: number;
     limit: number;
     itemLink: AnalyticsItemLink;
+    rankMissing: (item: TradeItem) => boolean;
     onSearch: (value: string) => void;
     onTypeFilter: (value: TradeType | "all") => void;
     onOffset: (value: number) => void;
@@ -39,6 +40,7 @@
     offset,
     limit,
     itemLink,
+    rankMissing,
     onSearch,
     onTypeFilter,
     onOffset,
@@ -73,11 +75,16 @@
   // A helper that reads $t on its own is not reactive, because Svelte wraps template calls in untrack.
   const countedItemLabel = $derived.by(() => {
     const translate = $t;
+    const missing = rankMissing;
     return (item: TradeItem): string => {
       const label = tradeItemLabel(item);
       const qualifier =
         label.secondary ??
-        (label.rank == null ? null : translate("browse.rankValue", { value: label.rank }));
+        (label.rank != null
+          ? translate("browse.rankValue", { value: label.rank })
+          : missing(item)
+            ? translate("analysis.rankMissing")
+            : null);
       const name = qualifier ? `${label.primary} (${qualifier})` : label.primary || "?";
       return item.count > 1 ? `${item.count}x ${name}` : name;
     };

@@ -4,11 +4,11 @@ vi.mock("../../services/wfmCatalog", () => ({
   lookupByName: vi.fn(),
 }));
 
-import { parseTradedItemName } from "../../config/shared/tradeItemName";
+import { parseTradedItemName, withTradedItemRank } from "../../config/shared/tradeItemName";
 import {
   englishTradedName,
   lookupTradedCatalogItem,
-  withEnglishItemNames,
+  withCatalogItemNames,
 } from "../../services/tradeItemName";
 import * as wfmCatalog from "../../services/wfmCatalog";
 
@@ -84,6 +84,15 @@ describe("parseTradedItemName", () => {
   });
 });
 
+describe("withTradedItemRank", () => {
+  it("adds, replaces and drops the tag", () => {
+    expect(withTradedItemRank("Arcane Energize", 5)).toBe("Arcane Energize (RANK 5)");
+    expect(withTradedItemRank("Vicious Bond (RARE RANK 0)", 3)).toBe("Vicious Bond (RANK 3)");
+    expect(withTradedItemRank("Vicious Bond (RARE RANK 0)", null)).toBe("Vicious Bond");
+    expect(withTradedItemRank("Mortus Lungfish (A)", null)).toBe("Mortus Lungfish (A)");
+  });
+});
+
 describe("lookupTradedCatalogItem", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -141,10 +150,35 @@ describe("englishTradedName", () => {
       partner: "BuyerName",
       items: [{ displayName: "Lien Vicieux", count: 2 }],
     };
-    expect(withEnglishItemNames(trade)).toEqual({
+    expect(withCatalogItemNames(trade)).toEqual({
       locale: "fr",
       partner: "BuyerName",
       items: [{ displayName: "Vicious Bond", count: 2 }],
     });
+  });
+});
+
+describe("withCatalogItemNames arcane ranks", () => {
+  const names = (displayName: string) =>
+    withCatalogItemNames({ locale: "en" as const, items: [{ displayName }] }).items[0].displayName;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockLookupByName.mockImplementation((name) => {
+      if (name === "Arcane Energize") {
+        return { gameRef: "/Lotus/Upgrades/CosmeticEnhancers/Utility/EnergyOnPickup" } as never;
+      }
+      return name === "Serration" ? ({ gameRef: "/Lotus/Upgrades/Mods/Rifle/X" } as never) : null;
+    });
+  });
+
+  it("tags an arcane logged without diamonds as rank 0", () => {
+    expect(names("Arcane Energize")).toBe("Arcane Energize (RANK 0)");
+    expect(names("Arcane Energize (RANK 5)")).toBe("Arcane Energize (RANK 5)");
+  });
+
+  it("claims no rank for anything else", () => {
+    expect(names("Serration")).toBe("Serration");
+    expect(names("Forma")).toBe("Forma");
   });
 });

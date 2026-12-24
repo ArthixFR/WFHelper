@@ -14,9 +14,14 @@
 
   interface Props {
     itemLink: AnalyticsItemLink;
+    /** Highest rank of a mod or arcane, null for anything sold unranked. */
+    maxRankOf: (slug: string) => number | null;
+    priceOf: (slug: string, rank: number) => number | null;
+    /** Asks for prices `priceOf` had no answer to. */
+    requestPrices: (refs: Array<{ slug: string; rank: number }>) => void;
   }
 
-  let { itemLink }: Props = $props();
+  let { itemLink, maxRankOf, priceOf, requestPrices }: Props = $props();
 
   type Mode = "volume" | "value";
 
@@ -56,6 +61,14 @@
     return ordered.length === current.items.length
       ? ordered
       : [...current.items].sort((a, b) => b.value - a.value);
+  });
+
+  $effect(() => {
+    const refs = (doc?.items ?? []).flatMap(({ slug }) => {
+      const rank = maxRankOf(slug);
+      return rank == null ? [] : [{ slug, rank }];
+    });
+    if (refs.length > 0) requestPrices(refs);
   });
 
   // Split in reading order so the left column still runs 1..n/2 top to bottom.
@@ -140,6 +153,8 @@
           {#each items as row, index (row.slug)}
             {@const label = row.name || titleFromSlug(row.slug)}
             {@const link = itemLink.resolve(row.slug, label)}
+            {@const maxRank = maxRankOf(row.slug)}
+            {@const maxRankPrice = maxRank == null ? null : priceOf(row.slug, maxRank)}
             <span class="text-right text-[0.65rem] tabular-nums text-text-muted"
               >{offset + index + 1}</span
             >
@@ -153,25 +168,43 @@
               />
             </span>
             <!-- The panel is a flat grid of cells, so the name is the row's handle. -->
-            {#if link}
-              <!-- The name truncates on an inner span; a button box does not
+            <span class="flex min-w-0 items-baseline gap-1.5">
+              {#if link}
+                <!-- The name truncates on an inner span; a button box does not
                    hand text-overflow down to its own anonymous content box. -->
-              <button
-                type="button"
-                class="flex min-w-0 cursor-pointer rounded-[var(--radius-md)] border-0 bg-transparent p-0 text-left hover:bg-bg-raised"
-                title={label}
-                aria-label={$tr("common.openDetailsFor", { name: label })}
-                onclick={() => itemLink.open(link)}
-              >
-                <span class="truncate text-sm text-text-primary">{label}</span>
-              </button>
-            {:else}
-              <span class="truncate text-sm text-text-primary" title={label}>
-                {label}
-              </span>
-            {/if}
+                <button
+                  type="button"
+                  class="flex min-w-0 cursor-pointer rounded-[var(--radius-md)] border-0 bg-transparent p-0 text-left hover:bg-bg-raised"
+                  title={label}
+                  aria-label={$tr("common.openDetailsFor", { name: label })}
+                  onclick={() => itemLink.open(link)}
+                >
+                  <span class="truncate text-sm text-text-primary">{label}</span>
+                </button>
+              {:else}
+                <span class="truncate text-sm text-text-primary" title={label}>
+                  {label}
+                </span>
+              {/if}
+              <!-- The backend ranks a mod or arcane by its rank 0 sales alone. -->
+              {#if maxRank != null}
+                <span class="shrink-0 text-[0.65rem] text-text-muted" data-analysis-top-traded-rank>
+                  {$tr("browse.rankValue", { value: 0 })}
+                </span>
+              {/if}
+            </span>
             <span class="text-right text-xs tabular-nums text-text-secondary">
               {formatPlat(row.median, $locale)}
+              {#if maxRank != null && maxRankPrice != null}
+                <span
+                  class="block whitespace-nowrap text-[0.65rem] text-text-muted"
+                  data-analysis-top-traded-max-rank
+                >
+                  {$tr("analysis.topTraded.maxRank", {
+                    plat: formatPlat(maxRankPrice, $locale),
+                  })}
+                </span>
+              {/if}
             </span>
             <span class="text-right text-xs tabular-nums text-text-secondary">
               {$tr("analysis.topTraded.perDay", {

@@ -188,6 +188,7 @@ interface WorthTodayRow {
   median: number | null;
   worth: number | null;
   realized: number;
+  rankMissing: boolean;
 }
 
 export interface WorthTodayResult {
@@ -198,6 +199,8 @@ export interface WorthTodayResult {
   unpricedRows: number;
   totalWorth: number;
   realized: number;
+  /** One item per unpriced row, so the view can ask for the prices it lacks. */
+  unpriced: TradeItem[];
 }
 
 const CATEGORY_OVERRIDE_KEY = "wf_analysis_category_overrides";
@@ -273,7 +276,8 @@ const RIVEN_ROLL = new RegExp(
 );
 const PAREN_TAIL = /\s*\(([^()]*)\)\s*$/;
 const RIVEN_RANK = /riven\s+rank/i;
-const RANK_TAG = /\(\s*rank\s*\d+\s*\)$/i;
+// A mod's tag leads with its rarity: "(RARE RANK 0)". A riven's is its own case.
+const RANK_TAG = /\((?![^()]*riven)[^()]*\brank\s*\d+\s*\)$/i;
 const VEILED_RIVEN = /\briven\s+mod$/i;
 
 const SET_NAME = /\bset$/i;
@@ -319,14 +323,45 @@ function itemName(item: TradeItem): string {
   return tradeItemLabel(item).primary;
 }
 
-/** Price-cache key for a trade row, or null when nothing names an item. A
- *  bare-slug price on warframe.market is whichever rank sold last, so a row
- *  that carries a rank only ever reads the entry pinned to it. */
+function marketEntry(item: TradeItem, lookup: WfmItemsLookup): WfmItemsLookup[string] | undefined {
+  const names = [item?.displayName, itemName(item), item?.internalName];
+  for (const name of names) {
+    const entry = lookup[(name ?? "").trim().toLowerCase()];
+    if (entry) return entry;
+  }
+  return undefined;
+}
+
+/** Highest rank of a traded mod or arcane, or null for anything sold unranked. */
+export function tradeItemMaxRank(item: TradeItem, lookup: WfmItemsLookup): number | null {
+  const maxRank = marketEntry(item, lookup)?.maxRank;
+  return typeof maxRank === "number" && maxRank > 0 ? maxRank : null;
+}
+
+/** A mod or arcane whose row never recorded which rank changed hands. */
+export function isTradeRankMissing(item: TradeItem, lookup: WfmItemsLookup): boolean {
+  return tradeItemMaxRank(item, lookup) != null && tradeItemLabel(item).rank == null;
+}
+
+interface TradePriceRef {
+  slug: string;
+  rank: number | null;
+}
+
+/** What to price a trade row by, or null when nothing can. Ranks of one item sell
+ *  tens of times apart, so a row missing its rank has no price rather than a
+ *  wrong one. A rankless mod still logs RANK 0 and sells on the bare slug. */
+export function tradeItemPriceRef(item: TradeItem, lookup: WfmItemsLookup): TradePriceRef | null {
+  const entry = marketEntry(item, lookup);
+  const slug = normalizeWfmSlug(item?.wfmSlug) ?? normalizeWfmSlug(entry?.url_name);
+  if (!slug || isTradeRankMissing(item, lookup)) return null;
+  const rankless = entry != null && tradeItemMaxRank(item, lookup) == null;
+  return { slug, rank: rankless ? null : tradeItemLabel(item).rank };
+}
+
 export function tradeItemPriceCacheKey(item: TradeItem, lookup: WfmItemsLookup): string | null {
-  const name = (item?.displayName ?? "").trim().toLowerCase();
-  const slug = normalizeWfmSlug(item?.wfmSlug) ?? normalizeWfmSlug(lookup[name]?.url_name);
-  if (!slug) return null;
-  return rendererPriceCacheKey(slug, tradeItemLabel(item).rank);
+  const ref = tradeItemPriceRef(item, lookup);
+  return ref && rendererPriceCacheKey(ref.slug, ref.rank);
 }
 
 /** Item-database category to a kind, or null when the category says nothing. */
@@ -1136,6 +1171,7 @@ type PriceResolver = (item: TradeItem) => number | null;
 export function worthToday(
   events: TradeEvent[],
   resolvePrice: PriceResolver,
+  rankMissing: (item: TradeItem) => boolean = () => false,
   limit = 25,
 ): WorthTodayResult {
   const map = new Map<string, { row: WorthTodayRow; item: TradeItem }>();
@@ -1167,6 +1203,7 @@ export function worthToday(
           median: null,
           worth: null,
           realized: unitPlat * units,
+          rankMissing: rankMissing(item),
         },
       });
     }
@@ -1175,6 +1212,7 @@ export function worthToday(
   let pricedUnits = 0;
   let unpricedUnits = 0;
   let unpricedRows = 0;
+  const unpriced: TradeItem[] = [];
   let totalWorth = 0;
   let realized = 0;
 
@@ -1190,6 +1228,7 @@ export function worthToday(
     } else {
       unpricedUnits += row.units;
       unpricedRows += 1;
+      unpriced.push(entry.item);
     }
   }
 
@@ -1198,7 +1237,7 @@ export function worthToday(
     .sort((a, b) => (b.worth ?? -1) - (a.worth ?? -1) || b.units - a.units)
     .slice(0, limit);
 
-  return { rows, pricedUnits, unpricedUnits, unpricedRows, totalWorth, realized };
+  return { rows, pricedUnits, unpricedUnits, unpricedRows, totalWorth, realized, unpriced };
 }
 
 /** Whole platinum with locale separators; fractions come from allocation only. */

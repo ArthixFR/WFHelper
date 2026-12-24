@@ -19,6 +19,7 @@ import {
   LEDGER_QUERY,
   LEDGER_UPDATE_EVENT,
 } from "../config/shared/ipcChannels";
+import { MAX_TRADED_ITEM_RANK } from "../config/shared/tradeLedgerTypes";
 import type { TradeEvent, TradeType } from "../config/shared/statsTypes";
 import type {
   LedgerErrorCode,
@@ -37,6 +38,7 @@ const MAX_TEXT_LENGTH = 100;
 const MAX_ID_LENGTH = 180;
 const MAX_PLAT = 10_000_000;
 const MAX_CURRENCY = 10_000_000_000;
+const MAX_ITEMS_PER_TRADE = 12;
 /** Ceiling on one export file so a bad query cannot write GBs. */
 const MAX_EXPORT_ROWS = 100_000;
 
@@ -93,6 +95,20 @@ function parseQuery(raw: unknown): LedgerQuery {
   };
 }
 
+function asItemRanks(value: unknown): NonNullable<LedgerEventPatch["itemRanks"]> | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ITEMS_PER_TRADE)
+    return null;
+  const ranks: NonNullable<LedgerEventPatch["itemRanks"]> = [];
+  for (const entry of value) {
+    const record = asRecord(entry);
+    const index = asBoundedInt(record?.index, 0, MAX_ITEMS_PER_TRADE - 1);
+    const rank = asBoundedInt(record?.rank, 0, MAX_TRADED_ITEM_RANK);
+    if (index == null || rank == null) return null;
+    ranks.push({ index, rank });
+  }
+  return ranks;
+}
+
 /** Null means the patch carried nothing valid, so the row is left alone. */
 function parsePatch(raw: unknown): LedgerEventPatch | null {
   const record = asRecord(raw);
@@ -126,6 +142,11 @@ function parsePatch(raw: unknown): LedgerEventPatch | null {
     // An edited partner takes the same glyph strip as a captured one, or a
     // pasted console name would join against nothing.
     patch.partner = stripPlatformGlyphs(record.partner.trim());
+  }
+  if (record.itemRanks !== undefined) {
+    const itemRanks = asItemRanks(record.itemRanks);
+    if (!itemRanks) return null;
+    patch.itemRanks = itemRanks;
   }
   return Object.keys(patch).length > 0 ? patch : null;
 }

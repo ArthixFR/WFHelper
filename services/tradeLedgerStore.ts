@@ -10,6 +10,7 @@ import { writeFileAtomicSync } from "./atomicFile";
 import { withScope } from "./logger";
 import { userDataPath } from "./userDataPath";
 import { toLocalDayKey } from "../config/shared/dayKey";
+import { parseTradedItemName, withTradedItemRank } from "../config/shared/tradeItemName";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import type { TradeEvent, TradeItem } from "../config/shared/statsTypes";
 import type { LedgerEventPatch, LedgerQuery, LedgerPage } from "../config/shared/tradeLedgerTypes";
@@ -415,6 +416,14 @@ export function applyLedgerPatch(event: TradeEvent, patch: LedgerEventPatch): Tr
   if (patch.partner !== undefined) {
     if (patch.partner) next.partner = patch.partner;
     else delete next.partner;
+  }
+  if (patch.itemRanks !== undefined) {
+    const ranks = new Map(patch.itemRanks.map(({ index, rank }) => [index, rank]));
+    next.items = event.items.map((item, index) => {
+      const rank = ranks.get(index);
+      if (rank === undefined || parseTradedItemName(item.displayName).riven) return item;
+      return { ...item, displayName: withTradedItemRank(item.displayName, rank) };
+    });
   }
   next.editedAt = new Date().toISOString();
   return next;

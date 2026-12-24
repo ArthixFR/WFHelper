@@ -89,7 +89,7 @@ describe("trade workflow notification routing", () => {
       tradeDesktopNotificationsEnabled: true,
     });
 
-    workflow.handleConfirmedTrade({} as ParsedLogTrade);
+    workflow.handleConfirmedTrade({ items: [] } as unknown as ParsedLogTrade);
     await flushPromises();
 
     expect(h.showTradeNotification).toHaveBeenCalledTimes(1);
@@ -104,7 +104,7 @@ describe("trade workflow notification routing", () => {
       tradeDesktopNotificationsEnabled: true,
     });
 
-    workflow.handleConfirmedTrade({} as ParsedLogTrade);
+    workflow.handleConfirmedTrade({ items: [] } as unknown as ParsedLogTrade);
     await flushPromises();
 
     expect(h.showTradeNotification).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe("trade workflow notification routing", () => {
       tradeDesktopNotificationsEnabled: false,
     });
 
-    workflow.handleConfirmedTrade({} as ParsedLogTrade);
+    workflow.handleConfirmedTrade({ items: [] } as unknown as ParsedLogTrade);
     await flushPromises();
 
     expect(h.showTradeNotification).not.toHaveBeenCalled();
@@ -149,7 +149,7 @@ describe("trade workflow notification routing", () => {
     h.matchTradeToOrders.mockResolvedValue([match]);
     h.closeMatchedOrder.mockResolvedValue(true);
 
-    workflow.handleConfirmedTrade({} as ParsedLogTrade);
+    workflow.handleConfirmedTrade({ items: [] } as unknown as ParsedLogTrade);
     await flushPromises();
     await flushPromises();
 
@@ -169,7 +169,7 @@ describe("trade workflow notification routing", () => {
     h.getToken.mockReturnValue("token");
     h.matchTradeToOrders.mockRejectedValue(new Error("warframe.market unreachable"));
 
-    workflow.handleConfirmedTrade({} as ParsedLogTrade);
+    workflow.handleConfirmedTrade({ items: [] } as unknown as ParsedLogTrade);
     await flushPromises();
     await flushPromises();
 

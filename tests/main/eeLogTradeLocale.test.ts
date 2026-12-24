@@ -72,8 +72,8 @@ describe("EE.log trades by client language", () => {
   });
 
   it.each([
-    ["fr", FRENCH, "L'échange a réussi!", "Arcane Tonnerre de Feu"],
-    ["en", ENGLISH, "The trade was successful!", "Arcane Hot Shot"],
+    ["fr", FRENCH, "L'échange a réussi!", "Arcane Tonnerre de Feu (RANK 2)"],
+    ["en", ENGLISH, "The trade was successful!", "Arcane Hot Shot (RANK 2)"],
   ])("confirms a %s trade once it succeeded", (locale, opened, success, item) => {
     fs.appendFileSync(hoisted.logPath, opened);
     forceEeLogPoll();

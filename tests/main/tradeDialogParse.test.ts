@@ -211,7 +211,7 @@ describe("_parseTradeDialog on a French client", () => {
       partner: "BuyerName",
       platChange: 240,
       type: "sale",
-      items: [{ displayName: "Arcane Tonnerre de Feu", count: 1, direction: "given" }],
+      items: [{ displayName: "Arcane Tonnerre de Feu (RANK 5)", count: 1, direction: "given" }],
       locale: "fr",
       logStamp: "904.180",
     });
@@ -222,9 +222,28 @@ describe("_parseTradeDialog on a French client", () => {
       HEAD,
       "Platinum x 20",
       "et vous recevrez de SellerName ceci:",
-      "Acuité" + PIP + DIALOG_TAIL,
+      "Acuité" + GLYPH + DIALOG_TAIL,
     ]);
     expect(parsed?.type).toBe("purchase");
     expect(parsed?.items).toEqual([{ displayName: "Acuité", count: 1, direction: "received" }]);
+  });
+});
+
+describe("_parseTradeDialog arcane ranks", () => {
+  const PIP = String.fromCharCode(0xe082);
+
+  it("reads one rank per diamond and keeps two ranks of an arcane apart", () => {
+    const parsed = _parseTradeDialog(
+      saleBuffer([`Arcane Energize ${PIP.repeat(5)}`, `Arcane Energize ${PIP} x 3`]),
+    );
+    expect(parsed?.items.map(({ displayName, count }) => [displayName, count])).toEqual([
+      ["Arcane Energize (RANK 5)", 1],
+      ["Arcane Energize (RANK 1)", 3],
+    ]);
+  });
+
+  it("reads no rank out of more diamonds than an arcane has", () => {
+    const parsed = _parseTradeDialog(saleBuffer([`Arcane Energize ${PIP.repeat(6)}`]));
+    expect(parsed?.items[0].displayName).toBe("Arcane Energize");
   });
 });

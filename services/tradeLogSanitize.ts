@@ -17,6 +17,15 @@ export function stripItemGlyphs(value: string): string {
     .trim();
 }
 
+/** The dialog draws one filled diamond per arcane rank; mods spell theirs out. */
+const ARCANE_RANK_PIP = /\uE082/g;
+const MAX_ARCANE_RANK = 5;
+
+export function arcaneRankFromPips(value: string): number | null {
+  const pips = value.match(ARCANE_RANK_PIP)?.length ?? 0;
+  return pips > 0 && pips <= MAX_ARCANE_RANK ? pips : null;
+}
+
 // Log framework line, not an item ("11828.904 Script [Info]: Dialog.lua: ...").
 export function isLogFrameworkLine(value: string): boolean {
   return (
