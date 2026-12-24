@@ -6,7 +6,12 @@ import { userDataPath } from "./userDataPath";
 import { writeFileAtomicSync } from "./atomicFile";
 import * as statsTracker from "./statsTracker";
 import { lookupTradedCatalogItem } from "./tradeItemName";
-import { stripPlatformGlyphs, isLogFrameworkLine, stripDialogArgTail } from "./tradeLogSanitize";
+import {
+  stripItemGlyphs,
+  stripPlatformGlyphs,
+  isLogFrameworkLine,
+  stripDialogArgTail,
+} from "./tradeLogSanitize";
 import {
   applyLedgerPatch,
   eventYear,
@@ -51,7 +56,7 @@ function sanitizeTradeItem(value: unknown): TradeItem | null {
   const item = value as Record<string, unknown>;
   // Repair entries written by older parsers.
   const rawName = boundedString(item.displayName, 160);
-  const displayName = rawName ? stripPlatformGlyphs(stripDialogArgTail(rawName)) || null : null;
+  const displayName = rawName ? stripItemGlyphs(stripDialogArgTail(rawName)) || null : null;
   if (displayName && isLogFrameworkLine(displayName)) return null;
   const internalName =
     typeof item.internalName === "string" && item.internalName.length <= 240
@@ -216,7 +221,7 @@ export function recordTradeFromLog(parsed: {
   const partner = stripPlatformGlyphs(parsed.partner);
 
   const items: TradeItem[] = parsed.items.map((i) => {
-    const displayName = stripPlatformGlyphs(i.displayName);
+    const displayName = stripItemGlyphs(i.displayName);
     const catalogItem = lookupTradedCatalogItem(displayName);
     // gameRef is DE's uniqueName, which is what the renderer joins the item
     // database on. The signature below still keys off the display name.

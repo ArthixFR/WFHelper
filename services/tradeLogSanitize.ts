@@ -5,10 +5,14 @@ const MOJIBAKE_GLYPHS = /[\u00EE\u00EF][\u0080-\u00BF]{2}/g;
 const TRAILING_NON_ASCII = /[\u0080-\uFFFF]+$/;
 
 export function stripPlatformGlyphs(value: string): string {
+  return stripItemGlyphs(value).replace(TRAILING_NON_ASCII, "").trim();
+}
+
+/** Glyphs only: a localized item name may end in an accented letter. */
+export function stripItemGlyphs(value: string): string {
   return value
     .replace(PUA_GLYPHS, "")
     .replace(MOJIBAKE_GLYPHS, "")
-    .replace(TRAILING_NON_ASCII, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 }

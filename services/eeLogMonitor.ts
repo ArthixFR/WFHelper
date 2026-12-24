@@ -37,7 +37,13 @@ import type { ArbiRunRecord } from "../config/shared/arbiTypes";
 import type { PtRunRecord } from "../config/shared/profitTakerTypes";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import type { TradeType, TradeDirection } from "../config/shared/statsTypes";
-import { stripPlatformGlyphs, isLogFrameworkLine, stripDialogArgTail } from "./tradeLogSanitize";
+import {
+  stripItemGlyphs,
+  stripPlatformGlyphs,
+  isLogFrameworkLine,
+  stripDialogArgTail,
+} from "./tradeLogSanitize";
+import { TRADE_DIALOG_TEXTS, type TradeDialogTexts } from "./tradeDialogTexts";
 
 const log = withScope("eeLogMonitor");
 const LOGIN_COMPLETE_PATTERN = /\bMainMenu::LoginDone result=true\b/;
@@ -203,13 +209,13 @@ export interface ParsedLogTrade {
   platChange: number;
   type: TradeType;
   items: ParsedLogTradeItem[];
+  /** Client language of the dialog, which is also the language of the item names. */
+  locale: TradeDialogTexts["locale"];
   /** Game uptime stamp of the dialog line - identifies this exact trade. */
   logStamp: string | null;
 }
 
 let _tradeDialogBuffer: string[] | null = null;
-const TRADE_DIALOG_START = "Are you sure you want to accept this trade?";
-const TRADE_SUCCESS = "The trade was successful!";
 /** Max time to wait for the confirmation dialog to resolve before discarding buffered lines. */
 const TRADE_DIALOG_TIMEOUT_MS = 60_000;
 let _tradeDialogStartAt = 0;
@@ -474,12 +480,13 @@ function handleLine(line: string, source: "dbwin" | "file" = "file"): void {
   // A single-line dialog already carries its arg tail, so it seals at once. Only
   // the tail after the start marker counts: a previous dialog's tail shares the
   // line when the engine flushed this entry behind it.
-  if (line.includes(TRADE_DIALOG_START)) {
+  const dialogTexts = TRADE_DIALOG_TEXTS.find((texts) => line.includes(texts.confirm));
+  if (dialogTexts) {
     _tradeDialogBuffer = [line];
     _tradeDialogStartAt = Date.now();
     _tradeDialogGlueMark = null;
     _tradeDialogSealed = TRADE_DIALOG_TAIL_PATTERN.test(
-      line.slice(line.indexOf(TRADE_DIALOG_START)),
+      line.slice(line.indexOf(dialogTexts.confirm)),
     );
   } else if (_tradeDialogBuffer !== null) {
     if (Date.now() - _tradeDialogStartAt > TRADE_DIALOG_TIMEOUT_MS) {
@@ -489,7 +496,10 @@ function handleLine(line: string, source: "dbwin" | "file" = "file"): void {
     }
   }
 
-  if (line.includes(TRADE_SUCCESS) && _tradeDialogBuffer !== null) {
+  if (
+    _tradeDialogBuffer !== null &&
+    TRADE_DIALOG_TEXTS.some((texts) => line.includes(texts.success))
+  ) {
     const dialogLines =
       _tradeDialogGlueMark === null
         ? _tradeDialogBuffer
@@ -547,18 +557,18 @@ export function _parseTradeDialog(lines: string[]): ParsedLogTrade | null {
   const text = lines.join("\n");
 
   // Extract the description between the trigger text and the leftItem suffix
-  const descStart = text.indexOf("You are offering:");
-  if (descStart < 0) return null;
-  const desc = text.slice(descStart);
+  const texts = TRADE_DIALOG_TEXTS.find((entry) => text.includes(entry.offering));
+  if (!texts) return null;
+  const desc = text.slice(text.indexOf(texts.offering));
 
   // Split on the "and will receive from <partner> the following:" divider
-  const receiveMatch = desc.match(/and will receive from\s+(.+?)\s+the following:/i);
+  const receiveMatch = desc.match(texts.receiving);
   if (!receiveMatch) return null;
   // The game may append a platform glyph to the username (same as whispers).
   const partner = stripPlatformGlyphs(receiveMatch[1]);
 
   const dividerIdx = desc.indexOf(receiveMatch[0]);
-  const offeringBlock = desc.slice("You are offering:".length, dividerIdx);
+  const offeringBlock = desc.slice(texts.offering.length, dividerIdx);
   const receivingBlock = desc.slice(dividerIdx + receiveMatch[0].length);
 
   function parseItemBlock(block: string): { items: ParsedLogTradeItem[]; plat: number } {
@@ -577,7 +587,7 @@ export function _parseTradeDialog(lines: string[]): ParsedLogTrade | null {
       // Skip EE.log framework lines that may have leaked into the buffer
       if (isLogFrameworkLine(withoutTail)) continue;
       // Platform glyphs embedded in names (glyph-only lines become empty).
-      const cleaned = stripPlatformGlyphs(withoutTail);
+      const cleaned = stripItemGlyphs(withoutTail);
       if (!cleaned) continue;
 
       const platMatch = cleaned.match(/^Platinum(?:\s+x\s+(\d+))?$/i);
@@ -621,6 +631,7 @@ export function _parseTradeDialog(lines: string[]): ParsedLogTrade | null {
     platChange,
     type,
     items: [...offered.items, ...received.items],
+    locale: texts.locale,
     logStamp: /^(\d+\.\d+)\b/.exec(lines[0] || "")?.[1] ?? null,
   };
 }

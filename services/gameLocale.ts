@@ -69,12 +69,13 @@ function stripLeadingMarkers(names: NameMap): NameMap {
 }
 
 function loadNames(code: GameLocale): NameMap {
+  // English names travel with the items, so the active locale never needs the table.
+  return code === DEFAULT_GAME_LOCALE ? EMPTY : readNameTable(code);
+}
+
+function readNameTable(code: GameLocale): NameMap {
   const cached = cache.get(code);
   if (cached) return cached;
-  if (code === DEFAULT_GAME_LOCALE) {
-    cache.set(code, EMPTY);
-    return EMPTY;
-  }
   for (const file of candidateFiles(code)) {
     try {
       if (!fs.existsSync(file)) continue;
@@ -149,6 +150,33 @@ export function getOcrLanguageTag(): string | null {
 export function localizeName(nameKey: string | null | undefined, fallback: string): string {
   if (!nameKey) return fallback;
   return activeNames[nameKey] || fallback;
+}
+
+function foldName(name: string): string {
+  return name.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+const englishByLocalized = new Map<GameLocale, Map<string, string[]>>();
+
+/** English names behind a name as `code`'s client prints it, whatever locale is
+ *  active. Usually one; a few names stand for two items, and an unknown name or
+ *  one DE left in English gives none. */
+export function englishNamesFor(code: GameLocale, localized: string): readonly string[] {
+  let index = englishByLocalized.get(code);
+  if (!index) {
+    index = new Map();
+    const english = readNameTable(DEFAULT_GAME_LOCALE);
+    for (const [key, value] of Object.entries(loadNames(code))) {
+      const name = english[key];
+      if (!name) continue;
+      const folded = foldName(value);
+      const known = index.get(folded);
+      if (!known) index.set(folded, [name]);
+      else if (!known.some((other) => foldName(other) === foldName(name))) known.push(name);
+    }
+    englishByLocalized.set(code, index);
+  }
+  return index.get(foldName(localized)) ?? [];
 }
 
 /** Active game language code, for callers that pick a whole DE dictionary. */

@@ -5,7 +5,11 @@ vi.mock("../../services/wfmCatalog", () => ({
 }));
 
 import { parseTradedItemName } from "../../config/shared/tradeItemName";
-import { lookupTradedCatalogItem } from "../../services/tradeItemName";
+import {
+  englishTradedName,
+  lookupTradedCatalogItem,
+  withEnglishItemNames,
+} from "../../services/tradeItemName";
 import * as wfmCatalog from "../../services/wfmCatalog";
 
 const mockLookupByName = vi.mocked(wfmCatalog.lookupByName);
@@ -95,5 +99,52 @@ describe("lookupTradedCatalogItem", () => {
     lookupTradedCatalogItem("Ash Prime Chassis Blueprint");
     expect(mockLookupByName).toHaveBeenNthCalledWith(1, "Ash Prime Chassis Blueprint");
     expect(mockLookupByName).toHaveBeenNthCalledWith(2, "Ash Prime Chassis");
+  });
+});
+
+describe("englishTradedName", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockLookupByName.mockReturnValue(null);
+  });
+
+  it.each([
+    ["Arcane Tonnerre de Feu", "Arcane Hot Shot"],
+    ["Ash Prime - Châssis", "Ash Prime Chassis"],
+    ["Ash Prime - Châssis (Schéma)", "Ash Prime Chassis Blueprint"],
+    ["Ash Prime (Schéma)", "Ash Prime Blueprint"],
+    ["Relique Axi A12", "Axi A12 Relic"],
+    ["Relique Requiem IV", "Requiem IV Relic"],
+    ["Mod Riven de Fusil", "Rifle Riven Mod"],
+    ["Flux Accru (RANG 10)", "Primed Flow (RANK 10)"],
+    ["Rubico Visi-critatis (RIVEN RANG 8)", "Rubico Visi-critatis (RIVEN RANK 8)"],
+  ])("reads the French %s as %s", (french, english) => {
+    expect(englishTradedName(french, "fr")).toBe(english);
+  });
+
+  it("leaves a name nothing knows, and every English name, as it came", () => {
+    expect(englishTradedName("Objet Inconnu", "fr")).toBe("Objet Inconnu");
+    expect(englishTradedName("Flux Accru", "en")).toBe("Flux Accru");
+  });
+
+  it("settles a name two items share by the one that can be traded", () => {
+    expect(englishTradedName("Châtiment", "fr")).toBe("Châtiment");
+    mockLookupByName.mockImplementation((name) =>
+      name === "Retribution" ? ({ url_name: "retribution" } as never) : null,
+    );
+    expect(englishTradedName("Châtiment", "fr")).toBe("Retribution");
+  });
+
+  it("translates every item of a trade and keeps the rest of it", () => {
+    const trade = {
+      locale: "fr" as const,
+      partner: "BuyerName",
+      items: [{ displayName: "Lien Vicieux", count: 2 }],
+    };
+    expect(withEnglishItemNames(trade)).toEqual({
+      locale: "fr",
+      partner: "BuyerName",
+      items: [{ displayName: "Vicious Bond", count: 2 }],
+    });
   });
 });

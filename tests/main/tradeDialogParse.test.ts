@@ -188,3 +188,43 @@ describe("_parseTradeDialog CR-separated descriptions", () => {
     expect(parsed?.platChange).toBe(45);
   });
 });
+
+describe("_parseTradeDialog on a French client", () => {
+  const PIP = String.fromCharCode(0xe082);
+  const HEAD =
+    "904.180 Script [Info]: Dialog.lua: Dialog::CreateOkCancel(description=" +
+    "Souhaitez-vous vraiment accepter cet échange? Vous proposez: ";
+
+  it("reads a sale laid out the way the client logs it", () => {
+    const parsed = _parseTradeDialog(
+      bufferFromRawLog(
+        [
+          HEAD,
+          "\rArcane Tonnerre de Feu " + PIP.repeat(5) + "\r",
+          "\r",
+          "et vous recevrez de BuyerName" + GLYPH + " ceci: ",
+          "\rPlatinum x 240" + DIALOG_TAIL,
+        ].join("\r\n"),
+      ),
+    );
+    expect(parsed).toEqual({
+      partner: "BuyerName",
+      platChange: 240,
+      type: "sale",
+      items: [{ displayName: "Arcane Tonnerre de Feu", count: 1, direction: "given" }],
+      locale: "fr",
+      logStamp: "904.180",
+    });
+  });
+
+  it("keeps the accent a French item name ends in", () => {
+    const parsed = _parseTradeDialog([
+      HEAD,
+      "Platinum x 20",
+      "et vous recevrez de SellerName ceci:",
+      "Acuité" + PIP + DIALOG_TAIL,
+    ]);
+    expect(parsed?.type).toBe("purchase");
+    expect(parsed?.items).toEqual([{ displayName: "Acuité", count: 1, direction: "received" }]);
+  });
+});
