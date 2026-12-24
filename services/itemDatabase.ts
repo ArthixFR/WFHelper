@@ -1229,7 +1229,9 @@ function localizeItemName(
   if (nameKey) return localizeName(nameKey, english);
   const result = itemsByUniqueName[resultTypeByBlueprint[uniqueName]];
   if (!result) return english;
-  return localizedBlueprintName(localizeName(result.nameKey, result.name));
+  // A part DE's tables do not name yet can already carry the word in English.
+  const product = localizeName(result.nameKey, result.name).replace(/ Blueprint$/, "");
+  return localizedBlueprintName(product);
 }
 
 /** "<item> Blueprint" in the active game language, in DE's own word order. */
