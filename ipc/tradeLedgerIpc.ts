@@ -8,6 +8,7 @@ import { mainMessage } from "./overlayI18n";
 import * as tradeTracker from "../services/tradeTracker";
 import { previewGdprImportFile, takeStagedImport } from "../services/gdprImport";
 import { patchArchivedEvent, queryLedger, selectLedgerEvents } from "../services/tradeLedgerStore";
+import { localizeDropItem } from "../services/dropLocalize";
 import { stripPlatformGlyphs } from "../services/tradeLogSanitize";
 import { withScope } from "../services/logger";
 import { normalizeErrorMessage } from "../config/shared/errors";
@@ -213,7 +214,7 @@ function stripPartners(events: TradeEvent[], includePartners: boolean): TradeEve
 function register(): void {
   handleAuthorized(LEDGER_QUERY, assertMainRendererSender, (_event, raw: unknown): LedgerPage => {
     try {
-      return queryLedger(parseQuery(raw), tradeTracker.getTradeLog());
+      return queryLedger(parseQuery(raw), tradeTracker.getTradeLog(), localizeDropItem);
     } catch (err) {
       log.warn("[Ledger] Query failed:", normalizeErrorMessage(err));
       return EMPTY_PAGE;

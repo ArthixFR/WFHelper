@@ -31,10 +31,10 @@
     {#if rows.length === 0}
       <AnalysisEmpty messageKey="analysis.noItems" />
     {:else}
-      {#snippet rowBody(row: ItemRollup)}
+      {#snippet rowBody(row: ItemRollup, label: string)}
         <div class="flex min-w-0 items-baseline justify-between gap-2">
           <span class="flex min-w-0 items-baseline gap-1.5">
-            <span class="truncate text-sm text-text-primary" title={row.name}>{row.name}</span>
+            <span class="truncate text-sm text-text-primary" title={label}>{label}</span>
             {#if row.secondary}
               <span class="truncate text-[0.65rem] text-text-muted">{row.secondary}</span>
             {/if}
@@ -71,18 +71,19 @@
       <ol class="m-0 flex list-none flex-col gap-1.5 p-0">
         {#each rows as row (row.key)}
           {@const link = itemLink.resolve(itemKeyBase(row.key), row.name)}
+          {@const label = itemLink.label(itemKeyBase(row.key), row.name)}
           <li class="min-w-0" data-analysis-item-row={row.key}>
             {#if link}
               <button
                 type="button"
                 class="flex w-full min-w-0 cursor-pointer flex-col gap-1 rounded-[var(--radius-md)] border-0 bg-transparent p-0 text-left text-inherit hover:bg-bg-raised"
-                aria-label={$tr("common.openDetailsFor", { name: row.name })}
+                aria-label={$tr("common.openDetailsFor", { name: label })}
                 onclick={() => itemLink.open(link)}
               >
-                {@render rowBody(row)}
+                {@render rowBody(row, label)}
               </button>
             {:else}
-              <div class="flex min-w-0 flex-col gap-1">{@render rowBody(row)}</div>
+              <div class="flex min-w-0 flex-col gap-1">{@render rowBody(row, label)}</div>
             {/if}
           </li>
         {/each}

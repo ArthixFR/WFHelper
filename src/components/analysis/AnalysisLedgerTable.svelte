@@ -76,6 +76,7 @@
   const countedItemLabel = $derived.by(() => {
     const translate = $t;
     const missing = rankMissing;
+    const link = itemLink;
     return (item: TradeItem): string => {
       const label = tradeItemLabel(item);
       const qualifier =
@@ -85,7 +86,8 @@
           : missing(item)
             ? translate("analysis.rankMissing")
             : null);
-      const name = qualifier ? `${label.primary} (${qualifier})` : label.primary || "?";
+      const primary = link.label(itemKeyBase(itemKey(item)), label.primary);
+      const name = qualifier ? `${primary} (${qualifier})` : primary || "?";
       return item.count > 1 ? `${item.count}x ${name}` : name;
     };
   });

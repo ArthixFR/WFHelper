@@ -256,3 +256,54 @@ test("the warframe.market ranking shows before any trade is recorded", async () 
     await closeElectronTestHarness(harness);
   }
 });
+
+test("items read in the game language and their details keep the English name", async () => {
+  test.setTimeout(180_000);
+  const harness = await launchElectronTestHarness("wfh-analysis-language-", {
+    storage: { "game-language": "fr" },
+    userDataFiles: {
+      "trade-log.json": [
+        {
+          id: "arcane",
+          date: SEEDED_AT,
+          type: "sale",
+          platChange: 240,
+          items: [
+            {
+              internalName:
+                "/Lotus/Upgrades/CosmeticEnhancers/Offensive/AbilityHeatProcsGiveCritChance",
+              displayName: "Arcane Hot Shot (RANK 5)",
+              count: 1,
+              direction: "given",
+              wfmSlug: "arcane_hot_shot",
+            },
+          ],
+          partner: "Darvo",
+        },
+      ],
+    },
+  });
+  try {
+    const { page } = harness;
+    await openView(page, "analytics");
+    const row = page.locator('[data-analysis-row="arcane"]');
+    await expect(row).toContainText("Arcane Tonnerre de Feu (Rank 5)", { timeout: 30_000 });
+    await expect(page.locator('[data-analysis-top-items="sold"]')).toContainText(
+      "Arcane Tonnerre de Feu",
+    );
+
+    const search = page.locator("[data-analysis-table] [data-search-focus]");
+    await search.fill("nothing sold");
+    await expect(row).toHaveCount(0);
+    await search.fill("tonnerre");
+    await expect(row).toHaveCount(1);
+
+    await row.getByRole("button", { name: /Arcane Tonnerre de Feu/ }).click();
+    const detail = page.locator(".detail-panel");
+    await expect(detail.locator("h2")).toHaveText("Arcane Tonnerre de Feu");
+    await expect(detail.locator("[data-item-english-name]")).toHaveText("Arcane Hot Shot");
+    await detail.screenshot({ path: test.info().outputPath("detail-english-name.png") });
+  } finally {
+    await closeElectronTestHarness(harness);
+  }
+});

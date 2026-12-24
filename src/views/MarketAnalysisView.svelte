@@ -152,6 +152,7 @@
   } from "../lib/stats/tradeAnalytics.js";
   import { pageLedgerRange } from "../lib/stats/ledgerPaging.js";
   import {
+    createAnalyticsItemLabeler,
     createAnalyticsItemResolver,
     type AnalyticsItemLink,
   } from "../lib/stats/analyticsItemLink.js";
@@ -561,8 +562,10 @@
     const db = $itemDb;
     const relics = $relicDb;
     const ownership = $componentOwnership;
+    const resolve = createAnalyticsItemResolver(db, $wfmItems, relics);
     return {
-      resolve: createAnalyticsItemResolver(db, $wfmItems, relics),
+      resolve,
+      label: createAnalyticsItemLabeler(db, relics, resolve, $tr("drops.relicSuffix")),
       open: (uniqueName: string): void => {
         // The suffixed name is in the item db too, so relics come first.
         const group = relicGroupForUniqueName(relics, uniqueName);
@@ -706,7 +709,7 @@
       <LayoutGrid view="analytics" available={availableSections} gapClass="gap-x-3" let:sectionId>
         {#if sectionId === "analytics.summary"}
           <div class="mb-3">
-            <AnalysisSummary {flow} {basis} {best} />
+            <AnalysisSummary {flow} {basis} {best} {itemLink} />
           </div>
         {:else if sectionId === "analytics.topTraded"}
           <div class="mb-3" data-analysis-section="analytics.topTraded">
@@ -789,6 +792,7 @@
     items={distinctItems}
     {knownCategories}
     labelFor={kindLabel}
+    {itemLink}
     onSet={setOverride}
     onClear={clearOverride}
     onResetAll={resetOverrides}
@@ -802,6 +806,7 @@
   <AnalysisRowEditor
     event={editing}
     wfmItems={$wfmItems}
+    {itemLink}
     saving={editSaving}
     error={editErrorKey ? $tr(editErrorKey) : null}
     onSave={(patch) => void saveEdit(patch)}

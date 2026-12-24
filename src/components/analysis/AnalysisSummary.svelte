@@ -7,25 +7,28 @@
     type CostBasisResult,
     type ItemRollup,
     type PlatFlow,
+    itemKeyBase,
   } from "../../lib/stats/tradeAnalytics.js";
+  import type { AnalyticsItemLink } from "../../lib/stats/analyticsItemLink.js";
 
   interface Props {
     flow: PlatFlow;
     basis: CostBasisResult;
     best: ItemRollup | null;
+    itemLink: AnalyticsItemLink;
   }
 
-  let { flow, basis, best }: Props = $props();
+  let { flow, basis, best, itemLink }: Props = $props();
 
   const marginPct = $derived(formatPct(basis.estimatedMarginPct, $locale));
 
-  const bestName = $derived(
-    !best
-      ? ""
-      : best.rank == null
-        ? best.name
-        : `${best.name} (${$tr("browse.rankValue", { value: best.rank })})`,
-  );
+  const bestName = $derived.by(() => {
+    if (!best) return "";
+    const label = itemLink.label(itemKeyBase(best.key), best.name);
+    return best.rank == null
+      ? label
+      : `${label} (${$tr("browse.rankValue", { value: best.rank })})`;
+  });
 
   const items = $derived<SummaryStripItem[]>([
     {

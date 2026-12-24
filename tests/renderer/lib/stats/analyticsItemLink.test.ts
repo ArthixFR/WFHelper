@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { createAnalyticsItemResolver } from "../../../../src/lib/stats/analyticsItemLink.js";
+import {
+  createAnalyticsItemLabeler,
+  createAnalyticsItemResolver,
+} from "../../../../src/lib/stats/analyticsItemLink.js";
 import type { ItemDbEntry } from "../../../../src/types/inventory.js";
 import type { ItemDbLookup, WfmItemsLookup } from "../../../../src/types/ipc.js";
 import type { RelicDatabase } from "../../../../src/types/relics.js";
@@ -103,5 +106,41 @@ describe("analytics item link resolver", () => {
     expect(
       createAnalyticsItemResolver(itemDb, wfmItems, null)("lith_m7_relic", "Lith M7 Relic"),
     ).toBeNull();
+  });
+});
+
+describe("analytics item labels", () => {
+  const RIVEN = "/Lotus/Upgrades/Mods/Randomized/RawRifleRandomMod";
+  const db: ItemDbLookup = {
+    ...itemDb,
+    [SERRATION]: { ...entry("Serration"), displayName: "Dentelure" },
+    [RIVEN]: { ...entry("Rifle Riven Mod"), displayName: "Mod Riven de Fusil" },
+    [LITH_M7_INTACT]: entry("Lith M7 Intact"),
+  };
+  const wfm: WfmItemsLookup = {
+    ...wfmItems,
+    "rifle riven mod (veiled)": { url_name: "rifle_riven_mod_veiled", gameRef: RIVEN },
+  };
+  const label = createAnalyticsItemLabeler(
+    db,
+    relicDb,
+    createAnalyticsItemResolver(db, wfm, relicDb),
+    "Relique",
+  );
+
+  it("shows the game-language name and leaves the rest as it is", () => {
+    expect(label("serration", "Serration")).toBe("Dentelure");
+    expect(label("forma", "Forma")).toBe("Forma");
+    expect(label("braton riven", "Braton Riven")).toBe("Braton Riven");
+  });
+
+  it("keeps what the listing adds to the item's own name", () => {
+    expect(label("rifle_riven_mod_veiled", "Rifle Riven Mod (Veiled)")).toBe(
+      "Mod Riven de Fusil (Veiled)",
+    );
+  });
+
+  it("names a relic without its refinement", () => {
+    expect(label("lith_m7_relic", "Lith M7 Relic")).toBe("Lith M7 Relique");
   });
 });

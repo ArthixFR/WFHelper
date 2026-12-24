@@ -10,6 +10,7 @@ import { writeFileAtomicSync } from "./atomicFile";
 import { withScope } from "./logger";
 import { userDataPath } from "./userDataPath";
 import { toLocalDayKey } from "../config/shared/dayKey";
+import { foldDiacritics } from "../config/shared/textNormalize";
 import { parseTradedItemName, withTradedItemRank } from "../config/shared/tradeItemName";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import type { TradeEvent, TradeItem } from "../config/shared/statsTypes";
@@ -356,29 +357,49 @@ function collectAll(liveEvents: TradeEvent[]): CollectedLedger {
   };
 }
 
-function matchesQuery(event: TradeEvent, query: LedgerQuery): boolean {
+/** The name a traded item goes by in the player's game language, when it has one. */
+type LocalizeItem = (englishName: string) => string | null;
+
+function searchable(value: string): string {
+  return foldDiacritics(value).toLowerCase();
+}
+
+function matchesQuery(event: TradeEvent, query: LedgerQuery, localize?: LocalizeItem): boolean {
   const day = toLocalDayKey(event.date);
   if (query.from && (!day || day < query.from)) return false;
   if (query.to && (!day || day > query.to)) return false;
   if (query.type && event.type !== query.type) return false;
   if (query.text) {
-    const needle = query.text.toLowerCase();
-    const partnerHit = (event.partner || "").toLowerCase().includes(needle);
-    const itemHit = event.items.some((item) => item.displayName.toLowerCase().includes(needle));
+    const needle = searchable(query.text);
+    const hit = (value: string | null | undefined): boolean =>
+      searchable(value || "").includes(needle);
+    const partnerHit = hit(event.partner);
+    const itemHit = event.items.some(
+      ({ displayName }) =>
+        hit(displayName) || hit(localize?.(withTradedItemRank(displayName, null))),
+    );
     if (!partnerHit && !itemHit) return false;
   }
   return true;
 }
 
 /** Every row matching the query across live + archives, newest first. */
-export function selectLedgerEvents(query: LedgerQuery, liveEvents: TradeEvent[]): CollectedLedger {
+export function selectLedgerEvents(
+  query: LedgerQuery,
+  liveEvents: TradeEvent[],
+  localize?: LocalizeItem,
+): CollectedLedger {
   const all = collectAll(liveEvents);
-  return { ...all, events: all.events.filter((event) => matchesQuery(event, query)) };
+  return { ...all, events: all.events.filter((event) => matchesQuery(event, query, localize)) };
 }
 
 /** One page of the ledger; offset and limit are clamped here, not trusted. */
-export function queryLedger(query: LedgerQuery, liveEvents: TradeEvent[]): LedgerPage {
-  const selected = selectLedgerEvents(query, liveEvents);
+export function queryLedger(
+  query: LedgerQuery,
+  liveEvents: TradeEvent[],
+  localize?: LocalizeItem,
+): LedgerPage {
+  const selected = selectLedgerEvents(query, liveEvents, localize);
   // A junk or non-positive limit falls back to the page size instead of 0 rows.
   const rawLimit = Number(query.limit);
   const limit =

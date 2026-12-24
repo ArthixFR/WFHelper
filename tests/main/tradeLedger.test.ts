@@ -386,6 +386,12 @@ describe("queryLedger", () => {
     expect(store.queryLedger({ text: "nikana" }, live).events.map((e) => e.id)).toEqual(["b"]);
     expect(store.queryLedger({ text: "ordis" }, live).events.map((e) => e.id)).toEqual(["c"]);
     expect(store.queryLedger({ text: "nothing here" }, live).total).toBe(0);
+    // A game-language name finds the row too, with or without its accents.
+    const localize = (name: string) => (/nikana/i.test(name) ? "Épée Longue" : null);
+    expect(store.queryLedger({ text: "épée" }, live).total).toBe(0);
+    for (const text of ["épée", "epee", "nikana"]) {
+      expect(store.queryLedger({ text }, live, localize).events.map((e) => e.id)).toEqual(["b"]);
+    }
   });
 
   it("reports the total across live and archives, newest first", async () => {

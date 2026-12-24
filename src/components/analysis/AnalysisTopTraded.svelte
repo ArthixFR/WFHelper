@@ -151,8 +151,9 @@
           </span>
 
           {#each items as row, index (row.slug)}
-            {@const label = row.name || titleFromSlug(row.slug)}
-            {@const link = itemLink.resolve(row.slug, label)}
+            {@const name = row.name || titleFromSlug(row.slug)}
+            {@const link = itemLink.resolve(row.slug, name)}
+            {@const label = itemLink.label(row.slug, name)}
             {@const maxRank = maxRankOf(row.slug)}
             {@const maxRankPrice = maxRank == null ? null : priceOf(row.slug, maxRank)}
             <span class="text-right text-[0.65rem] tabular-nums text-text-muted"

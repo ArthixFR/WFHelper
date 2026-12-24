@@ -3,26 +3,39 @@
   import ThemedButton from "../ThemedButton.svelte";
   import ThemedInput from "../ThemedInput.svelte";
   import { tr } from "../../lib/i18n.js";
-  import { UNCATEGORIZED, type ItemCategoryEntry } from "../../lib/stats/tradeAnalytics.js";
+  import {
+    itemKeyBase,
+    UNCATEGORIZED,
+    type ItemCategoryEntry,
+  } from "../../lib/stats/tradeAnalytics.js";
+  import type { AnalyticsItemLink } from "../../lib/stats/analyticsItemLink.js";
 
   interface Props {
     items: ItemCategoryEntry[];
     knownCategories: string[];
     /** Turns a resolved bucket id into the label the panels show. */
     labelFor: (resolved: string) => string;
+    itemLink: AnalyticsItemLink;
     onSet: (key: string, category: string) => void;
     onClear: (key: string) => void;
     onResetAll: () => void;
     onClose: () => void;
   }
 
-  let { items, knownCategories, labelFor, onSet, onClear, onResetAll, onClose }: Props = $props();
+  let { items, knownCategories, labelFor, itemLink, onSet, onClear, onResetAll, onClose }: Props =
+    $props();
 
   let search = $state("");
 
-  const visible = $derived(
-    items.filter((i) => i.name.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 300),
+  const labelled = $derived(
+    items.map((item) => ({ ...item, label: itemLink.label(itemKeyBase(item.key), item.name) })),
   );
+  const visible = $derived.by(() => {
+    const needle = search.trim().toLowerCase();
+    return labelled
+      .filter(({ name, label }) => [name, label].some((n) => n.toLowerCase().includes(needle)))
+      .slice(0, 300);
+  });
 
   // The datalist is a suggestion list, not a whitelist: a new name is allowed.
   function commit(key: string, raw: string): void {
@@ -72,7 +85,8 @@
             data-analysis-category-row={item.key}
           >
             <span class="flex min-w-0 items-baseline gap-1.5">
-              <span class="truncate text-sm text-text-primary" title={item.name}>{item.name}</span>
+              <span class="truncate text-sm text-text-primary" title={item.label}>{item.label}</span
+              >
               {#if item.secondary}
                 <span class="truncate text-[0.65rem] text-text-muted">{item.secondary}</span>
               {/if}

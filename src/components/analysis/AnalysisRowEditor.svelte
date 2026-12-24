@@ -6,20 +6,27 @@
   import ThemedSelect from "../ThemedSelect.svelte";
   import { tr } from "../../lib/i18n.js";
   import { inputText, numOrUndef } from "../../lib/numberInput.js";
-  import { tradeItemLabel, tradeItemMaxRank } from "../../lib/stats/tradeAnalytics.js";
+  import {
+    itemKey,
+    itemKeyBase,
+    tradeItemLabel,
+    tradeItemMaxRank,
+  } from "../../lib/stats/tradeAnalytics.js";
+  import type { AnalyticsItemLink } from "../../lib/stats/analyticsItemLink.js";
   import type { LedgerEventPatch } from "../../../config/shared/tradeLedgerTypes.js";
   import type { TradeEvent, TradeType, WfmItemsLookup } from "../../types/ipc.js";
 
   interface Props {
     event: TradeEvent;
     wfmItems: WfmItemsLookup;
+    itemLink: AnalyticsItemLink;
     saving: boolean;
     error: string | null;
     onSave: (patch: LedgerEventPatch) => void;
     onClose: () => void;
   }
 
-  let { event, wfmItems, saving, error, onSave, onClose }: Props = $props();
+  let { event, wfmItems, itemLink, saving, error, onSave, onClose }: Props = $props();
 
   // The dialog is keyed on one row and closes on save, so the fields are seeded
   // once; untrack keeps that intentional read out of the reactive graph.
@@ -41,7 +48,8 @@
         if (max == null) return [];
         const { primary, rank } = tradeItemLabel(item);
         const value: string | number = rank == null ? "" : String(rank);
-        return [{ index, name: primary, max, rank, value }];
+        const name = itemLink.label(itemKeyBase(itemKey(item)), primary);
+        return [{ index, name, max, rank, value }];
       }),
     ),
   );

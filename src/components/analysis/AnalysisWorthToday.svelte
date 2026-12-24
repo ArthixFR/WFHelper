@@ -70,9 +70,9 @@
     </p>
 
     {#if worth.rows.length > 0}
-      {#snippet rowBody(row: WorthRow)}
+      {#snippet rowBody(row: WorthRow, label: string)}
         <span class="flex min-w-0 items-baseline gap-1.5">
-          <span class="truncate text-text-secondary" title={row.name}>{row.name}</span>
+          <span class="truncate text-text-secondary" title={label}>{label}</span>
           {#if row.secondary}
             <span class="truncate text-[0.65rem] text-text-muted">{row.secondary}</span>
           {/if}
@@ -104,18 +104,19 @@
       <div class="flex max-h-48 flex-col gap-1 overflow-y-auto">
         {#each worth.rows as row (row.key)}
           {@const link = itemLink.resolve(itemKeyBase(row.key), row.name)}
+          {@const label = itemLink.label(itemKeyBase(row.key), row.name)}
           {#if link}
             <button
               type="button"
               class="grid w-full cursor-pointer grid-cols-[1fr_auto_auto] items-baseline gap-2 rounded-[var(--radius-md)] border-0 bg-transparent p-0 text-left text-xs text-inherit hover:bg-bg-raised"
-              aria-label={$tr("common.openDetailsFor", { name: row.name })}
+              aria-label={$tr("common.openDetailsFor", { name: label })}
               onclick={() => itemLink.open(link)}
             >
-              {@render rowBody(row)}
+              {@render rowBody(row, label)}
             </button>
           {:else}
             <div class="grid grid-cols-[1fr_auto_auto] items-baseline gap-2 text-xs">
-              {@render rowBody(row)}
+              {@render rowBody(row, label)}
             </div>
           {/if}
         {/each}
