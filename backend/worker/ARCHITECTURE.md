@@ -459,8 +459,10 @@ growing and a merged volume is never replaced, so a partial value would freeze),
 seven complete days as `(date, median, volume)` into `archive:prices:{date}` through
 `mergeVolumes()` in `history.ts`. Rank semantics mirror the seed: a slug in the ranked
 order-summary catalog takes the `mod_rank` 0 rows, any other slug takes the rankless rows, so the
-daily volume and daily median describe the same sales. Negative prices are rejected. An
-unavailable slug or ranked catalog leaves the cursor where it is and retries on the next tick.
+daily volume and daily median describe the same sales. Relic refinements and Ayatan star counts get
+one row each per day: their volumes add up and the best-selling variant supplies the median, unlike
+the seed, where the last row of a date wins. Negative prices are rejected. An unavailable slug or ranked
+catalog leaves the cursor where it is and retries on the next tick.
 
 `mergeVolumes()` never replaces a price or a volume another writer stored. An existing row that
 lacks a volume gains one, a slug the day does not hold is appended, and a day whose key does not

@@ -217,6 +217,39 @@ describe('top traded volume sweep', () => {
 		expect((await readJson(`archive:prices:${dateFor(1)}`))?.rows).toEqual([['primed_flow', 50, 40]]);
 	});
 
+	it('adds up the variants sold on one day and prices from the best seller', async () => {
+		await seedCatalog(['ayatan', 'relic']);
+		await seedRankedCatalog([]);
+		await seedDay(dateFor(1), []);
+		await seedDay(dateFor(2), []);
+		mockStatistics({
+			ayatan: statsPayload([
+				{ daysAgo: 2, median: 7, volume: 377 },
+				{ daysAgo: 2, median: 5, volume: 5 },
+				{ daysAgo: 1, median: 8, volume: 392 },
+				{ daysAgo: 1, median: 5, volume: 6 },
+			]),
+			// The best seller also wins when it is listed after a smaller variant.
+			relic: statsPayload([
+				{ daysAgo: 1, median: 30, volume: 1 },
+				{ daysAgo: 1, median: 15, volume: 2 },
+				{ daysAgo: 1, median: 20, volume: 1 },
+			]),
+		});
+
+		await sweepTopTraded(testEnv(), { now: NOW });
+
+		expect((await readJson(`archive:prices:${dateFor(2)}`))?.rows).toEqual([['ayatan', 7, 382]]);
+		expect((await readJson(`archive:prices:${dateFor(1)}`))?.rows).toEqual([
+			['ayatan', 8, 398],
+			['relic', 15, 4],
+		]);
+		expect((await readJson(DOC_KEY))?.items).toEqual([
+			expect.objectContaining({ slug: 'ayatan', median: 8, volume: 780, value: 6240 }),
+			expect.objectContaining({ slug: 'relic', median: 15, volume: 4, value: 60 }),
+		]);
+	});
+
 	it('leaves the cursor unmoved when a catalog is unavailable', async () => {
 		await env.ITEM_META.delete(RANKED_CATALOG_KEY);
 		await seedCatalog(['alpha']);

@@ -77,11 +77,14 @@ function parseSweepState(value: Record<string, unknown> | null): SweepState {
 
 // Complete days only: today's volume is still growing and a merged row is never
 // replaced, so a partial value would freeze and read as a complete day tomorrow.
+// Relic refinements and Ayatan star counts each get their own row for a day, so those
+// volumes add up and the best-selling variant supplies the median.
 function volumeRowsFromStats(payload: unknown, rank: number | null, oldest: string, today: string): Map<string, VolumeSample> | null {
 	const entries = statsDayEntries(payload, rank);
 	if (!entries) return null;
 
 	const rows = new Map<string, VolumeSample>();
+	const topVolumes = new Map<string, number>();
 	for (const { date, entry } of entries) {
 		if (date < oldest || date >= today) continue;
 		const volume = toFiniteNumber(entry.volume);
@@ -90,7 +93,18 @@ function volumeRowsFromStats(payload: unknown, rank: number | null, oldest: stri
 		if (rawMedian == null || rawMedian <= 0) continue;
 		const median = Math.round(rawMedian);
 		if (median <= 0) continue;
-		rows.set(date, { median, volume: Math.round(volume) });
+		const sold = Math.round(volume);
+		const day = rows.get(date);
+		if (!day) {
+			rows.set(date, { median, volume: sold });
+			topVolumes.set(date, sold);
+			continue;
+		}
+		day.volume += sold;
+		if (sold > (topVolumes.get(date) ?? 0)) {
+			day.median = median;
+			topVolumes.set(date, sold);
+		}
 	}
 	return rows;
 }
