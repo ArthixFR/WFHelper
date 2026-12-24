@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { itemLabel } from "../lib/itemLabel.js";
+  import { englishNameBehind, itemLabel } from "../lib/itemLabel.js";
   import { itemMarksFor, sharedPartMasteryResolver } from "../lib/parentMastery.js";
   import { masteryData } from "../stores/mastery.js";
   import {
@@ -265,6 +265,11 @@
         </div>
         <div>
           <h2 class="m-0 font-display text-base font-bold text-text-primary">{itemLabel(item)}</h2>
+          {#if englishNameBehind(item)}
+            <div class="text-xs text-text-muted" data-item-english-name>
+              {englishNameBehind(item)}
+            </div>
+          {/if}
           <span class="text-xs text-text-muted">{$tr("detail.craftingTree")}</span>
         </div>
       </div>
@@ -284,6 +289,11 @@
         </div>
         <div class="detail-title-area">
           <h2>{itemLabel(item)}</h2>
+          {#if englishNameBehind(item)}
+            <div class="mb-1.5 text-sm text-text-muted" data-item-english-name>
+              {englishNameBehind(item)}
+            </div>
+          {/if}
           <div class="detail-tags">
             {#if item.isPrime}<span class="detail-tag prime">{$tr("common.prime")}</span>{/if}
             {#if $showVaultedBadges && item.vaulted}<span class="detail-tag vaulted"

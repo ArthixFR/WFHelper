@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compareItemLabels, itemLabel } from "../../../src/lib/itemLabel";
+import { compareItemLabels, englishNameBehind, itemLabel } from "../../../src/lib/itemLabel";
 
 describe("itemLabel", () => {
   it("prefers the localized name and falls back to English", () => {
@@ -13,6 +13,15 @@ describe("itemLabel", () => {
     expect(itemLabel(undefined)).toBe("");
     expect(itemLabel({})).toBe("");
     expect(itemLabel({ name: "", displayName: "" })).toBe("");
+  });
+});
+
+describe("englishNameBehind", () => {
+  it("names the English item only when the label is not already it", () => {
+    expect(englishNameBehind({ name: "Serration", displayName: "Einkerbung" })).toBe("Serration");
+    expect(englishNameBehind({ name: "Serration", displayName: "Serration" })).toBe("");
+    expect(englishNameBehind({ name: "Serration" })).toBe("");
+    expect(englishNameBehind(null)).toBe("");
   });
 });
 

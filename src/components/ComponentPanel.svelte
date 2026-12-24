@@ -1,6 +1,6 @@
 <script lang="ts">
   import { showMasteredBadges, showOwnedParentBadges } from "../stores/preferences.js";
-  import { itemLabel } from "../lib/itemLabel.js";
+  import { englishNameBehind, itemLabel } from "../lib/itemLabel.js";
   import { itemDb, wfmItems, foundryData } from "../stores/data.js";
   import { createPriceLoader } from "../lib/priceState.js";
   import {
@@ -108,6 +108,11 @@
     {/if}
     <div class="detail-title-area">
       <h2>{itemLabel(comp) || $tr("detail.unknownComponent")}</h2>
+      {#if englishNameBehind(comp)}
+        <div class="mb-1.5 text-sm text-text-muted" data-item-english-name>
+          {englishNameBehind(comp)}
+        </div>
+      {/if}
       <div class="comp-meta-stack">
         {#if parentName}<div class="detail-meta">
             {parentLabel}{#if $showMasteredBadges && parentMarks.mastered}<span
