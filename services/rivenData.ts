@@ -15,6 +15,8 @@ interface UpgradeEntry {
   canBeBuff?: boolean;
   canBeCurse?: boolean;
   baseValue: number;
+  /** The card prints the value with its sign flipped (Ammo Efficiency). */
+  reverseValueSymbol?: boolean;
   /** Resolved English display name (e.g. "Critical Chance") */
   displayName: string;
   /** Omega prefix syllable (e.g. "crita") - empty if stat has no name contribution */
@@ -366,6 +368,7 @@ function buildBundled(): void {
           canBeBuff: typeof ue.canBeBuff === "boolean" ? ue.canBeBuff : undefined,
           canBeCurse: typeof ue.canBeCurse === "boolean" ? ue.canBeCurse : undefined,
           baseValue,
+          reverseValueSymbol: ue.upgradeValues?.[0]?.reverseValueSymbol === true,
           displayName,
           prefix: resolveSyllable(ue.prefixTag, dict),
           suffix: resolveSyllable(ue.suffixTag, dict),

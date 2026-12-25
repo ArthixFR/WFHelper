@@ -213,6 +213,15 @@ function computeCurseValue(
 
 const MAX_RIVEN_RANK = 8;
 
+/** A stat's base value with the sign its card prints: Ammo Efficiency is stored
+ *  negative yet reads +X% as a buff, while recoil prints as stored. */
+function printedBaseValue(
+  entry: { baseValue: number; reverseValueSymbol?: boolean } | null,
+): number {
+  if (!entry) return 0;
+  return entry.reverseValueSymbol ? -entry.baseValue : entry.baseValue;
+}
+
 interface StatValueContext {
   baseValue: number;
   disposition: number;
@@ -315,7 +324,7 @@ function decodeSingleRiven(entry: {
   for (const b of buffs) {
     const rollFloat = rivenIntToFloat(b.Value);
     const entry2 = rivenData.findUpgradeEntry(rivenTypeKey, b.Tag);
-    const baseValue = entry2?.baseValue ?? 0;
+    const baseValue = printedBaseValue(entry2);
     const displayName = rivenData.getStatDisplayName(b.Tag, isMelee);
     const isNonPct = NON_PERCENTAGE_TAGS.has(b.Tag);
     const isMultiplier = isMultiplierTag(b.Tag);
@@ -350,7 +359,7 @@ function decodeSingleRiven(entry: {
   for (const c of curses) {
     const rollFloat = rivenIntToFloat(c.Value);
     const entry2 = rivenData.findUpgradeEntry(rivenTypeKey, c.Tag);
-    const baseValue = entry2?.baseValue ?? 0;
+    const baseValue = printedBaseValue(entry2);
     const displayName = rivenData.getStatDisplayName(c.Tag, isMelee);
     const isNonPct = NON_PERCENTAGE_TAGS.has(c.Tag);
     const isMultiplier = isMultiplierTag(c.Tag);

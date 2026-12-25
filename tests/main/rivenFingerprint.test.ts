@@ -96,6 +96,65 @@ describe("decodeAllRivens rank-8 values", () => {
   });
 });
 
+// ExportUpgrades stores these with a negative base value; reverseValueSymbol marks
+// the ones whose card prints the opposite sign. Recoil has no such flag.
+describe("decodeAllRivens printed signs", () => {
+  function decodeStats(itemType: string, compat: string, buffs: string[], curses: string[]) {
+    const roll = (Tag: string) => ({ Tag, Value: Math.round(MAX_ROLL_INT * 0.5) });
+    const riven = decodeAllRivens({
+      Upgrades: [
+        {
+          ItemType: `/Lotus/Upgrades/Mods/Randomized/${itemType}`,
+          UpgradeFingerprint: JSON.stringify({
+            compat,
+            lvl: 8,
+            buffs: buffs.map(roll),
+            curses: curses.map(roll),
+          }),
+        },
+      ],
+    }).unveiled[0];
+    return new Map(riven.stats.map((stat) => [stat.tag, stat]));
+  }
+
+  const RIFLE = ["LotusRifleRandomModRare", "/Lotus/Weapons/Tenno/Rifle/Rifle"] as const;
+
+  it("shows an Ammo Efficiency buff as a gain and its curse as a loss, at every rank", () => {
+    const buff = decodeStats(...RIFLE, ["WeaponAmmoEfficiency", "WeaponCritChanceMod"], []).get(
+      "WeaponAmmoEfficiency",
+    );
+    const curse = decodeStats(...RIFLE, ["WeaponCritChanceMod"], ["WeaponAmmoEfficiency"]).get(
+      "WeaponAmmoEfficiency",
+    );
+    expect(buff?.positive).toBe(true);
+    expect(curse?.positive).toBe(false);
+    for (const value of [buff!.displayValue, buff!.maxRankValue, ...buff!.rankValues!]) {
+      expect(value).toBeGreaterThan(0);
+    }
+    for (const value of [curse!.displayValue, curse!.maxRankValue, ...curse!.rankValues!]) {
+      expect(value).toBeLessThan(0);
+    }
+  });
+
+  it("shows the melee combo count curse as a loss", () => {
+    const curse = decodeStats(
+      "PlayerMeleeWeaponRandomModRare",
+      "/Lotus/Weapons/Tenno/Melee/LongSword/LongSword",
+      ["WeaponCritChanceMod"],
+      ["WeaponMeleeComboPointsOnHitMod"],
+    ).get("WeaponMeleeComboPointsOnHitMod");
+    expect(curse?.displayValue).toBeLessThan(0);
+  });
+
+  it("keeps recoil's own direction: a buff lowers it, a curse raises it", () => {
+    const tag = "WeaponRecoilReductionMod";
+    expect(decodeStats(...RIFLE, [tag], []).get(tag)?.displayValue).toBeLessThan(0);
+    expect(
+      decodeStats(...RIFLE, ["WeaponCritChanceMod"], [tag]).get(tag)?.displayValue,
+    ).toBeGreaterThan(0);
+  });
+});
+
 const CHALLENGES = "/Lotus/Types/Challenges/Seasons/";
 const COMPLICATIONS = "/Lotus/Types/Challenges/Complications/";
 
