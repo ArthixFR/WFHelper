@@ -20,8 +20,8 @@ importers:
         specifier: 1.0.2
         version: 1.0.2
       '@wfcd/items':
-        specifier: ^1.1276.63
-        version: 1.1276.63(warframe-worldstate-data@3.7.1)
+        specifier: ^1.1276.74
+        version: 1.1276.74(warframe-worldstate-data@3.7.1)
       chokidar:
         specifier: ^4.0.0
         version: 4.0.3
@@ -50,8 +50,8 @@ importers:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@26.1.2)
       warframe-public-export-plus:
-        specifier: ^0.6.14
-        version: 0.6.14
+        specifier: ^0.6.15
+        version: 0.6.15
       ws:
         specifier: ^8.23.2
         version: 8.23.2
@@ -1343,8 +1343,8 @@ packages:
   '@vitest/utils@4.1.10':
     resolution: {integrity: sha512-fy9am/HWxbaGt/Sawrp90vt6Y6jQwf1RX77cz3uwoJwJVMli/e1IEwRPnMNJ7vKfPTwo0diXifkpPvwH9v7nGA==}
 
-  '@wfcd/items@1.1276.63':
-    resolution: {integrity: sha512-FoiCX1fMym0qc8DdrLl4hQGCVxduW+VRvaokuwzusAHxVejvpXRgumXNHmQPmtwMkhJNAlY3xW15CwTLBZshyQ==}
+  '@wfcd/items@1.1276.74':
+    resolution: {integrity: sha512-kjyweibSRNB5V5hQfYRVn5cEoKfCA7hfYb7AqMuDGgFKN7Ma9OGF6xZn9unMwLFdCJRfjwossFhnoSm7inTjMw==}
     peerDependencies:
       warframe-worldstate-data: ^3.0.0
 
@@ -3105,8 +3105,8 @@ packages:
     resolution: {integrity: sha512-3hu+tD8YzSLGuFYtPRb48vdhKMi0KQV5sn+uWr8+7dMEq/2G/dtLrdDinkLjqq5TIbIBjYJ4Ax/n3YiaW7QM8A==}
     engines: {node: 20 || >=22}
 
-  warframe-public-export-plus@0.6.14:
-    resolution: {integrity: sha512-mQvJV+Scanuq6J38mU+lczAFSS4+J2gih310enOrrVlUK5HrNNf5pyeYNNHoG7LwhhQIIAbNCxFmVVv+cMG/UA==}
+  warframe-public-export-plus@0.6.15:
+    resolution: {integrity: sha512-dFPEx9p9/7VkryF1rsaRI7eUKBKZceO/kh3u81ggyt3M/9jfH7jemnPyvYE79nVt9onHg3ITpCj+Zl3m+peHHg==}
 
   warframe-worldstate-data@3.7.1:
     resolution: {integrity: sha512-Jz65/kbChucG+WpPolEhSVGr4US9s1EgrInADYG++B/daEND0wo1Q9YCaZIcXim+0OIuszPH/uQpONsqyqUk3Q==}
@@ -4159,7 +4159,7 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.1
 
-  '@wfcd/items@1.1276.63(warframe-worldstate-data@3.7.1)':
+  '@wfcd/items@1.1276.74(warframe-worldstate-data@3.7.1)':
     dependencies:
       warframe-worldstate-data: 3.7.1
 
@@ -5981,7 +5981,7 @@ snapshots:
 
   walk-up-path@4.0.0: {}
 
-  warframe-public-export-plus@0.6.14: {}
+  warframe-public-export-plus@0.6.15: {}
 
   warframe-worldstate-data@3.7.1: {}
 
