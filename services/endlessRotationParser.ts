@@ -67,6 +67,9 @@ const DISRUPTION_CONDUIT_DONE = /SentientArtifactMission\.lua: .*Completed defen
 const DISRUPTION_ROUND_COUNT =
   /SentientArtifactMission\.lua: .*Total artifacts complete this round: (\d+)/;
 const DISRUPTION_REWARD_GIVEN = /SentientArtifactMission\.lua: .*Endless mission reward given/;
+// A client logs no state changes and no conduits, only this line once per round.
+const DISRUPTION_CLIENT_REWARD =
+  /SentientArtifactMission\.lua: .*Endless mission reward given \(client\)/;
 // "SolNode239_Hard" is the Steel Path, "SolNode167_EliteAlert" an arbitration,
 // "CrewBattleNode503" a railjack node.
 const NODE_ID = /^([A-Za-z]*Node\d+)/;
@@ -128,7 +131,8 @@ export interface EndlessRotationEvent {
   arbitration: boolean;
   /** 1-based count of payouts, this one included. */
   completed: number;
-  finished: RewardRotation;
+  /** null when the log does not tell (disruption as a client). */
+  finished: RewardRotation | null;
   next: RewardRotation;
   /** What the next payout waits for, when the mode makes it predictable. */
   nextMilestone: NextMilestone | null;
@@ -263,7 +267,7 @@ export function createEndlessRotationParser(options: ParserOptions = {}) {
     run: MissionState,
     ts: number,
     input: PayoutInput,
-    finished: RewardRotation,
+    finished: RewardRotation | null,
     next: RewardRotation,
     extra: Pick<EndlessRotationEvent, "conduits" | "nextByConduits"> = {
       conduits: null,
@@ -323,11 +327,29 @@ export function createEndlessRotationParser(options: ParserOptions = {}) {
       if (run.round % 2 !== 0) return null;
       return payout(run, ts, { trigger });
     }
+    return emitDisruptionRound(run, ts, conduits, trigger);
+  }
+
+  function emitDisruptionRound(
+    run: MissionState,
+    ts: number,
+    conduits: number | null,
+    trigger: string,
+  ): EndlessRotationEvent {
     run.completed = run.round;
-    lastPayoutSec = ts;
-    const finished = disruptionRotation(run.round, conduits);
+    const finished = conduits === null ? null : disruptionRotation(run.round, conduits);
     const nextByConduits = [1, 2, 3, 4].map((n) => disruptionRotation(run.round + 1, n));
     return emit(run, ts, { trigger }, finished, nextByConduits[3], { conduits, nextByConduits });
+  }
+
+  function clientDisruptionRound(run: MissionState, ts: number): EndlessRotationEvent | null {
+    // Unconfirmed in a real log: whether an arbitration client logs the line every
+    // round or only on the rounds that pay.
+    if (run.arbitration) return null;
+    // Unstamped lines run on another clock, so only a small gap either way is a repeat.
+    if (Math.abs(ts - lastPayoutSec) < DEBOUNCE_SEC.disruption) return null;
+    run.round++;
+    return emitDisruptionRound(run, ts, null, "disruption-client-reward");
   }
 
   function disruptionLine(run: MissionState, line: string, ts: number): EndlessParserEvent | null {
@@ -349,6 +371,9 @@ export function createEndlessRotationParser(options: ParserOptions = {}) {
     const count = DISRUPTION_ROUND_COUNT.exec(line);
     if (count) {
       return settleDisruptionRound(run, ts, parseInt(count[1], 10) || 0, "disruption-round-count");
+    }
+    if (!run.roundPending && DISRUPTION_CLIENT_REWARD.test(line)) {
+      return clientDisruptionRound(run, ts);
     }
     if (DISRUPTION_REWARD_GIVEN.test(line)) {
       return settleDisruptionRound(run, ts, run.roundConduits, "disruption-reward-given");

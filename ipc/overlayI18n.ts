@@ -60,6 +60,7 @@ const OVERLAY_MESSAGE_KEYS = [
   "overlay.loot.nextRotation",
   "overlay.loot.noTable",
   "overlay.loot.rotationDone",
+  "overlay.loot.roundDone",
   "overlay.loot.title",
   "overlay.loot.type.excavation",
   "overlay.loot.type.survival",

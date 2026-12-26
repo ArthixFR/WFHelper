@@ -1225,6 +1225,7 @@
   "overlay.loot.nextRotation": "Next: Rotation {rotation}",
   "overlay.loot.noTable": "No drop table found for this node",
   "overlay.loot.rotationDone": "Rotation {rotation} complete",
+  "overlay.loot.roundDone": "Round {round} complete",
   "overlay.loot.title": "Mission Rewards",
   "overlay.damageCap.title": "Damage cap",
   "overlay.damageCap.count": "Capped hits: {count}",

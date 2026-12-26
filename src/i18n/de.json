@@ -1598,6 +1598,7 @@
   "overlay.loot.nextRotation": "Nächste: Rotation {rotation}",
   "overlay.loot.noTable": "Keine Beutetabelle für diesen Knoten gefunden",
   "overlay.loot.rotationDone": "Rotation {rotation} abgeschlossen",
+  "overlay.loot.roundDone": "Runde {round} abgeschlossen",
   "overlay.loot.title": "Missionsbelohnungen",
   "overlay.damageCap.title": "Schadensobergrenze",
   "overlay.damageCap.count": "Gedeckelte Treffer: {count}",

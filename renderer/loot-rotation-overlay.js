@@ -127,6 +127,10 @@ function render() {
   const single = sections.length === 1 && sections[0].rotation === null;
   const done = [];
   if (data.finished) done.push(t("overlay.loot.rotationDone", { rotation: data.finished }));
+  else if (data.phase === "rotation" && data.kind === "disruption") {
+    // As a client the log hides the conduits, so the rotation paid is unknown.
+    done.push(t("overlay.loot.roundDone", { round: data.completed }));
+  }
   if (typeof data.conduits === "number") {
     done.push(t("overlay.loot.conduits", { count: data.conduits }));
   }

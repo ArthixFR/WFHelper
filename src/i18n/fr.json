@@ -1094,6 +1094,7 @@
   "overlay.loot.nextRotation": "Suivante : rotation {rotation}",
   "overlay.loot.noTable": "Aucune table de butin trouvée pour ce nœud",
   "overlay.loot.rotationDone": "Rotation {rotation} terminée",
+  "overlay.loot.roundDone": "Manche {round} terminée",
   "overlay.loot.title": "Récompenses de mission",
   "overlay.damageCap.title": "Cap de dégâts",
   "overlay.damageCap.count": "Coups plafonnés : {count}",

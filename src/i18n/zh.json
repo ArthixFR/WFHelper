@@ -1213,6 +1213,7 @@
   "overlay.loot.nextRotation": "下一轮：{rotation} 轮",
   "overlay.loot.noTable": "未找到该节点的掉落表",
   "overlay.loot.rotationDone": "{rotation} 轮已完成",
+  "overlay.loot.roundDone": "第 {round} 回合已完成",
   "overlay.loot.title": "任务奖励",
   "overlay.damageCap.title": "伤害上限",
   "overlay.damageCap.count": "触顶伤害：{count}",

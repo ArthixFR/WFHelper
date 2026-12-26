@@ -234,6 +234,52 @@ describe("parser on synthetic lines", () => {
     expect(paid[0]).toMatchObject({ conduits: 3, finished: "A", trigger: "disruption-next-round" });
   });
 
+  it("counts a client's disruption rounds from the reward line alone", () => {
+    // Real client log: ModeState numbers and the reward line, no state changes.
+    const mode = (ts: number, n: number) =>
+      `${ts.toFixed(3)} Script [Info]: SentientArtifactMission.lua: ModeState = ${n} (ModeState)`;
+    const reward = (ts: number) => disruption(ts, "Endless mission reward given (client)");
+    const lines = [
+      missionLine(3271, "Ur (Uranus) - ROUTE DE L'ACIER"),
+      syncLine(3277, "MT_ARTIFACT", "ClanNode16"),
+      mode(3310.333, 3),
+      mode(3429.398, 6),
+      reward(3429.399),
+      mode(3449.393, 3),
+      mode(3547.497, 6),
+      reward(3547.498),
+      mode(3567.499, 3),
+      mode(3638.388, 5),
+      reward(3638.389),
+      mode(3639.73, 6),
+    ];
+    const paid = payouts(feed(lines));
+    expect(
+      paid.map((p) => [p.completed, p.conduits, p.finished, p.nextByConduits?.join("")]),
+    ).toEqual([
+      [1, null, null, "AABB"],
+      [2, null, null, "ABBC"],
+      [3, null, null, "BBCC"],
+    ]);
+    expect(paid[2].nextMilestone).toEqual({ unit: "round", value: 4 });
+  });
+
+  it("keeps the round count when a disruption client becomes the host", () => {
+    const lines = [
+      missionLine(10, "Ur (Uranus)"),
+      syncLine(12, "MT_ARTIFACT", "ClanNode16"),
+      disruption(118, "Endless mission reward given (client)"),
+      disruption(140, "State change: ARTIFACT_ROUND"),
+      disruption(260, "State change: ARTIFACT_ROUND_DONE"),
+      disruption(260, "Total artifacts complete this round: 4"),
+      disruption(260.1, "Endless mission reward given (client)"),
+    ];
+    expect(payouts(feed(lines)).map((p) => [p.completed, p.conduits, p.finished])).toEqual([
+      [1, null, null],
+      [2, 4, "B"],
+    ]);
+  });
+
   it("pays an arbitration disruption every other round", () => {
     const round = (start: number) => [
       disruption(start, "State change: ARTIFACT_ROUND"),

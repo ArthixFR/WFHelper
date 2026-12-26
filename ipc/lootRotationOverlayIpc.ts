@@ -328,7 +328,7 @@ function onParserEvent(event: EndlessParserEvent): void {
       return;
     case "rotation-complete":
       log.info(
-        `[LootRotation] ${event.kind} payout #${event.completed} via ${event.trigger}: rotation ${event.finished} done, next ${event.next}` +
+        `[LootRotation] ${event.kind} payout #${event.completed} via ${event.trigger}: rotation ${event.finished ?? "?"} done, next ${event.next}` +
           (event.conduits !== null ? ` (${event.conduits} conduit(s))` : ""),
       );
       void onRotationComplete(event).catch((err) =>
