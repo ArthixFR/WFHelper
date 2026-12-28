@@ -1,3 +1,5 @@
+import type { MissionRunStats } from "./missionStatsTypes";
+
 /** Summaries the dashboard widget receives; the Missions tab pages through the rest. */
 export const MISSION_REWARDS_RECENT_LIMIT = 10;
 export const MISSION_REWARDS_PAGE_SIZE = 50;
@@ -7,6 +9,14 @@ export const MISSION_REWARDS_MAX_QUERY_NAMES = 5_000;
 export interface MissionRewardItem {
   uniqueName: string;
   count: number;
+}
+
+/** One mission of a read that covers several. */
+export interface MissionGroupRun {
+  missionType: string;
+  node?: string;
+  endedAt: number;
+  stats: MissionRunStats;
 }
 
 export interface MissionRewardSummary {
@@ -22,6 +32,10 @@ export interface MissionRewardSummary {
   endo: number;
   /** Sync time of the inventory the rewards were compared with. */
   baselineAt?: number;
+  /** Pace from EE.log; missing for missions recorded before it and for carried reads. */
+  stats?: MissionRunStats;
+  /** A carried read's missions, oldest first, as far as the log gave their pace. */
+  runs?: MissionGroupRun[];
 }
 
 type MissionRewardsBlockReason = "tracking-off";
@@ -41,8 +55,13 @@ export interface MissionRewardsStatus {
   pendingMissions: number;
 }
 
+interface MissionGroupRunView extends MissionGroupRun {
+  nodeLabel?: string;
+}
+
 export interface MissionRewardSummaryView extends MissionRewardSummary {
   nodeLabel?: string;
+  runs?: MissionGroupRunView[];
 }
 
 export interface MissionRewardsPayload {

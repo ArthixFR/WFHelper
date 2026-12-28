@@ -6,6 +6,7 @@
   import DamageCapHitList from "../components/missions/DamageCapHitList.svelte";
   import MissionDamageCap from "../components/missions/MissionDamageCap.svelte";
   import MissionMeta from "../components/missions/MissionMeta.svelte";
+  import MissionPace from "../components/missions/MissionPace.svelte";
   import MissionRewardBody from "../components/missions/MissionRewardBody.svelte";
   import MissionRewardList from "../components/missions/MissionRewardList.svelte";
   import MissionRewardTotals from "../components/missions/MissionRewardTotals.svelte";
@@ -336,6 +337,7 @@
             </h3>
             <MissionMeta mission={latest} />
           </div>
+          <MissionPace mission={latest} />
           <MissionRewardBody mission={latest} rows={latestRows} />
           {#if latestDamageCap.length > 0}
             <MissionDamageCap missions={latestDamageCap} />
@@ -438,7 +440,10 @@
             {@const summary = entry.summary}
             {@const open = expanded[summary.id] === true}
             {@const expandable =
-              entry.rows.length > 0 || summary.missionCount > 1 || entry.capped.length > 0}
+              entry.rows.length > 0 ||
+              summary.missionCount > 1 ||
+              entry.capped.length > 0 ||
+              summary.stats !== undefined}
             <li data-mission-entry={summary.id}>
               <ThemedPanel className="flex flex-col">
                 {#if !expandable}
@@ -465,6 +470,7 @@
                     class="flex flex-col gap-2 border-t border-[color:var(--ui-panel-border)] px-3 py-2"
                     data-mission-detail={summary.id}
                   >
+                    <MissionPace mission={summary} />
                     <MissionRewardBody mission={summary} rows={entry.rows} variant="entry" />
                     {#if entry.capped.length > 0}
                       <MissionDamageCap missions={entry.capped} />

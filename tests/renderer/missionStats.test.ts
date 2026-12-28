@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+
+import type { MissionRunStats } from "../../config/shared/missionStatsTypes.js";
+import {
+  averageWaveSec,
+  killsPerMinute,
+  missionPhases,
+  missionRatePoints,
+  slowestWave,
+  waveKills,
+  waveTimeLabel,
+} from "../../src/lib/missionStats.js";
+
+function stats(curve: MissionRunStats["curve"]): MissionRunStats {
+  return {
+    durationSec: 100,
+    kills: 10,
+    curve,
+    waves: [],
+    steps: [],
+    objectives: [],
+    relics: [],
+  };
+}
+
+describe("mission stats for display", () => {
+  it("has no rate without kills or time", () => {
+    expect(killsPerMinute(null, 60)).toBeNull();
+    expect(killsPerMinute(5, 0)).toBeNull();
+    expect(killsPerMinute(50, 30)).toBe(100);
+  });
+
+  it("rates a shorter last bucket by its own length", () => {
+    const bars = missionRatePoints(
+      stats({ fromSec: 10, toSec: 27, bucketSec: 10, kills: [10, 7] }),
+    );
+    expect(bars.map((bar) => bar.perMinute)).toEqual([60, 60]);
+    expect(bars[1]).toMatchObject({ fromSec: 20, toSec: 27 });
+  });
+
+  it("folds a sliver of a last bucket into the one before it", () => {
+    const bars = missionRatePoints(
+      stats({ fromSec: 0, toSec: 21, bucketSec: 10, kills: [10, 10, 1] }),
+    );
+    expect(bars).toHaveLength(2);
+    expect(bars[1]).toMatchObject({ fromSec: 10, toSec: 21, kills: 11, perMinute: 60 });
+  });
+
+  it("cuts the mission at its steps and ends on the extraction", () => {
+    const run = { ...stats(null), durationSec: 74.5 };
+    expect(missionPhases(run)).toEqual([]);
+    expect(
+      missionPhases({
+        ...run,
+        steps: [
+          { key: "target-found", atSec: 14.4 },
+          { key: "target-captured", atSec: 24.7 },
+        ],
+      }),
+    ).toEqual([
+      { key: "target-found", fromSec: 0, toSec: 14.4 },
+      { key: "target-captured", fromSec: 14.4, toSec: 24.7 },
+      { key: "extraction", fromSec: 24.7, toSec: 74.5 },
+    ]);
+  });
+
+  it("keeps the number of the vaults and terminals", () => {
+    const phases = missionPhases({
+      ...stats(null),
+      steps: [{ key: "vault-alarm", atSec: 60, index: 3 }],
+    });
+    expect(phases[0]).toEqual({ key: "vault-alarm", index: 3, fromSec: 0, toSec: 60 });
+    expect(phases[1]).not.toHaveProperty("index");
+  });
+
+  it("averages the waves and names the slowest", () => {
+    const waves = [23.2, 19.9, 16.7].map((durationSec, i) => ({
+      index: i + 1,
+      durationSec,
+      kills: null,
+    }));
+    expect(averageWaveSec(waves)).toBeCloseTo(19.93);
+    expect(slowestWave(waves)?.index).toBe(1);
+    expect(averageWaveSec([])).toBeNull();
+    expect(slowestWave([])).toBeNull();
+  });
+
+  it("compares zones by their kills, only when each has a count", () => {
+    const zones = [500, 380, 620].map((kills, i) => ({ index: i + 1, durationSec: 151.7, kills }));
+    expect(waveKills(zones)).toEqual({ average: 500, fewest: { index: 2, kills: 380 } });
+    expect(waveKills([...zones, { index: 4, durationSec: 151.7, kills: null }])).toBeNull();
+    expect(waveKills([])).toBeNull();
+  });
+
+  it("shows tenths under a minute only", () => {
+    expect(waveTimeLabel(16.7, "en")).toBe("16.7 s");
+    expect(waveTimeLabel(75.4, "en")).toBe("1:15");
+  });
+});

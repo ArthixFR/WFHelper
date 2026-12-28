@@ -5,7 +5,13 @@ import {
   type MissionRewardsFailure,
   type MissionRewardsStatus,
 } from "../config/shared/missionRewardsTypes";
-import { STATE_STARTED, SYNC_CONSUMABLES } from "./arbiRunParser";
+import {
+  RAILJACK_ARRIVAL,
+  RAILJACK_NODE,
+  RAILJACK_TUNNEL,
+  STATE_STARTED,
+  SYNC_CONSUMABLES,
+} from "./arbiRunParser";
 import { EeUptimeTracker } from "./eeUptime";
 import { inventorySyncId, syncIdTime, type GameInventoryRead } from "./gameMemoryInventory";
 import { withScope } from "./logger";
@@ -47,11 +53,18 @@ const HUB_ABORT = /TopMenu\.lua: Abort: in hub/;
 interface MissionInfo {
   missionType?: string;
   node?: string;
+  /** Railjack missions flown right before it. They log no end, and their rewards come with
+   *  this one's. */
+  flownBefore?: number;
 }
 
 function parseMissionInfoLine(line: string): MissionInfo | null {
   const sync = SYNC_CONSUMABLES.exec(line);
-  if (sync) return { missionType: sync[1], node: sync[2] };
+  if (sync) {
+    return { missionType: sync[1], ...(sync[2] === RAILJACK_TUNNEL ? {} : { node: sync[2] }) };
+  }
+  const railjack = RAILJACK_NODE.exec(line);
+  if (railjack) return { missionType: "MT_RAILJACK", node: railjack[1] };
   const started = STATE_STARTED.exec(line);
   if (started) return { missionType: started[1] };
   return null;
@@ -138,6 +151,10 @@ export function setTrackingEnabled(enabled: boolean): void {
   log.info(`[MissionRewards] Mission tracking ${enabled ? "on" : "off"}`);
   if (enabled && deps) baseline = baselineOf(deps.currentInventory());
   deps?.onChange();
+}
+
+export function isTracking(): boolean {
+  return trackingEnabled;
 }
 
 export function getHistory(): MissionRewardSummary[] {
@@ -237,7 +254,17 @@ export function observeLine(line: string, source: "dbwin" | "file" = "file"): vo
   // would drop the next mission's end as a hub end.
   const keepNode =
     info?.missionType === missionInfo?.missionType && !HUB_NODE.test(missionInfo?.node ?? "");
-  if (info && (info.node || !keepNode)) missionInfo = info;
+  if (info && (info.node || !keepNode)) {
+    missionInfo = { ...info, flownBefore: railjackFlownBefore(line, info) };
+  }
+}
+
+function railjackFlownBefore(line: string, next: MissionInfo): number {
+  const last = missionInfo;
+  if (next.missionType !== "MT_RAILJACK" || last?.missionType !== "MT_RAILJACK") return 0;
+  const movedOn =
+    last.node !== undefined && (RAILJACK_ARRIVAL.test(line) || next.node !== last.node);
+  return (last.flownBefore ?? 0) + (movedOn ? 1 : 0);
 }
 
 function startWaiting(endAt: number): number {
@@ -278,7 +305,7 @@ export function onMissionEnd(line: string, source: "dbwin" | "file" = "file"): v
   lastEndAt = endedAt;
   rewindBaseline(endedAt);
   baseline ??= baselineOf(current.currentInventory());
-  pending = { count: pending.count + 1, endedAt, info };
+  pending = { count: pending.count + 1 + (info?.flownBefore ?? 0), endedAt, info };
   const delay = startWaiting(endedAt);
   log.info(
     `[MissionRewards] Mission end at ${isoTime(endedAt)} ` +

@@ -14,6 +14,7 @@ vi.mock("../../services/logger", () => ({
 
 import {
   appendSummary,
+  attachStats,
   loadHistory,
   normalizeMissionRewardsQuery,
   queryHistory,
@@ -58,6 +59,121 @@ beforeEach(() => {
 afterEach(() => {
   unloadHistory();
   fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+const STATS = {
+  durationSec: 92,
+  kills: 115,
+  curve: { fromSec: 0, toSec: 92, bucketSec: 60, kills: [80, 35] },
+  waves: [{ index: 1, durationSec: 23.2, kills: 36 }],
+  steps: [
+    { key: "target-found" as const, atSec: 14.6 },
+    { key: "vault" as const, atSec: 70.1, index: 1 },
+  ],
+  objectives: [{ key: "waves" as const, count: 1 }],
+  relics: [{ item: RELIC, openedAfterSec: 88.8 }],
+};
+
+describe("mission stats", () => {
+  const run = (endedAt: number, node: string | null = "SolNode1") => ({
+    missionType: "MT_DEFENSE",
+    node,
+    endedAt,
+    stats: STATS,
+  });
+  const defense = { missionType: "MT_DEFENSE", node: "SolNode1" };
+
+  it("joins the mission that ended closest and keeps the stats across a restart", () => {
+    loadHistory();
+    appendSummary(summary("first", 1_000_000, [], defense));
+    appendSummary(summary("second", 1_037_000, [], defense));
+    expect(attachStats(run(1_002_000))).toBe(true);
+    unloadHistory();
+    loadHistory();
+    const [second, first] = recentSummaries(2);
+    expect(first.stats).toEqual(STATS);
+    expect(second).not.toHaveProperty("stats");
+  });
+
+  it("leaves another node, a carried read, a distant end and a filled mission alone", () => {
+    loadHistory();
+    appendSummary(summary("m", 1_000_000, [], defense));
+    expect(attachStats(run(1_000_000, "SolNode2"))).toBe(false);
+    expect(attachStats(run(1_100_000))).toBe(false);
+    expect(attachStats(run(1_000_000, null))).toBe(true);
+    expect(attachStats(run(1_000_000))).toBe(false);
+  });
+
+  it("forgets the tunnel older Railjack entries have for a node", () => {
+    loadHistory();
+    appendSummary(
+      summary("tunnel", 1_000, [], { missionType: "MT_RAILJACK", node: "CrewShipGenericTunnel" }),
+    );
+    unloadHistory();
+    loadHistory();
+    expect(recentSummaries(1)[0]).toMatchObject({ missionType: "MT_RAILJACK" });
+    expect(recentSummaries(1)[0]).not.toHaveProperty("node");
+  });
+
+  it("lists the missions a carried read covers, in the order they ended", () => {
+    loadHistory();
+    appendSummary(summary("before", 1_000_000, [], defense));
+    appendSummary(summary("carried", 1_600_000, [], { missionType: "MT_INTEL", missionCount: 2 }));
+    const spy = { ...run(1_601_000, "TauNode123"), missionType: "MT_INTEL" };
+    const boss = { ...run(1_300_000, "TauNode102"), missionType: "MT_ASSASSINATION" };
+    expect(attachStats(spy)).toBe(true);
+    expect(attachStats(boss)).toBe(true);
+    // Both places are taken.
+    expect(attachStats(run(1_400_000))).toBe(false);
+    unloadHistory();
+    loadHistory();
+    const [carried, before] = recentSummaries(2);
+    expect(carried.runs?.map((entry) => [entry.missionType, entry.node])).toEqual([
+      ["MT_ASSASSINATION", "TauNode102"],
+      ["MT_INTEL", "TauNode123"],
+    ]);
+    expect(carried.runs?.[0].stats).toEqual(STATS);
+    expect(carried).not.toHaveProperty("stats");
+    expect(before).not.toHaveProperty("runs");
+  });
+
+  it("does not list a mission from before the read a group starts after", () => {
+    loadHistory();
+    appendSummary(summary("before", 1_000_000, [], { ...defense, node: "SolNode9" }));
+    appendSummary(summary("carried", 1_600_000, [], { ...defense, missionCount: 2 }));
+    expect(attachStats(run(900_000))).toBe(false);
+  });
+
+  it("reads stats saved before steps, objectives and relics existed", () => {
+    loadHistory();
+    const older = {
+      ...STATS,
+      steps: undefined,
+      objectives: undefined,
+      relics: undefined,
+    } as unknown as typeof STATS;
+    appendSummary(summary("older", 1_000, [], { stats: older }));
+    expect(recentSummaries(1)[0].stats).toEqual({
+      ...STATS,
+      steps: [],
+      objectives: [],
+      relics: [],
+    });
+  });
+
+  it("drops malformed stats and keeps the mission", () => {
+    loadHistory();
+    const broken = { ...STATS, kills: -1 };
+    appendSummary(summary("bad", 1_000, [], { stats: broken }));
+    appendSummary(
+      summary("curve", 2_000, [], {
+        stats: { ...STATS, curve: { ...STATS.curve, kills: new Array<number>(500).fill(1) } },
+      }),
+    );
+    const [curve, bad] = recentSummaries(2);
+    expect(bad).not.toHaveProperty("stats");
+    expect(curve.stats).toEqual({ ...STATS, curve: null });
+  });
 });
 
 describe("stored history", () => {

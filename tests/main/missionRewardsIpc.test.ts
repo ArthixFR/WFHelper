@@ -298,6 +298,93 @@ describe("missionRewardsIpc", () => {
     );
   });
 
+  const STARTED = "1271.547 Game [Info]: OnStateStarted, mission type=MT_SURVIVAL";
+  const latest = async () =>
+    (await invoke<MissionRewardsPayload>(MISSION_REWARDS_GET)).summaries[0];
+
+  it("adds the stats when the file delivers the mission after its rewards were read", async () => {
+    emit("1268.547 Script [Info]: Background load started", "file");
+    await vi.advanceTimersByTimeAsync(13_000);
+    emit(SYNC, "dbwin");
+    emit(EOM, "dbwin");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await latest()).not.toHaveProperty("stats");
+    await vi.advanceTimersByTimeAsync(15_000);
+    h.broadcast.mockClear();
+    for (const line of [SYNC, STARTED, EOM]) emit(line, "file");
+    expect((await latest()).stats).toMatchObject({ durationSec: 10, kills: null });
+    expect(h.broadcast).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds the stats when the file's end line is what starts the read", async () => {
+    for (const line of [SYNC, STARTED, EOM]) emit(line, "file");
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect((await latest()).stats).toMatchObject({ durationSec: 10 });
+  });
+
+  it("lists the pace of each mission a failed read carried into the next one", async () => {
+    h.readGameInventory.mockImplementation(async () => memoryRead(null));
+    for (const line of [SYNC, STARTED, EOM]) emit(line, "file");
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect((await invoke<MissionRewardsPayload>(MISSION_REWARDS_GET)).summaries).toEqual([]);
+    h.readGameInventory.mockImplementation(async () => freshRead(16));
+    for (const line of [
+      "1380.000 Sys [Info]: SyncAutoPopulatedConsumables for mission MT_INTEL with location TauNode123",
+      "1382.000 Game [Info]: OnStateStarted, mission type=MT_INTEL",
+      "1401.547 Sys [Info]: EOM missionLocationUnlocked=1",
+    ]) {
+      emit(line, "file");
+    }
+    await vi.advanceTimersByTimeAsync(3_000);
+    const group = await latest();
+    expect(group.missionCount).toBe(2);
+    expect(group.runs).toMatchObject([
+      { missionType: "MT_SURVIVAL", nodeLabel: "SolNode25 label", stats: { durationSec: 10 } },
+      { missionType: "MT_INTEL", nodeLabel: "TauNode123 label", stats: { durationSec: 19.5 } },
+    ]);
+  });
+
+  it("names a Railjack mission by the node the ship arrives at", async () => {
+    for (const line of [
+      "1781.300 Sys [Info]: SyncAutoPopulatedConsumables for mission MT_RAILJACK with location CrewShipGenericTunnel",
+      "1781.338 Game [Info]: OnStateStarted, mission type=MT_RAILJACK",
+      "1785.339 Game [Info]: CrewShipMgr - next mission RMI: CrewBattleNode534",
+      "2178.844 Script [Info]: ThemedSquadOverlay.lua: Mission name: Cale",
+      "2179.185 Game [Info]: CrewShipMgr - next mission RMI: CrewShipGenericTunnel",
+      "2186.453 Sys [Info]: EOM missionLocationUnlocked=1",
+    ]) {
+      emit(line, "file");
+    }
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await latest()).toMatchObject({
+      missionType: "MT_RAILJACK",
+      nodeLabel: "CrewBattleNode534 label",
+      stats: { durationSec: 405.1 },
+    });
+  });
+
+  it("groups two Railjack missions flown in a row and shows the pace of each", async () => {
+    for (const line of [
+      "3392.454 Sys [Info]: SyncAutoPopulatedConsumables for mission MT_RAILJACK with location CrewBattleNode516",
+      "3394.724 Game [Info]: OnStateStarted, mission type=MT_RAILJACK",
+      '3403.479 Script [Info]: HyperSpace.lua: Set DOJO callback. Squad mission={"name":"CrewBattleNode516"}, countdown: -1',
+      "3669.247 Script [Info]: ThemedSquadOverlay.lua: Mission name: Axe",
+      "3678.035 Game [Info]: CrewShipMgr - next mission RMI: CrewBattleNode536",
+      '3689.599 Script [Info]: HyperSpace.lua: Set DOJO callback. Squad mission={"name":"CrewBattleNode536"}, countdown: -1',
+      "4689.847 Script [Info]: ThemedSquadOverlay.lua: Mission name: Cale",
+      "4697.484 Sys [Info]: EOM missionLocationUnlocked=1",
+    ]) {
+      emit(line, "file");
+    }
+    await vi.advanceTimersByTimeAsync(3_000);
+    const group = await latest();
+    expect(group).toMatchObject({ missionCount: 2, nodeLabel: "CrewBattleNode536 label" });
+    expect(group.runs).toMatchObject([
+      { nodeLabel: "CrewBattleNode516 label", stats: { durationSec: 283.3 } },
+      { nodeLabel: "CrewBattleNode536 label", stats: { durationSec: 1019.4 } },
+    ]);
+  });
+
   it("stops listening to EE.log lines and inventory loads once stopped", () => {
     missionRewardsIpc.stop();
     expect(h.listeners.size).toBe(0);

@@ -16,6 +16,7 @@ import type {
 import { addLineListener, isMissionEndLine } from "../services/eeLogMonitor";
 import { readGameInventory } from "../services/gameMemoryInventory";
 import * as missionRewards from "../services/missionRewards";
+import * as missionStats from "../services/missionStats";
 import { normalizeMissionRewardsQuery, queryHistory } from "../services/missionRewardsHistory";
 import { onNodeLabelLearned } from "../services/learnedNodeLabels";
 import { loadRegionTranslation, nodeLabel } from "../services/regionNames";
@@ -33,12 +34,16 @@ export function setSummaryListener(
 }
 
 function withNodeLabels(summaries: MissionRewardSummary[]): MissionRewardSummaryView[] {
-  const translation = summaries.some((summary) => summary.node) ? loadRegionTranslation() : null;
-  return summaries.map((summary) =>
-    translation && summary.node
-      ? { ...summary, nodeLabel: nodeLabel(translation, summary.node) }
-      : summary,
-  );
+  const named = summaries.some((summary) => summary.node || summary.runs?.some((run) => run.node));
+  if (!named) return summaries;
+  const translation = loadRegionTranslation();
+  const label = (node: string | undefined) =>
+    node ? { nodeLabel: nodeLabel(translation, node) } : {};
+  return summaries.map(({ runs, ...summary }) => ({
+    ...summary,
+    ...label(summary.node),
+    ...(runs ? { runs: runs.map((run) => ({ ...run, ...label(run.node) })) } : {}),
+  }));
 }
 
 function buildPayload(): MissionRewardsPayload {
@@ -97,7 +102,14 @@ function isEcho(line: string, source: "dbwin" | "file", now: number): boolean {
   return original !== undefined;
 }
 
+function pushPayload(): void {
+  broadcastToRenderers(MISSION_REWARDS_UPDATED, buildPayload());
+}
+
 function onEeLogLine(line: string, source: "dbwin" | "file"): void {
+  if (source === "file" && missionRewards.isTracking() && missionStats.processFileLine(line)) {
+    pushPayload();
+  }
   const end = isMissionEndLine(line);
   if ((end || missionRewards.isMissionInfoLine(line)) && isEcho(line, source, Date.now())) return;
   if (end) missionRewards.onMissionEnd(line, source);
@@ -105,19 +117,21 @@ function onEeLogLine(line: string, source: "dbwin" | "file"): void {
 }
 
 export function register(): void {
+  missionStats.reset();
   missionRewards.init({
     currentInventory: () => ctx.currentInventoryData,
     readGameInventory: () => readGameInventory(),
-    onChange: () => broadcastToRenderers(MISSION_REWARDS_UPDATED, buildPayload()),
-    onSummary: (summary) => summaryListener?.(summary),
+    onChange: pushPayload,
+    onSummary: (summary) => {
+      missionStats.onSummaryRecorded();
+      summaryListener?.(summary);
+    },
   });
   missionRewards.setTrackingEnabled(ctx.overlaySettings.missionTrackingEnabled === true);
   unsubscribeLines?.();
   unsubscribeLines = addLineListener(onEeLogLine);
   unsubscribeNodeLabels?.();
-  unsubscribeNodeLabels = onNodeLabelLearned(() =>
-    broadcastToRenderers(MISSION_REWARDS_UPDATED, buildPayload()),
-  );
+  unsubscribeNodeLabels = onNodeLabelLearned(pushPayload);
   unsubscribeInventory?.();
   unsubscribeInventory = addInventoryListener((data) => missionRewards.onInventoryLoaded(data));
 
@@ -135,5 +149,6 @@ export function stop(): void {
   sightings.clear();
   unsubscribeInventory?.();
   unsubscribeInventory = null;
+  missionStats.reset();
   missionRewards.stop();
 }

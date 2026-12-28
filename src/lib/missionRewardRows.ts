@@ -106,8 +106,11 @@ export function missionTypeLabel(missionType: string | undefined): string | null
   return MISSION_TYPE_LABELS[missionType] ?? titleCase(missionType.slice(3).replace(/_/g, " "));
 }
 
-export function missionName(summary: MissionRewardSummaryView, unknown: string): string {
-  return summary.nodeLabel ?? missionTypeLabel(summary.missionType) ?? unknown;
+export function missionName(
+  mission: Pick<MissionRewardSummaryView, "nodeLabel" | "missionType">,
+  unknown: string,
+): string {
+  return mission.nodeLabel ?? missionTypeLabel(mission.missionType) ?? unknown;
 }
 
 const FAILURE_DETAIL_KEYS: Partial<Record<MissionRewardsFailure, MessageKey>> = {

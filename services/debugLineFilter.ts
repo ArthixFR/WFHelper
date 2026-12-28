@@ -24,6 +24,7 @@ const FILTER_SUBSTRINGS_LOWER = [
   "topmenu.lua: abort:", // mission abort
   "syncautopopulatedconsumables for mission", // mission type and node
   "onstatestarted, mission type=", // mission type
+  "crewshipmgr - next mission rmi:", // railjack node, when the ship left from the dry dock
   // Loot rotation card: mission start, then each payout, as it happens.
   "themedsquadoverlay.lua: mission name:",
   "themedsquadoverlay.lua: pending mission:",

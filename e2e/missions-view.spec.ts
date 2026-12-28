@@ -1,7 +1,11 @@
 import { test, expect, type ElectronApplication, type Page } from "@playwright/test";
 
 import { MISSION_REWARDS_PAGE, MISSION_REWARDS_UPDATED } from "../config/shared/ipcChannels";
-import { MISSION_REWARDS_RECENT_LIMIT } from "../config/shared/missionRewardsTypes";
+import {
+  MISSION_REWARDS_RECENT_LIMIT,
+  type MissionGroupRun,
+} from "../config/shared/missionRewardsTypes";
+import type { MissionRunStats } from "../config/shared/missionStatsTypes";
 import {
   closeElectronTestHarness,
   evaluateInMain,
@@ -35,6 +39,8 @@ interface SeedSummary {
   credits: number;
   endo: number;
   baselineAt?: number;
+  stats?: MissionRunStats;
+  runs?: MissionGroupRun[];
 }
 
 function seed(id: string, endedAt: number, missionType: string, cells: number): SeedSummary {
@@ -53,12 +59,89 @@ function seed(id: string, endedAt: number, missionType: string, cells: number): 
   };
 }
 
+const DEFENSE_STATS: MissionRunStats = {
+  durationSec: 92,
+  kills: 115,
+  curve: {
+    fromSec: 0,
+    toSec: 92,
+    bucketSec: 5,
+    kills: [0, 0, 0, 0, 3, 26, 4, 2, 1, 0, 16, 17, 2, 4, 0, 16, 16, 6, 2],
+  },
+  waves: [
+    { index: 1, durationSec: 23.2, kills: 36 },
+    { index: 2, durationSec: 19.9, kills: 39 },
+    { index: 3, durationSec: 16.7, kills: 40 },
+  ],
+  steps: [],
+  objectives: [{ key: "waves", count: 3 }],
+  relics: [],
+};
+const CLIENT_STATS: MissionRunStats = {
+  durationSec: 74.5,
+  kills: null,
+  curve: null,
+  waves: [],
+  steps: [
+    { key: "vault", atSec: 14.4, index: 1 },
+    { key: "vault-alarm", atSec: 24.7, index: 2 },
+  ],
+  objectives: [],
+  relics: [],
+};
+const ROUND_STATS: MissionRunStats = {
+  ...CLIENT_STATS,
+  durationSec: 350,
+  waves: [119.1, 98.1, 70.9].map((durationSec, i) => ({ index: i + 1, durationSec, kills: null })),
+  steps: [],
+  objectives: [
+    { key: "rounds", count: 3 },
+    { key: "conduits", count: 11 },
+  ],
+  relics: [
+    {
+      item: "/Lotus/Types/Recipes/WarframeRecipes/CitrinePrimeChassisBlueprint",
+      openedAfterSec: 88.8,
+    },
+    { item: null, openedAfterSec: null },
+  ],
+};
+
+const ROTATION_STATS: MissionRunStats = {
+  ...ROUND_STATS,
+  objectives: [{ key: "rotations", count: 3 }],
+  relics: [],
+};
+
+const ZONE_STATS: MissionRunStats = {
+  ...DEFENSE_STATS,
+  objectives: [{ key: "zones", count: 3 }],
+  waves: [
+    { index: 1, durationSec: 151.7, kills: 460 },
+    { index: 2, durationSec: 151.8, kills: 350 },
+    { index: 3, durationSec: 151.7, kills: 760 },
+  ],
+};
+
 // A batch of two missions that ended just before today, one that brought nothing and
 // one with only credits and endo.
 const WEEK_OVERRIDES: Record<number, Partial<SeedSummary>> = {
-  0: { missionCount: 2, endedAt: MIDNIGHT - MINUTE, readAt: MIDNIGHT - MINUTE + 20_000 },
+  0: {
+    missionCount: 2,
+    endedAt: MIDNIGHT - MINUTE,
+    readAt: MIDNIGHT - MINUTE + 20_000,
+    runs: [
+      { missionType: "MT_DEFENSE", endedAt: MIDNIGHT - 5 * MINUTE, stats: DEFENSE_STATS },
+      { missionType: "MT_INTEL", endedAt: MIDNIGHT - MINUTE, stats: CLIENT_STATS },
+    ],
+  },
   1: { items: [], credits: 0, endo: 0 },
   2: { items: [] },
+  3: { stats: { ...ROTATION_STATS, waves: ROTATION_STATS.waves.slice(0, 1) } },
+  4: { stats: ROUND_STATS, missionType: "MT_ARTIFACT" },
+  5: { stats: { ...DEFENSE_STATS, waves: [...DEFENSE_STATS.waves, ...DEFENSE_STATS.waves] } },
+  6: { stats: CLIENT_STATS, missionType: "MT_INTEL" },
+  7: { stats: ROTATION_STATS },
 };
 
 // Newest first: 2 today, 8 this week, 50 older.
@@ -74,14 +157,16 @@ const SUMMARIES: SeedSummary[] = [
     endo: 400,
     baselineAt: NOW - 30 * MINUTE,
   },
-  seed("today-2", NOW - 5 * MINUTE, "MT_DEFENSE", 3),
+  { ...seed("today-2", NOW - 5 * MINUTE, "MT_DEFENSE", 3), stats: DEFENSE_STATS },
   ...Array.from({ length: 8 }, (_, i) => ({
     ...seed(`week-${i}`, NOW - (2 + (i % 4)) * DAY, i % 2 ? "MT_DEFENSE" : "MT_SURVIVAL", 0),
     ...WEEK_OVERRIDES[i],
   })),
-  ...Array.from({ length: 50 }, (_, i) =>
-    seed(`old-${i}`, NOW - (40 + i) * DAY, "MT_EXTERMINATION", i === 0 ? 1 : 0),
-  ),
+  ...Array.from({ length: 50 }, (_, i) => ({
+    ...seed(`old-${i}`, NOW - (40 + i) * DAY, "MT_EXTERMINATION", i === 0 ? 1 : 0),
+    ...(i === 1 ? { stats: ZONE_STATS } : {}),
+    ...(i === 2 ? { stats: DEFENSE_STATS, missionType: "MT_RAILJACK" } : {}),
+  })),
 ];
 
 /** mission-history.json: oldest first, items as [name index, count] pairs. */
@@ -243,6 +328,114 @@ test.describe("Missions view", () => {
     await expect(missionsTile()).toHaveText("61");
     await expect(page.locator("[data-mission-entry]")).toHaveCount(50);
     await page.screenshot({ path: test.info().outputPath("missions-all.png") });
+  });
+
+  test("shows a hosted mission's pace and only the time of a joined one", async () => {
+    await openMissions();
+    await expect(page.locator("[data-missions-latest] [data-mission-stats]")).toHaveCount(0);
+
+    await page.locator('[data-mission-toggle="today-2"]').click();
+    const hosted = page.locator('[data-mission-detail="today-2"]');
+    await expect(hosted.locator('[data-mission-stat="duration"] dd')).toHaveText("1:32");
+    await expect(hosted.locator('[data-mission-stat="kills"] dd')).toHaveText("≈ 115");
+    await expect(hosted.locator('[data-mission-stat="waves"]')).toContainText("Waves cleared");
+    await expect(hosted.locator("[data-mission-relics]")).toHaveCount(0);
+    await expect(hosted.locator('[data-mission-stat="kpm"] dd')).toHaveText("≈ 75");
+    await expect(hosted.locator('[data-mission-stat="slowest-wave"] dd')).toHaveText("23.2 s");
+    const waves = hosted.locator("[data-mission-line]").nth(1);
+    await expect(waves.locator("[data-chart-point]")).toHaveCount(3);
+    await waves.locator("[data-chart-point]").nth(1).hover();
+    await expect(page.locator("[data-chart-tooltip]")).toHaveText("Wave 2: 19.9 s, 39 kills");
+    await hosted.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("mission-stats.png") });
+
+    await page.locator('[data-mission-toggle="week-6"]').click();
+    const joined = page.locator('[data-mission-detail="week-6"]');
+    await expect(joined.locator("[data-mission-stat]")).toHaveCount(1);
+    await expect(joined.locator("[data-mission-stats-client]")).toBeVisible();
+    await expect(joined.locator("[data-mission-line]")).toHaveCount(0);
+    await expect(joined.locator("[data-mission-phase]")).toHaveCount(3);
+    await expect(joined.locator('[data-mission-phase="vault-alarm"] dt')).toHaveText(
+      "Vault 2 (alarm)",
+    );
+    await expect(joined.locator('[data-mission-phase="extraction"] dd')).toHaveText("49.8 s");
+    await joined.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("mission-phases.png") });
+
+    await page.locator('[data-mission-toggle="week-4"]').click();
+    const rounds = page.locator('[data-mission-detail="week-4"]');
+    await expect(rounds.locator("[data-mission-line]")).toHaveCount(1);
+    await expect(rounds.locator('[data-mission-stat="slowest-wave"]')).toContainText(
+      "Slowest round (#1)",
+    );
+    await expect(rounds.locator('[data-mission-stat="rounds"] dd')).toHaveText("3");
+    await expect(rounds.locator('[data-mission-stat="conduits"] dd')).toHaveText("11");
+    const relics = rounds.locator("[data-mission-relic]");
+    await expect(relics).toHaveCount(2);
+    await expect(relics.first()).toContainText("opened after 1:29");
+    await expect(relics.last()).not.toContainText("opened after");
+    await expect(relics.last()).toContainText("Not in the log");
+    await rounds.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("mission-steps.png") });
+  });
+
+  test("times the rotations of the modes that set their own pace", async () => {
+    await openMissions();
+    await page.locator('[data-mission-toggle="week-7"]').click();
+    const rotations = page.locator('[data-mission-detail="week-7"]');
+    await expect(rotations.locator("[data-mission-line]")).toContainText("Time per rotation");
+    await expect(rotations.locator('[data-mission-stat="slowest-wave"]')).toContainText(
+      "Slowest rotation (#1)",
+    );
+  });
+
+  test("shows each mission of a grouped result on its own", async () => {
+    await openMissions();
+    await page.locator('[data-mission-toggle="week-0"]').click();
+    const runs = page.locator('[data-mission-detail="week-0"] [data-mission-run]');
+    await expect(runs).toHaveCount(2);
+    await expect(runs.first()).toContainText("Defense");
+    await expect(runs.first().locator('[data-mission-stat="kills"] dd')).toHaveText("≈ 115");
+    await expect(runs.last()).toContainText("Spy");
+    await expect(runs.last().locator("[data-mission-phase]")).toHaveCount(3);
+  });
+
+  test("shows no slowest wave when there is only one", async () => {
+    await openMissions();
+    await page.locator('[data-mission-toggle="week-3"]').click();
+    const single = page.locator('[data-mission-detail="week-3"]');
+    await expect(single.locator('[data-mission-stat="average-wave"]')).toHaveCount(1);
+    await expect(single.locator('[data-mission-stat="slowest-wave"]')).toHaveCount(0);
+  });
+
+  test("compares Onslaught zones by their kills, since the game sets their time", async () => {
+    await openMissions();
+    await page.locator('[data-mission-toggle="old-1"]').click();
+    const zones = page.locator('[data-mission-detail="old-1"]');
+    await expect(zones.locator('[data-mission-stat="average-zone"] dd')).toHaveText("≈ 523");
+    await expect(zones.locator('[data-mission-stat="fewest-zone"]')).toContainText("zone 2");
+    await expect(zones.locator('[data-mission-stat="average-wave"]')).toHaveCount(0);
+    await expect(zones.locator("[data-mission-line]").nth(1)).toContainText("Kills per zone");
+  });
+
+  test("says whose kills a Railjack mission counts", async () => {
+    await openMissions();
+    for (const [id, notes] of [
+      ["old-1", 0],
+      ["old-2", 1],
+    ] as const) {
+      await page.locator(`[data-mission-toggle="${id}"]`).click();
+      const detail = page.locator(`[data-mission-detail="${id}"]`);
+      await expect(detail.locator('[data-mission-stat="kills"]')).toHaveCount(1);
+      await expect(detail.locator("[data-mission-stats-crew]")).toHaveCount(notes);
+    }
+  });
+
+  test("draws waves whose numbers start over, as in the Circuit", async () => {
+    await openMissions();
+    await page.locator('[data-mission-toggle="week-5"]').click();
+    const waves = page.locator('[data-mission-detail="week-5"] [data-mission-line]').nth(1);
+    await expect(waves.locator("[data-chart-point]")).toHaveCount(6);
   });
 
   test("pages through every recorded mission", async () => {

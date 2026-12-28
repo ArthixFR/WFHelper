@@ -1,14 +1,18 @@
 import {
   MISSION_REWARDS_MAX_PAGE_SIZE,
   MISSION_REWARDS_MAX_QUERY_NAMES,
+  type MissionGroupRun,
   type MissionRewardItem,
   type MissionRewardSummary,
   type MissionRewardsQuery,
   type MissionRewardsTotals,
 } from "../config/shared/missionRewardsTypes";
+import type { MissionRunStats } from "../config/shared/missionStatsTypes";
 import { asRecord } from "../config/shared/objectValidation";
+import { RAILJACK_TUNNEL } from "./arbiRunParser";
 import { createJsonCache } from "./jsonCache";
 import { withScope } from "./logger";
+import { reviveMissionStats } from "./missionStatsRecord";
 
 const log = withScope("missionRewardsHistory");
 
@@ -19,6 +23,9 @@ const MISSION_TYPE_ID = /^MT_[A-Z_]{1,40}$/;
 const MAX_ITEMS_PER_SUMMARY = 5_000;
 const MAX_UNIQUE_NAME_CHARS = 256;
 const MAX_QUERY_OFFSET = 10_000_000;
+/** Both ends name the same log line, dated a file lag apart at most. */
+const STATS_MATCH_MS = 60_000;
+const MAX_GROUP_RUNS = 50;
 
 /** One mission as stored: items are [name index, count] pairs into the shared name table. */
 interface StoredMission {
@@ -31,7 +38,16 @@ interface StoredMission {
   credits: number;
   endo: number;
   baselineAt?: number;
+  stats?: MissionRunStats;
+  runs?: MissionGroupRun[];
   items: number[];
+}
+
+export interface FinishedMissionStats {
+  missionType: string;
+  node: string | null;
+  endedAt: number;
+  stats: MissionRunStats;
 }
 
 interface StoredHistory {
@@ -69,8 +85,28 @@ function isUniqueName(value: unknown): value is string {
   );
 }
 
+/** Older entries can hold the tunnel a Railjack mission loaded in, which is no place. */
+function isNodeId(value: unknown): value is string {
+  return typeof value === "string" && NODE_ID.test(value) && value !== RAILJACK_TUNNEL;
+}
+
 function isPositiveInteger(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0;
+}
+
+function reviveGroupRun(raw: unknown): MissionGroupRun | null {
+  const record = asRecord(raw);
+  if (!record) return null;
+  const { missionType, node, endedAt } = record;
+  const stats = reviveMissionStats(record.stats);
+  if (!stats || !isFiniteNumber(endedAt)) return null;
+  if (typeof missionType !== "string" || !MISSION_TYPE_ID.test(missionType)) return null;
+  return {
+    missionType,
+    ...(isNodeId(node) ? { node } : {}),
+    endedAt,
+    stats,
+  };
 }
 
 function reviveSummaryFields(raw: unknown): Omit<MissionRewardSummary, "items"> | null {
@@ -81,6 +117,10 @@ function reviveSummaryFields(raw: unknown): Omit<MissionRewardSummary, "items"> 
   if (typeof id !== "string" || id.length === 0 || id.length > 64) return null;
   if (!isFiniteNumber(endedAt) || !isFiniteNumber(readAt)) return null;
   if (!isPositiveInteger(missionCount)) return null;
+  const stats = reviveMissionStats(record.stats);
+  const runs = (Array.isArray(record.runs) ? record.runs.slice(0, MAX_GROUP_RUNS) : [])
+    .map(reviveGroupRun)
+    .filter((run) => run !== null);
   if (!isFiniteNumber(credits) || credits < 0 || !isFiniteNumber(endo) || endo < 0) return null;
   return {
     id,
@@ -90,10 +130,12 @@ function reviveSummaryFields(raw: unknown): Omit<MissionRewardSummary, "items"> 
     ...(typeof missionType === "string" && MISSION_TYPE_ID.test(missionType)
       ? { missionType }
       : {}),
-    ...(typeof node === "string" && NODE_ID.test(node) ? { node } : {}),
+    ...(isNodeId(node) ? { node } : {}),
     credits,
     endo,
     ...(isFiniteNumber(baselineAt) && baselineAt > 0 ? { baselineAt } : {}),
+    ...(stats ? { stats } : {}),
+    ...(runs.length > 0 ? { runs } : {}),
   };
 }
 
@@ -233,6 +275,51 @@ export function appendSummary(summary: MissionRewardSummary): void {
   missions.push({ ...fields, items: pairs });
   dropOldest();
   persist();
+}
+
+/** Whether the run is this mission; a carried read sums several and lists its runs instead. */
+function canHoldStats(mission: StoredMission, run: FinishedMissionStats): boolean {
+  if (mission.stats || mission.missionCount !== 1) return false;
+  if (mission.missionType && mission.missionType !== run.missionType) return false;
+  return !mission.node || !run.node || mission.node === run.node;
+}
+
+/** Lists a run under the carried read that covers it: the first one to end after it. */
+function addToGroup(run: FinishedMissionStats): boolean {
+  for (let i = missions.length - 1; i >= 0; i -= 1) {
+    const mission = missions[i];
+    const covered =
+      run.endedAt <= mission.endedAt + STATS_MATCH_MS &&
+      run.endedAt > (missions[i - 1]?.endedAt ?? Number.NEGATIVE_INFINITY);
+    if (!covered) continue;
+    const runs = mission.runs ?? [];
+    const room = mission.missionCount === 1 ? 0 : Math.min(mission.missionCount, MAX_GROUP_RUNS);
+    if (runs.length >= room) return false;
+    const { missionType, node, endedAt, stats } = run;
+    mission.runs = [...runs, { missionType, ...(node ? { node } : {}), endedAt, stats }].sort(
+      (a, b) => a.endedAt - b.endedAt,
+    );
+    return true;
+  }
+  return false;
+}
+
+/** Adds a run's stats to the recorded mission that ended with it; false when none did. */
+export function attachStats(run: FinishedMissionStats): boolean {
+  let best: StoredMission | null = null;
+  let bestGap = STATS_MATCH_MS;
+  for (let i = missions.length - 1; i >= 0; i -= 1) {
+    const mission = missions[i];
+    if (mission.endedAt < run.endedAt - STATS_MATCH_MS) break;
+    const gap = Math.abs(mission.endedAt - run.endedAt);
+    if (gap > bestGap || !canHoldStats(mission, run)) continue;
+    best = mission;
+    bestGap = gap;
+  }
+  if (best) best.stats = run.stats;
+  else if (!addToGroup(run)) return false;
+  persist();
+  return true;
 }
 
 /** Newest first. */

@@ -55,6 +55,14 @@ const CACHED_MISSION_NAME = /ThemedSquadOverlay\.lua: Cached mission name=(.+) \
 // Timestamped in-mission lines carrying the engine mission type (and node id).
 export const SYNC_CONSUMABLES =
   /SyncAutoPopulatedConsumables for mission (MT_[A-Z_]+) with location (\S+)/;
+// From the dry dock a Railjack mission loads in the tunnel on the way there, which the
+// line above then names; the real node follows once the ship arrives. From one mission
+// straight to the next, that is the only line the second one logs.
+export const RAILJACK_TUNNEL = "CrewShipGenericTunnel";
+export const RAILJACK_ARRIVAL = /CrewShipMgr - next mission RMI: CrewBattleNode\d/;
+/** The arrival or, on its heels, the squad's mission. */
+export const RAILJACK_NODE =
+  /(?:CrewShipMgr - next mission RMI: |HyperSpace\.lua: Set DOJO callback\. Squad mission=.*"name":")(CrewBattleNode\d+)/;
 export const STATE_STARTED = /Game \[Info\]: OnStateStarted, mission type=(MT_[A-Z_]+)/;
 
 // Every squad member logs one of these while loading into the mission.
