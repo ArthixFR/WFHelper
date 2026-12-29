@@ -117,6 +117,10 @@ export interface OverlaySettings {
   lootRotationStartSeconds: number;
   /** Seconds the card stays up after a rotation; 0 keeps it until the next card. */
   lootRotationRotationSeconds: number;
+  /** Missions for Simaris' synthesis target, shown when the player accepts it. */
+  synthesisOverlayEnabled: boolean;
+  /** Seconds the synthesis card stays up; 0 keeps it until the next card. */
+  synthesisSeconds: number;
   /** Hits past the damage cap, on a card that comes up at each capped hit. */
   damageCapOverlayEnabled: boolean;
   /** Seconds the card stays up after the last capped hit; 0 keeps it until the mission ends. */
@@ -225,6 +229,8 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   lootRotationOverlayEnabled: true,
   lootRotationStartSeconds: 30,
   lootRotationRotationSeconds: 45,
+  synthesisOverlayEnabled: true,
+  synthesisSeconds: 20,
   // Off by default: the game logs only part of the capped hits.
   damageCapOverlayEnabled: false,
   damageCapSeconds: 20,
@@ -290,7 +296,8 @@ type OverlayToggleKey =
   | "tradeNotificationOverlayEnabled"
   | "rivenOverlayEnabled"
   | "arbiSummaryOverlayEnabled"
-  | "lootRotationOverlayEnabled";
+  | "lootRotationOverlayEnabled"
+  | "synthesisOverlayEnabled";
 
 type OverlayToggleSettings = Partial<Pick<OverlaySettings, OverlayToggleKey>> | null | undefined;
 
@@ -311,6 +318,8 @@ export const isArbiSummaryOverlayEnabled = (s: OverlayToggleSettings) =>
   isOverlayToggleEnabled(s, "arbiSummaryOverlayEnabled");
 export const isLootRotationOverlayEnabled = (s: OverlayToggleSettings) =>
   isOverlayToggleEnabled(s, "lootRotationOverlayEnabled");
+export const isSynthesisOverlayEnabled = (s: OverlayToggleSettings) =>
+  isOverlayToggleEnabled(s, "synthesisOverlayEnabled");
 /** Off unless turned on, unlike the toggles above. */
 export const isDamageCapOverlayEnabled = (
   s: Partial<Pick<OverlaySettings, "damageCapOverlayEnabled">> | null | undefined,

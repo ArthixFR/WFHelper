@@ -311,6 +311,11 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
         candidate.lootRotationRotationSeconds,
         normalizeLootRotationSeconds(defaults.lootRotationRotationSeconds, 45),
       ),
+      synthesisOverlayEnabled: booleanSetting("synthesisOverlayEnabled"),
+      synthesisSeconds: normalizeLootRotationSeconds(
+        candidate.synthesisSeconds,
+        normalizeLootRotationSeconds(defaults.synthesisSeconds, 20),
+      ),
       damageCapOverlayEnabled: booleanSetting("damageCapOverlayEnabled"),
       damageCapSeconds: normalizeLootRotationSeconds(
         candidate.damageCapSeconds,

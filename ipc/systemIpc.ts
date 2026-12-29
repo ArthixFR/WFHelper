@@ -10,12 +10,18 @@ import { getNatahgasaWares } from "../services/natahgasaWares";
 import * as wfmCatalog from "../services/wfmCatalog";
 import * as masteryHelper from "../services/masteryHelper";
 import * as codexProfile from "../services/codexProfile";
-import { getInventorySource, getInventoryStatus, getLoadedInventoryHash } from "./inventoryIpc";
+import {
+  getInventorySource,
+  getInventoryStatus,
+  getLoadedInventoryHash,
+  getLoadedInventoryModifiedAt,
+} from "./inventoryIpc";
 import { mergeCodexInventoryScans } from "../config/shared/codexInventory";
 import { broadcastToRenderers } from "./popoutIpc";
 import * as relicService from "../services/relicService";
 import * as dropData from "../services/dropData";
 import { getSpawnNodes } from "../services/spawnNodes";
+import { currentSynthesisTarget } from "../services/synthesisTargets";
 import * as autoUpdater from "../services/autoUpdater";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import { isAllowedExternalHost } from "../config/runtime/security";
@@ -39,6 +45,7 @@ import {
   DROP_SEARCH,
   DROP_ITEM_SOURCES,
   SPAWN_NODES_GET,
+  SYNTHESIS_TARGET_GET,
   APP_UPDATE_CHECK,
   SYSTEM_CONFIRM,
   APP_UPDATE_STATE,
@@ -178,6 +185,10 @@ function register(): void {
   });
 
   handleAuthorized(SPAWN_NODES_GET, assertMainRendererSender, () => getSpawnNodes());
+
+  handleAuthorized(SYNTHESIS_TARGET_GET, assertMainRendererSender, () =>
+    currentSynthesisTarget(ctx.currentInventoryData, getLoadedInventoryModifiedAt(), Date.now()),
+  );
 
   // window.confirm leaves renderer keyboard input dead on Windows after it
   // closes (Chromium bug), so destructive confirmations use the native dialog.

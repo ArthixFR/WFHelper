@@ -40,6 +40,7 @@ const FILTER_SUBSTRINGS_LOWER = [
   "disruption: total artifacts complete this round",
   "completed defense for artifact",
   "endless mission reward given",
+  "playsimarisdialog(acceptdailytask)", // synthesis target card
   // Damage cap card: the six-line block the game writes per hit on a dead enemy.
   // Only these blocks use these lines, so the volume stays low.
   "game [info]: damaging dead avatar:",

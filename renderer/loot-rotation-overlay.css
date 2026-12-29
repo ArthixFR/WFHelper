@@ -173,6 +173,21 @@ body {
   font-size: 0.82rem;
 }
 
+.missions li {
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+}
+
+.mission-type {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.missions li:first-child .mission-type {
+  color: var(--accent-bright);
+}
+
 .rewards li:nth-child(odd) {
   background: color-mix(in oklab, var(--surface) 70%, transparent);
 }

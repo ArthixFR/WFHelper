@@ -52,6 +52,14 @@ describe("DebugLineGate", () => {
     expect(gate.wants(LOGIN_LINE, 0)).toBe(true);
   });
 
+  it("forwards an accepted synthesis task and no other Simaris dialog", () => {
+    const gate = new DebugLineGate();
+    const dialog = (name: string) =>
+      `Script [Info]: TennoHubScreenLauncher.lua: PlaySimarisDialog(${name})`;
+    expect(gate.wants(dialog("AcceptDailyTask"), 0)).toBe(true);
+    expect(gate.wants(dialog("PresentDailyTask"), 0)).toBe(false);
+  });
+
   it("forwards the mission end, abort and mission info lines", () => {
     const gate = new DebugLineGate();
     for (const line of [

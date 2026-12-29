@@ -209,6 +209,7 @@ type OverlayPreviewLabelKey =
   | "overlayEditor.preview.missionStart"
   | "overlayEditor.preview.rotation"
   | "arbi.type.disruption"
+  | "syndicates.synthesisTarget"
   | "overlay.riven.scanning"
   | "overlayEditor.preview.graded"
   | "overlayEditor.preview.long"
@@ -751,6 +752,7 @@ const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
       { value: "rotation", key: "overlayEditor.preview.rotation" },
       { value: "start", key: "overlayEditor.preview.missionStart" },
       { value: "disruption", key: "arbi.type.disruption" },
+      { value: "synthesis", key: "syndicates.synthesisTarget" },
     ],
     defaultSelectedField: "itemName",
     previewCounts: [1],

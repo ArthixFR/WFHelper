@@ -2,9 +2,15 @@
   import { onMount } from "svelte";
 
   import CollapsibleSection from "../CollapsibleSection.svelte";
-  import { nextDailyResetUtc, nextWeeklyResetUtc, parseIsoDate, timeTo } from "../../lib/format.js";
+  import {
+    DAY_MS,
+    nextDailyResetUtc,
+    nextWeeklyResetUtc,
+    parseIsoDate,
+    timeTo,
+  } from "../../lib/format.js";
   import { tr, type MessageKey, type Translator } from "../../lib/i18n.js";
-  import { send } from "../../lib/ipc.js";
+  import { invoke, send } from "../../lib/ipc.js";
   import { clockStore } from "../../lib/timers.js";
   import { buildWikiUrl } from "../../lib/wikiUrl.js";
   import {
@@ -28,6 +34,7 @@
   } from "../../lib/world.js";
   import ItemImage from "../ItemImage.svelte";
   import IconButtonCard from "./IconButtonCard.svelte";
+  import SynthesisMissions from "./SynthesisMissions.svelte";
   import VendorRotations from "./VendorRotations.svelte";
   import WorldToggleIcon from "./WorldToggleIcon.svelte";
   import {
@@ -69,6 +76,7 @@
   } from "../../lib/world/natahgasaWares.js";
   import { buildItemNameIndex } from "../../lib/world/nightwaveOfferings.js";
   import { log } from "../../lib/log.js";
+  import type { SynthesisTarget } from "../../../config/shared/synthesisTypes.js";
 
   const GROUP_TITLES: Record<TrackerGroup, MessageKey> = {
     daily: "dailies.groupDaily",
@@ -123,6 +131,8 @@
     wares?: NatahgasaWareView[] | undefined;
     /** The listed wares predate this week's reset, so they are last week's. */
     waresStale?: boolean | undefined;
+    /** Simaris' target of the day with the missions that spawn it. */
+    synthesis?: SynthesisTarget | undefined;
     badge?: string | undefined;
     /** Partial progress toward a requirement, synced from the inventory. */
     progress?: { current: number; required: number } | undefined;
@@ -220,6 +230,35 @@
       : t("dailies.natahgasaStale");
   }
 
+  let synthesis = $state<SynthesisTarget | null>(null);
+  const utcDay = $derived(Math.floor(nowMs / DAY_MS));
+
+  // Main names the target from the inventory it holds. The offer changes at the
+  // daily reset, and a new item database can mean a new game language.
+  $effect(() => {
+    void [$inventoryData, $itemDb, utcDay];
+    let stale = false;
+    invoke("getSynthesisTarget").then(
+      (target) => {
+        if (!stale) synthesis = target;
+      },
+      (e: unknown) => log.warn("[Dailies] synthesis target load failed:", e),
+    );
+    return () => {
+      stale = true;
+    };
+  });
+
+  function synthesisDetail(t: Translator, target: SynthesisTarget): string {
+    const scans = target.accepted
+      ? t("dailies.simarisScans", {
+          scans: String(Math.min(target.scans, target.scansRequired)),
+          required: String(target.scansRequired),
+        })
+      : t("syndicates.notAccepted");
+    return `${target.name} · ${scans}`;
+  }
+
   function toggleExpanded(id: string): void {
     expanded = { ...expanded, [id]: !expanded[id] };
     if (id === "natahgasa" && expanded[id]) refreshNatahgasa();
@@ -266,11 +305,14 @@
             ? vendorStock[task.id]
             : [];
       const natahgasa = task.id === "natahgasa" && natahgasaWares.length > 0;
+      const target = task.id === "simaris" ? (synthesis ?? undefined) : undefined;
+      const bestMission = target?.missions[0];
       return {
         ...row,
         custom: Boolean(task.label),
         retimeable: task.period === "daily" || task.period === "weekly",
         detail:
+          (target ? synthesisDetail(t, target) : undefined) ??
           (task.id === "natahgasa" ? natahgasaDetail(t) : live.detail) ??
           (autoDetail ? t(autoDetail.key, autoDetail.params) : undefined),
         lines: live.lines?.length ? live.lines : undefined,
@@ -280,6 +322,8 @@
         // Always set for her row, so the toggle is there even before the list loads.
         wares: task.id === "natahgasa" ? natahgasaWares : undefined,
         waresStale: natahgasa ? !natahgasaCurrent : undefined,
+        synthesis: target,
+        badge: bestMission ? `${bestMission.mission} · ${bestMission.node}` : undefined,
         expiry: live.expiry,
       };
     });
@@ -386,6 +430,13 @@
       return true;
     }
     if (row.wares?.some((ware) => `${ware.name} ${ware.label}`.toLowerCase().includes(needle))) {
+      return true;
+    }
+    if (
+      row.synthesis?.missions.some((mission) =>
+        `${mission.node} ${mission.planet} ${mission.mission}`.toLowerCase().includes(needle),
+      )
+    ) {
       return true;
     }
     return Boolean(
@@ -574,7 +625,7 @@
                   >
                 {/if}
 
-                {#if row.lines || row.circuit || row.calendar || row.vendor || row.wares}
+                {#if row.lines || row.circuit || row.calendar || row.vendor || row.wares || row.synthesis}
                   <button
                     class="dailies-icon"
                     title={expanded[row.id] ? $tr("dailies.collapse") : $tr("dailies.expand")}
@@ -664,8 +715,13 @@
                 {/if}
                 {#if row.vendor}
                   <!-- Wrapper so the row separator below stays a scoped selector. -->
-                  <div class="dailies-vendorwrap">
+                  <div class="dailies-rowwrap">
                     <VendorRotations vendors={[row.vendor]} />
+                  </div>
+                {/if}
+                {#if row.synthesis}
+                  <div class="dailies-rowwrap">
+                    <SynthesisMissions target={row.synthesis} />
                   </div>
                 {/if}
                 {#if row.circuit}
@@ -950,7 +1006,7 @@
   .dailies-cal + .dailies-row,
   .dailies-icons + .dailies-row,
   .dailies-wares + .dailies-row,
-  .dailies-vendorwrap + .dailies-row {
+  .dailies-rowwrap + .dailies-row {
     border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   }
 

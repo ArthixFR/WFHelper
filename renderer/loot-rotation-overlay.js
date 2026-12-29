@@ -114,9 +114,48 @@ function conduitMapping(byConduits) {
     .join(" \u00b7 ");
 }
 
+function missionList(missions) {
+  const list = document.createElement("ul");
+  list.className = "rewards missions";
+  for (const mission of missions) {
+    const row = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "reward-name";
+    name.dataset.rewardField = "itemName";
+    name.textContent = `${mission.node} (${mission.planet})`;
+    const type = document.createElement("span");
+    type.className = "mission-type";
+    type.textContent = mission.mission;
+    const level = document.createElement("span");
+    level.className = "reward-chance";
+    level.textContent = `${mission.minLevel}-${mission.maxLevel}`;
+    row.append(type, name, level);
+    list.append(row);
+  }
+  return list;
+}
+
+function renderSynthesis(target) {
+  el("panel-label").textContent = t("syndicates.synthesisTarget");
+  el("node").textContent = target.name;
+  el("meta").textContent = t("overlay.synthesis.scans", { count: target.scansRequired });
+  for (const id of ["rotation-done", "round-map", "next-rotation", "next-milestone"]) {
+    el(id).textContent = "";
+  }
+  el("sections").replaceChildren(missionList(target.missions));
+  el("empty").textContent = t("overlay.synthesis.noMission");
+  el("empty").hidden = target.missions.length > 0;
+}
+
 function render() {
   const data = _payload;
   if (!data) return;
+  if (data.phase === "synthesis") {
+    renderSynthesis(data.target);
+    return;
+  }
+  el("panel-label").textContent = t("overlay.loot.title");
+  el("empty").textContent = t("overlay.loot.noTable");
   el("node").textContent = data.node || t("overlay.arbi.unknownNode");
   const kindKey = KIND_KEYS[data.kind];
   const meta = [kindKey ? t(kindKey) : data.modeLabel || ""];
@@ -174,7 +213,18 @@ const PREVIEW_REWARDS = [
   { item: "Vital Sense", rarity: "Rare", chance: 2.26, price: 12 },
 ];
 
+const PREVIEW_TARGET = {
+  name: "Boiler",
+  scansRequired: 4,
+  missions: [
+    { node: "Isos", planet: "Eris", mission: "Capture", minLevel: 32, maxLevel: 36 },
+    { node: "Horend", planet: "Deimos", mission: "Capture", minLevel: 12, maxLevel: 14 },
+    { node: "Cholistan", planet: "Europa", mission: "Excavation", minLevel: 23, maxLevel: 33 },
+  ],
+};
+
 function previewPayload(variant) {
+  if (variant === "synthesis") return { phase: "synthesis", target: PREVIEW_TARGET };
   const base = {
     node: "Ur (Uranus)",
     arbitration: false,

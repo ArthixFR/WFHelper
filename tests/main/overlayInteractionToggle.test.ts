@@ -171,7 +171,7 @@ vi.mock("../../ipc/lootRotationOverlayIpc", () => ({
   isLootRotationInteractive: () => state.lootInteractive,
   isLootRotationWindow: () => false,
   setLootRotationInteractive: state.setLootInteractive,
-  hideLootRotation: vi.fn(),
+  applyLootRotationSettings: vi.fn(),
   sendToLootRotationWindow: vi.fn(),
   configureOverlaySettingsPersistence: vi.fn(),
   positionLootRotationWindow: vi.fn(),

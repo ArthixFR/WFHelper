@@ -47,7 +47,6 @@ import { applyMainWindowZoom } from "./mainWindowZoom";
 import {
   isArbiSummaryOverlayEnabled,
   isDamageCapOverlayEnabled,
-  isLootRotationOverlayEnabled,
   isRelicRecommendationOverlayEnabled,
   isRelicRewardsOverlayEnabled,
   isRivenOverlayEnabled,
@@ -400,9 +399,7 @@ function applyOverlayAvailabilitySettings(previousSettings: OverlaySettings): vo
   }
   arbiOverlayIpc.syncArbiLiveOverlay();
 
-  if (!isLootRotationOverlayEnabled(ctx.overlaySettings)) {
-    lootRotationOverlayIpc.hideLootRotation("settings");
-  }
+  lootRotationOverlayIpc.applyLootRotationSettings();
 
   if (!isDamageCapOverlayEnabled(ctx.overlaySettings)) {
     damageCapOverlayIpc.hideDamageCap("settings");

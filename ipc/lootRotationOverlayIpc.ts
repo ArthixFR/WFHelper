@@ -1,13 +1,14 @@
-// In-game card with the running mission's loot table: at mission start it shows what
-// the node can pay, and at each payout the rotation just paid and the next one, then
-// hides itself. Passive and click-through like the other overlays; the interaction
-// hotkey unlocks it.
+// In-game card with the running mission's loot table, at mission start and at each
+// payout, which then hides itself. The same window lists the missions for Simaris'
+// synthesis target when the player accepts it, which only happens outside missions.
+// Passive and click-through; the interaction hotkey unlocks it.
 
 import path from "node:path";
 
 import { BrowserWindow, app, screen } from "electron";
 
 import ctx from "./context";
+import { addInventoryListener, getLoadedInventoryModifiedAt } from "./inventoryIpc";
 import { assertLootRotationSender, onAuthorized } from "./ipcSecurity";
 import {
   createOverlayWindowBoundsChangeHandler,
@@ -22,11 +23,13 @@ import {
 } from "../config/shared/ipcChannels";
 import {
   isLootRotationOverlayEnabled,
+  isSynthesisOverlayEnabled,
   normalizeLootRotationSeconds,
   OVERLAY_SETTINGS_DEFAULTS,
   overlaysStartInteractive,
 } from "../config/runtime/overlaySettings";
 import { normalizeErrorMessage } from "../config/shared/errors";
+import type { SynthesisTarget } from "../config/shared/synthesisTypes";
 import * as dropData from "../services/dropData";
 import { localizeDropItem } from "../services/dropLocalize";
 import { addLineListener } from "../services/eeLogMonitor";
@@ -51,6 +54,7 @@ import {
   loadRegionTranslation,
   nodeLabel,
 } from "../services/regionNames";
+import { createSynthesisAnnouncer } from "../services/synthesisTargets";
 import { hardenBrowserWindowNavigation } from "../services/windowSecurity";
 import { fetchPriceBySlug, getCachedPriceBySlug } from "../services/wfmStatsPrice";
 
@@ -68,9 +72,11 @@ const MAX_PRICED_ITEMS = 12;
 let interactive = false;
 /** How long the card on screen was set to stay; 0 keeps it until the next one. */
 let currentHideAfterMs = 0;
+/** The loot card on screen; null while the window shows the synthesis card. */
 let currentPayload: LootRotationPayload | null = null;
 let payloadToken = 0;
 let unsubscribeLines: (() => void) | null = null;
+let unsubscribeInventory: (() => void) | null = null;
 let persistOverlaySettings: (() => void) | null = null;
 
 // Position and size live with the other overlays' in the overlay settings, so the
@@ -153,7 +159,7 @@ export function setLootRotationInteractive(next: boolean, options: { focus?: boo
   pushInteraction();
 }
 
-export function hideLootRotation(source: string): void {
+function hideLootRotation(source: string): void {
   const wasShown = isLootRotationShown();
   const wasInteractive = interactive;
   controller.clearOverlayAutoHideTimer();
@@ -167,11 +173,24 @@ export function hideLootRotation(source: string): void {
   if (wasShown) log.info(`[LootRotation] hidden via ${source}`);
 }
 
-function show(payload: LootRotationPayload, hideAfterMs: number): void {
+/** Hides the card on screen once its own setting is off. */
+export function applyLootRotationSettings(): void {
+  const enabled = currentPayload
+    ? isLootRotationOverlayEnabled(ctx.overlaySettings)
+    : isSynthesisOverlayEnabled(ctx.overlaySettings);
+  if (!enabled) hideLootRotation("settings");
+}
+
+interface SynthesisCard {
+  phase: "synthesis";
+  target: SynthesisTarget;
+}
+
+function show(payload: LootRotationPayload | SynthesisCard, hideAfterMs: number): void {
   if (!isLootRotationShown()) {
     interactive = overlaysStartInteractive(ctx.overlaySettings, process.platform);
   }
-  currentPayload = payload;
+  currentPayload = payload.phase === "synthesis" ? null : payload;
   currentHideAfterMs = hideAfterMs;
   controller.createOverlayWindow();
   controller.sendOverlayEvent(LOOT_ROTATION_DATA, payload);
@@ -299,12 +318,35 @@ async function onRotationComplete(event: EndlessRotationEvent): Promise<void> {
   present(payload);
 }
 
+function presentSynthesis(target: SynthesisTarget): void {
+  if (!isSynthesisOverlayEnabled(ctx.overlaySettings)) {
+    log.info("[LootRotation] synthesis card disabled in settings, nothing shown");
+    return;
+  }
+  log.info(`[LootRotation] synthesis card: ${target.tag}, ${target.missions.length} mission(s)`);
+  const seconds = normalizeLootRotationSeconds(
+    ctx.overlaySettings.synthesisSeconds,
+    OVERLAY_SETTINGS_DEFAULTS.synthesisSeconds,
+  );
+  show({ phase: "synthesis", target }, seconds * 1_000);
+}
+
+const synthesis = createSynthesisAnnouncer({
+  inventory: () => ({
+    data: ctx.currentInventoryData,
+    modifiedAt: getLoadedInventoryModifiedAt(),
+  }),
+  now: () => Date.now(),
+  present: presentSynthesis,
+});
+
 function onParserEvent(event: EndlessParserEvent): void {
   switch (event.type) {
     case "mission-start":
       log.info(
         `[LootRotation] mission start node=${event.nodeId ?? "?"} name="${event.missionName ?? ""}"`,
       );
+      synthesis.onMissionStart();
       // Warm the drop tables while the mission loads, not at the first payout.
       void dropData.ensureLoaded().catch(() => {});
       return;
@@ -342,6 +384,7 @@ const acceptLine = createDbwinEchoGate();
 
 function onEeLogLine(line: string, source: "dbwin" | "file"): void {
   if (!acceptLine(line, source)) return;
+  if (synthesis.onLine(line)) return;
   for (const event of parser.feedLine(line)) onParserEvent(event);
 }
 
@@ -365,6 +408,8 @@ export function sendToLootRotationWindow(channel: string, payload: unknown): voi
 export function register(): void {
   unsubscribeLines?.();
   unsubscribeLines = addLineListener(onEeLogLine);
+  unsubscribeInventory?.();
+  unsubscribeInventory = addInventoryListener(() => synthesis.onInventory());
 
   onAuthorized(LOOT_ROTATION_READY, assertLootRotationSender, (event) => {
     controller.markRendererReady(event.sender.id);

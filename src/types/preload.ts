@@ -97,6 +97,7 @@ export interface PreloadAPI {
     name: IpcInvokeMap["dropSourcesForItem"]["args"][0],
   ) => Promise<IpcInvokeMap["dropSourcesForItem"]["return"]>;
   getSpawnNodes: () => Promise<IpcInvokeMap["getSpawnNodes"]["return"]>;
+  getSynthesisTarget: () => Promise<IpcInvokeMap["getSynthesisTarget"]["return"]>;
   confirmDialog: (
     payload: IpcInvokeMap["confirmDialog"]["args"][0],
   ) => Promise<IpcInvokeMap["confirmDialog"]["return"]>;

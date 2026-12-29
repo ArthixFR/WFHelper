@@ -22,6 +22,7 @@ import type { DropRow, DropSearchMode, DropSearchResult } from "../../config/sha
 import type { PlannerWeapon } from "../../config/shared/rivenOdds.js";
 import type { RivenPlannerEntry, RivenPlannerState } from "../../config/shared/rivenPlanState.js";
 import type { SpawnNode } from "../../config/shared/spawnNodeTypes.js";
+import type { SynthesisTarget } from "../../config/shared/synthesisTypes.js";
 import type { SyndicateNames } from "../../config/shared/syndicateTypes.js";
 import type { SyndicateWikiData } from "../../config/shared/syndicateWikiTypes.js";
 import type {
@@ -412,6 +413,10 @@ export interface IpcInvokeMap {
   getSpawnNodes: {
     args: [];
     return: SpawnNode[];
+  };
+  getSynthesisTarget: {
+    args: [];
+    return: SynthesisTarget | null;
   };
   getLinuxDisplay: {
     args: [];

@@ -319,6 +319,8 @@
     "lootRotationOverlayEnabled",
     "lootRotationStartSeconds",
     "lootRotationRotationSeconds",
+    "synthesisOverlayEnabled",
+    "synthesisSeconds",
     "damageCapOverlayEnabled",
     "damageCapSeconds",
     "damageCapOnlyMine",
@@ -389,6 +391,11 @@
       dataSetting: "lootRotationOverlay",
     },
     {
+      key: "synthesisOverlayEnabled",
+      labelKey: "settings.synthesisOverlay",
+      dataSetting: "synthesisOverlay",
+    },
+    {
       key: "damageCapOverlayEnabled",
       labelKey: "settings.damageCapOverlay",
       dataSetting: "damageCapOverlay",
@@ -396,19 +403,28 @@
   ];
 
   const LOOT_ROTATION_SECONDS_ROWS: Array<{
-    key: "lootRotationStartSeconds" | "lootRotationRotationSeconds";
+    key: "lootRotationStartSeconds" | "lootRotationRotationSeconds" | "synthesisSeconds";
+    enabledKey: OverlayToggleKey;
     labelKey: MessageKey;
     dataSetting: string;
   }> = [
     {
       key: "lootRotationStartSeconds",
+      enabledKey: "lootRotationOverlayEnabled",
       labelKey: "settings.lootRotationStartSeconds",
       dataSetting: "loot-rotation-start-seconds",
     },
     {
       key: "lootRotationRotationSeconds",
+      enabledKey: "lootRotationOverlayEnabled",
       labelKey: "settings.lootRotationRotationSeconds",
       dataSetting: "loot-rotation-rotation-seconds",
+    },
+    {
+      key: "synthesisSeconds",
+      enabledKey: "synthesisOverlayEnabled",
+      labelKey: "settings.synthesisSeconds",
+      dataSetting: "synthesis-seconds",
     },
   ];
 
@@ -1350,7 +1366,7 @@
                     step="1"
                     bind:value={form[row.key]}
                     on:change={autoSave}
-                    disabled={!form.lootRotationOverlayEnabled}
+                    disabled={!form[row.enabledKey]}
                     class="settings-input"
                   />
                 </SettingsRow>

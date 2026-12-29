@@ -1,3 +1,5 @@
+import fs from "node:fs";
+
 import { test, expect, type Page } from "@playwright/test";
 import { DB_GET_WORLD_STATE, NATAHGASA_WARES_GET } from "../config/shared/ipcChannels";
 import type { WorldStateRaw } from "../services/types/gameData";
@@ -8,6 +10,7 @@ import {
   evaluateInMain,
   launchElectronTestHarness,
   openView,
+  overlayWindow,
   setLayoutViewport,
   writeHarnessInventory,
   type ElectronTestHarness,
@@ -124,6 +127,65 @@ test("Natahgasa lists her wiki wares with both prices", async () => {
       path: test.info().outputPath("natahgasa-wares.png"),
       animations: "disabled",
     });
+    expect(errors).toEqual([]);
+  } finally {
+    await closeElectronTestHarness(harness);
+  }
+});
+
+test("Simaris' target lists its missions in the checklist and in game once accepted", async () => {
+  const offer = {
+    EnemyTypes: ["/Lotus/Types/Enemies/Infested/AiWeek/Ancients/SpawningAncientAvatar"],
+    EnemyLocTag: "/Lotus/Language/Game/InfestedAncientPuss",
+    ScansRequired: 4,
+  };
+  const eeLog = test.info().outputPath("EE.log");
+  fs.writeFileSync(eeLog, "0.100 Sys [Diag]: Build Label: test\r\n");
+  const harness = await launchElectronTestHarness("wfh-simaris-e2e-", {
+    inventory: { Suits: [], LibraryAvailableDailyTaskInfo: offer },
+    env: { WFHELPER_EE_LOG: eeLog },
+  });
+  const page = harness.page;
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await setLayoutViewport(page, 1440, 1000);
+    await openView(page, "world");
+    await page.locator('[data-tour-tab="dailies"]').click();
+    const row = page.locator('[data-task="simaris"]').locator("xpath=ancestor::div[1]");
+    await expect(row).toContainText("Boiler · Not accepted");
+    await expect(row).toContainText("Capture · Isos");
+    await row.locator('[data-task-expand="simaris"]').click();
+    const missions = page.locator("[data-synthesis-mission]");
+    await expect(missions).toHaveText([
+      /Isos \(Eris\)/,
+      /Horend \(Deimos\)/,
+      /Cholistan \(Europa\)/,
+    ]);
+    await page.screenshot({
+      path: test.info().outputPath("simaris-checklist.png"),
+      animations: "disabled",
+    });
+
+    fs.appendFileSync(
+      eeLog,
+      "4468.594 Script [Info]: TennoHubScreenLauncher.lua: PlaySimarisDialog(AcceptDailyTask)\r\n",
+    );
+    const overlay = await overlayWindow(harness, "loot-rotation-overlay.html");
+    await expect(overlay.locator("#panel-label")).toHaveText("Synthesis target");
+    await expect(overlay.locator("#node")).toHaveText("Boiler");
+    await expect(overlay.locator(".missions li")).toHaveCount(3);
+    await expect(overlay.locator(".missions li").first()).toHaveText(/Capture\s*Isos \(Eris\)/);
+    await expect(overlay.locator("#empty")).toBeHidden();
+    await overlay.screenshot({ path: test.info().outputPath("simaris-overlay.png") });
+
+    // Before the first scan the game writes no Scans field.
+    writeHarnessInventory(harness, {
+      Suits: [],
+      LibraryActiveDailyTaskInfo: offer,
+      LibraryAvailableDailyTaskInfo: offer,
+    });
+    await expect(row).toContainText("Boiler · 0 of 4 scanned", { timeout: 15_000 });
     expect(errors).toEqual([]);
   } finally {
     await closeElectronTestHarness(harness);
