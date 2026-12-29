@@ -35,7 +35,8 @@ function readTarget(value: unknown, accepted: boolean, lookup?: EnemyLookup): Si
   if (!value || typeof value !== "object") return null;
   const info = value as Record<string, unknown>;
   const scansRequired = toFiniteNumber(info.ScansRequired);
-  const scans = accepted ? toFiniteNumber(info.Scans) : null;
+  // DE leaves Scans out until the first scan.
+  const scans = accepted ? toFiniteNumber(info.Scans ?? 0) : null;
   if (scansRequired === null || scansRequired <= 0) return null;
   if (accepted && (scans === null || scans < 0)) return null;
   const enemyTypes = Array.isArray(info.EnemyTypes)

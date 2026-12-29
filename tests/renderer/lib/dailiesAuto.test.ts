@@ -134,9 +134,13 @@ describe("autoTrackerState", () => {
     });
   });
 
-  it("ignores a task record with no scan count", () => {
+  // DE writes Scans only from the first scan on.
+  it("reads an accepted task with no scan count as not scanned yet", () => {
     const noScans = inv({ LibraryActiveDailyTaskInfo: { ScansRequired: 4 } });
-    expect(autoTrackerState(noScans, null, NOW, FRESH).simaris).toBeUndefined();
+    expect(autoTrackerState(noScans, null, NOW, FRESH).simaris).toEqual({
+      count: 0,
+      detail: { key: "dailies.simarisScans", params: { scans: "0", required: "4" } },
+    });
   });
 
   it("derives standing and focus caps from the remaining pools", () => {

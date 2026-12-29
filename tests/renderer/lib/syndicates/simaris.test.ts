@@ -54,6 +54,14 @@ describe("simarisStatus", () => {
     });
   });
 
+  it("counts an accepted task as accepted before its first scan", () => {
+    const status = simarisStatus({
+      LibraryActiveDailyTaskInfo: offer,
+      LibraryAvailableDailyTaskInfo: offer,
+    });
+    expect(status.target).toMatchObject({ accepted: true, scans: 0, scansRequired: 2 });
+  });
+
   it("prefers accepted progress and its own reward even when the enemy is unknown", () => {
     expect(
       simarisStatus(
