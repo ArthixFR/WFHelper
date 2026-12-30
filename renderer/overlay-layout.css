@@ -1,3 +1,21 @@
+/* The app's scrollbar (src/styles/base.css), on every overlay. */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--text-muted, #8d9ab3);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary, #8b93a5);
+}
+
 [data-reward-field] {
   transform-origin: top left;
   mask-size: contain;

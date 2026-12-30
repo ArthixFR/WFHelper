@@ -847,21 +847,6 @@ body {
   display: none;
 }
 
-/* Scrollbar */
-
-::-webkit-scrollbar {
-  width: 4px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--text-dim);
-  border-radius: 2px;
-}
-
 /* Utility */
 
 .is-hidden {
