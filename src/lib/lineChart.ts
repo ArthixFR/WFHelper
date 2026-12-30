@@ -10,9 +10,32 @@ export interface LineChartTick {
   label: string;
 }
 
+/** A text and what stands in for it where it does not fit. */
+interface BandText {
+  full: string;
+  short: string;
+}
+
+/** A named stretch of the x axis, drawn behind the line. */
+export interface LineChartBand {
+  from: number;
+  to: number;
+  name: BandText;
+  value: BandText;
+  /** How strongly it is filled, from 0 to 1. */
+  strength: number;
+  /** Tooltip text. */
+  detail: string;
+}
+
 const TIME_STEPS_SEC = [10, 15, 30, 60, 120, 300, 600, 900, 1_800, 3_600, 7_200];
 const MAX_TIME_TICKS = 7;
 const MAX_INDEX_TICKS = 12;
+
+/** Width of a text in the charts' monospace font, in em; CJK signs are square. */
+export function monoWidth(text: string): number {
+  return [...text].reduce((sum, sign) => sum + (sign >= "\u2e80" ? 1 : 0.6), 0);
+}
 
 /** Names a series by place, 1 being the first: its ends, and round steps between them
  *  when every name would not fit. Names can repeat, as the waves of the Circuit do. */

@@ -395,6 +395,7 @@ function waveStats(r: RunState, wave: RoundSpan): MissionWaveStats {
   const covered = r.samples.length > 0 && r.samples[0].t <= wave.start;
   return {
     index: wave.index,
+    startSec: round1(Math.max(0, wave.start - r.startSec)),
     durationSec: round1(wave.end - wave.start),
     kills: covered ? killsAt(r.samples, wave.end) - killsAt(r.samples, wave.start) : null,
   };

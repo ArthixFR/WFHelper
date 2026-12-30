@@ -1,10 +1,17 @@
 <script lang="ts">
-  import { valueTicks, type LineChartPoint, type LineChartTick } from "../lib/lineChart.js";
+  import {
+    monoWidth,
+    valueTicks,
+    type LineChartBand,
+    type LineChartPoint,
+    type LineChartTick,
+  } from "../lib/lineChart.js";
 
   interface Props {
     /** At least two, in x order. */
     points: readonly LineChartPoint[];
     ticks: readonly LineChartTick[];
+    bands?: readonly LineChartBand[];
     /** The x axis span; the points' own when left out. */
     domain?: readonly [number, number];
     average: number;
@@ -17,6 +24,7 @@
   const {
     points,
     ticks,
+    bands = [],
     domain,
     average,
     averageLabel,
@@ -25,7 +33,19 @@
     height = 230,
   }: Props = $props();
 
-  const MARGIN = { top: 16, right: 14, bottom: 24, left: 36 };
+  /** Above the plot, for the values of the bands. */
+  const BAND_HEADER = 18;
+  const BAND_NAME_MAX_PX = 24;
+  const BAND_NAME_MIN_PX = 9;
+  const BAND_VALUE_PX = 11;
+  const BAND_MAX_OPACITY = 0.34;
+
+  const MARGIN = $derived({
+    top: bands.length > 0 ? BAND_HEADER + 6 : 16,
+    right: 14,
+    bottom: 24,
+    left: 36,
+  });
 
   let tooltip = $state<{ text: string; x: number; y: number } | null>(null);
 
@@ -47,6 +67,24 @@
     return graphHeight - ((value - min) / (max - min || 1)) * graphHeight;
   }
 
+  function bandWidth(band: LineChartBand): number {
+    return left(band.to) - left(band.from);
+  }
+
+  function bandName(band: LineChartBand): { text: string; size: number } {
+    const fitted = (text: string) => ({
+      text,
+      size: Math.min(BAND_NAME_MAX_PX, (bandWidth(band) * 0.85) / monoWidth(text)),
+    });
+    const full = fitted(band.name.full);
+    return full.size >= BAND_NAME_MIN_PX ? full : fitted(band.name.short);
+  }
+
+  function bandValue(band: LineChartBand): string {
+    const { full, short } = band.value;
+    return monoWidth(full) * BAND_VALUE_PX <= bandWidth(band) * 0.9 ? full : short;
+  }
+
   function anchor(x: number): "start" | "middle" | "end" {
     if (x <= from) return "start";
     return x >= to ? "end" : "middle";
@@ -66,6 +104,37 @@
 
 <svg viewBox="0 0 {width} {height}" class="block w-full font-mono text-[10px]" aria-hidden="true">
   <g transform="translate({MARGIN.left}, {MARGIN.top})">
+    {#each bands as band, i (i)}
+      {@const name = bandName(band)}
+      {@const middle = left(band.from) + bandWidth(band) / 2}
+      <!-- Squared, so that zones of close rates still tell apart. -->
+      <rect
+        x={left(band.from)}
+        y={-BAND_HEADER}
+        width={bandWidth(band)}
+        height={graphHeight + BAND_HEADER}
+        rx="4"
+        fill="var(--chart-2)"
+        fill-opacity={BAND_MAX_OPACITY * band.strength ** 2}
+      />
+      <text
+        x={middle}
+        y={graphHeight - 10}
+        text-anchor="middle"
+        font-size={name.size}
+        fill="currentColor"
+        fill-opacity="0.28"
+        class="text-text-primary">{name.text}</text
+      >
+      <text
+        x={middle}
+        y="-6"
+        text-anchor="middle"
+        font-size={BAND_VALUE_PX}
+        fill="currentColor"
+        class="text-text-primary">{bandValue(band)}</text
+      >
+    {/each}
     {#each valueTicks(min, max) as tick, i (i)}
       <line
         x1="0"
@@ -99,6 +168,19 @@
       class="text-text-primary"
       font-size="11">{averageLabel}</text
     >
+    {#each bands as band, i (i)}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <rect
+        x={left(band.from)}
+        y={-BAND_HEADER}
+        width={bandWidth(band)}
+        height={graphHeight + BAND_HEADER}
+        fill="transparent"
+        data-chart-band
+        onmousemove={(e) => (tooltip = { text: band.detail, x: e.clientX, y: e.clientY })}
+        onmouseleave={() => (tooltip = null)}
+      />
+    {/each}
     {#each points as point, i (i)}
       <circle cx={left(point.x)} cy={top(point.value)} r="2.5" fill="var(--accent)" />
       <!-- svelte-ignore a11y_no_static_element_interactions -->

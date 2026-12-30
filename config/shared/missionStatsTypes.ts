@@ -79,6 +79,8 @@ export interface MissionWaveStats {
   /** Wave number as the game counts it, or the place of the round or
    *  rotation in the mission. */
   index: number;
+  /** Seconds into the mission; missing from the ones recorded before it was kept. */
+  startSec?: number;
   /** First spawn call to last kill, without the pause before the next wave. */
   durationSec: number;
   /** Null for a wave the game log has no spawn data for. */

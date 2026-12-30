@@ -115,11 +115,19 @@ const ROTATION_STATS: MissionRunStats = {
 
 const ZONE_STATS: MissionRunStats = {
   ...DEFENSE_STATS,
+  durationSec: 490,
+  kills: 1_591,
+  curve: {
+    fromSec: 0,
+    toSec: 487,
+    bucketSec: 45,
+    kills: [59, 123, 178, 140, 128, 96, 88, 87, 236, 252, 204],
+  },
   objectives: [{ key: "zones", count: 3 }],
   waves: [
-    { index: 1, durationSec: 151.7, kills: 460 },
-    { index: 2, durationSec: 151.8, kills: 350 },
-    { index: 3, durationSec: 151.7, kills: 760 },
+    { index: 1, startSec: 1.6, durationSec: 151.7, kills: 460 },
+    { index: 2, startSec: 170.4, durationSec: 151.8, kills: 350 },
+    { index: 3, startSec: 335.8, durationSec: 151.7, kills: 760 },
   ],
 };
 
@@ -416,6 +424,17 @@ test.describe("Missions view", () => {
     await expect(zones.locator('[data-mission-stat="fewest-zone"]')).toContainText("zone 2");
     await expect(zones.locator('[data-mission-stat="average-wave"]')).toHaveCount(0);
     await expect(zones.locator("[data-mission-line]").nth(1)).toContainText("Kills per zone");
+
+    const pace = zones.locator("[data-mission-line]").first();
+    await expect(pace.locator("[data-chart-band]")).toHaveCount(3);
+    await expect(pace.locator("svg")).toContainText("Zone 3");
+    await pace
+      .locator("[data-chart-band]")
+      .nth(2)
+      .hover({ position: { x: 4, y: 4 } });
+    await expect(page.locator("[data-chart-tooltip]")).toHaveText(
+      "Zone 3 in 2:32, 760 kills, 301 KPM",
+    );
   });
 
   test("says whose kills a Railjack mission counts", async () => {

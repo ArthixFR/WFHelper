@@ -12,6 +12,17 @@ interface MissionRate {
   perMinute: number;
 }
 
+interface MissionZone {
+  index: number;
+  fromSec: number;
+  toSec: number;
+  durationSec: number;
+  kills: number;
+  perMinute: number;
+  /** Its rate next to the best zone's, from 0 to 1. */
+  share: number;
+}
+
 export interface MissionPhase {
   /** The step that ends it, or the way out after the last one. */
   key: MissionStepKey | "extraction";
@@ -88,6 +99,22 @@ export function waveKills(
     average: counted.reduce((sum, wave) => sum + wave.kills, 0) / counted.length,
     fewest: counted.reduce((least, wave) => (wave.kills < least.kills ? wave : least)),
   };
+}
+
+/** The zones to mark on the kill curve, cut to its span; none from before their start was
+ *  kept, or without a count. */
+export function missionZones(stats: MissionRunStats): MissionZone[] {
+  const { curve } = stats;
+  if (!curve || stats.objectives[0]?.key !== "zones") return [];
+  const zones = stats.waves.flatMap(({ index, startSec, durationSec, kills }) => {
+    const perMinute = killsPerMinute(kills, durationSec);
+    if (startSec === undefined || kills === null || perMinute === null) return [];
+    const fromSec = Math.max(curve.fromSec, startSec);
+    const toSec = Math.min(curve.toSec, startSec + durationSec);
+    return toSec > fromSec ? [{ index, fromSec, toSec, durationSec, kills, perMinute }] : [];
+  });
+  const best = Math.max(...zones.map((zone) => zone.perMinute));
+  return zones.map((zone) => ({ ...zone, share: best > 0 ? zone.perMinute / best : 0 }));
 }
 
 /** Tenths matter on a wave of twenty seconds, not on one of two minutes. */

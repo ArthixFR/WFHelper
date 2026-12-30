@@ -38,10 +38,10 @@ function reviveCurve(raw: unknown): MissionKillCurve | null {
 function reviveWave(raw: unknown): MissionWaveStats | null {
   const record = asRecord(raw);
   if (!record) return null;
-  const { index, durationSec, kills } = record;
+  const { index, startSec, durationSec, kills } = record;
   if (!isCount(index) || !isAmount(durationSec)) return null;
   if (kills !== null && !isCount(kills)) return null;
-  return { index, durationSec, kills };
+  return { index, ...(isAmount(startSec) ? { startSec } : {}), durationSec, kills };
 }
 
 function reviveStep(raw: unknown): MissionStep | null {

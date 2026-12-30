@@ -65,8 +65,8 @@ describe("mission stats parser", () => {
     expect(run).toMatchObject({ missionType: "MT_DEFENSE", node: "SolNode131" });
     expect(run.stats).toMatchObject({ durationSec: 67.1, kills: 78 });
     expect(run.stats.waves).toEqual([
-      { index: 1, durationSec: 23, kills: 38 },
-      { index: 2, durationSec: 20, kills: 40 },
+      { index: 1, startSec: 18, durationSec: 23, kills: 38 },
+      { index: 2, startSec: 47, durationSec: 20, kills: 40 },
     ]);
     expect(sum(run.stats.curve?.kills)).toBe(78);
   });
@@ -81,7 +81,7 @@ describe("mission stats parser", () => {
       waveOver(52),
       eom(60),
     ]);
-    expect(run.stats.waves).toEqual([{ index: 3, durationSec: 25, kills: 1 }]);
+    expect(run.stats.waves).toEqual([{ index: 3, startSec: 10, durationSec: 25, kills: 1 }]);
   });
 
   it("leaves out a wave that was aborted", () => {
@@ -279,8 +279,8 @@ describe("mission stats parser", () => {
       eom(291.1),
     ]);
     expect(run.stats.waves).toEqual([
-      { index: 1, durationSec: 119, kills: null },
-      { index: 2, durationSec: 98, kills: null },
+      { index: 1, startSec: 23, durationSec: 119, kills: null },
+      { index: 2, startSec: 162, durationSec: 98, kills: null },
     ]);
   });
 
@@ -446,12 +446,12 @@ describe("mission stats parser", () => {
     const [client] = parse(lines);
     expect(client.stats.objectives).toEqual([{ key: "rotations", count: 2 }]);
     expect(client.stats.waves).toEqual([
-      { index: 1, durationSec: 114, kills: null },
-      { index: 2, durationSec: 114, kills: null },
+      { index: 1, startSec: 1, durationSec: 114, kills: null },
+      { index: 2, startSec: 117, durationSec: 114, kills: null },
     ]);
     // The host has its waves instead.
     const [host] = parse([...lines.slice(0, 4), wave(10, 1), waveOver(40), ...lines.slice(4)]);
-    expect(host.stats.waves).toEqual([{ index: 1, durationSec: 30, kills: null }]);
+    expect(host.stats.waves).toEqual([{ index: 1, startSec: 5, durationSec: 30, kills: null }]);
   });
 
   it("starts a new Railjack mission when the one before logged no end", () => {
@@ -503,7 +503,7 @@ describe("mission stats parser", () => {
       eom(180),
     ]);
     expect(run.stats.kills).toBe(150);
-    expect(run.stats.waves).toEqual([{ index: 1, durationSec: 150, kills: 150 }]);
+    expect(run.stats.waves).toEqual([{ index: 1, startSec: 15, durationSec: 150, kills: 150 }]);
   });
 
   it("counts caches in any mission, without cutting it at them", () => {
@@ -663,8 +663,8 @@ describe("mission stats parser", () => {
     ]);
     expect(run.stats.objectives).toEqual([{ key: "rotations", count: 2 }]);
     expect(run.stats.waves).toEqual([
-      { index: 1, durationSec: 174.5, kills: null },
-      { index: 2, durationSec: 197.9, kills: null },
+      { index: 1, startSec: 2.6, durationSec: 174.5, kills: null },
+      { index: 2, startSec: 223.9, durationSec: 197.9, kills: null },
     ]);
   });
 

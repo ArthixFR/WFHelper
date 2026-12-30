@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { indexTicks, timeTicks, valueTicks } from "../../src/lib/lineChart.js";
+import { indexTicks, monoWidth, timeTicks, valueTicks } from "../../src/lib/lineChart.js";
 
 const labels = (ticks: { label: string }[]) => ticks.map((tick) => tick.label);
 
@@ -27,6 +27,11 @@ describe("line chart ticks", () => {
     expect(seconds(0, 84)).toEqual([0, 15, 30, 45, 60, 75]);
     expect(seconds(567.6, 800.1)).toEqual([600, 660, 720, 780]);
     expect(seconds(0, 5_302)).toEqual([0, 900, 1_800, 2_700, 3_600, 4_500]);
+  });
+
+  it("measures a text in ems, CJK signs being wider", () => {
+    expect(monoWidth("Zone 3")).toBeCloseTo(3.6);
+    expect(monoWidth("区域 3")).toBeCloseTo(3.2);
   });
 
   it("steps values by 1, 2 or 5 and copes with a flat series", () => {

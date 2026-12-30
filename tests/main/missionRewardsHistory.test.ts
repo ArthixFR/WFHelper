@@ -65,7 +65,11 @@ const STATS = {
   durationSec: 92,
   kills: 115,
   curve: { fromSec: 0, toSec: 92, bucketSec: 60, kills: [80, 35] },
-  waves: [{ index: 1, durationSec: 23.2, kills: 36 }],
+  waves: [
+    { index: 1, startSec: 18.4, durationSec: 23.2, kills: 36 },
+    // As recorded before the start was kept.
+    { index: 2, durationSec: 19.9, kills: 39 },
+  ],
   steps: [
     { key: "target-found" as const, atSec: 14.6 },
     { key: "vault" as const, atSec: 70.1, index: 1 },

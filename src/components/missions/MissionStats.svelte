@@ -10,6 +10,7 @@
     killsPerMinute,
     missionPhases,
     missionRatePoints,
+    missionZones,
     slowestWave,
     waveKills,
     waveTimeLabel,
@@ -17,6 +18,7 @@
   import type {
     MissionObjectiveKey,
     MissionRunStats,
+    MissionWaveStats,
   } from "../../../config/shared/missionStatsTypes.js";
 
   interface Props {
@@ -100,6 +102,22 @@
   // The game gives every Onslaught zone the same time, so its kills are what differs.
   const byZone = $derived(stats.objectives[0]?.key === "zones");
   const zones = $derived(byZone ? waveKills(stats.waves) : null);
+  const zoneBands = $derived(
+    missionZones(stats).map((zone) => ({
+      from: zone.fromSec,
+      to: zone.toSec,
+      name: {
+        full: $tr("missions.stats.zone", { index: zone.index }),
+        short: String(zone.index),
+      },
+      value: {
+        full: `${rate(zone.perMinute)} ${$tr("missions.stats.kpm")}`,
+        short: rate(zone.perMinute),
+      },
+      strength: zone.share,
+      detail: zoneDetail(zone),
+    })),
+  );
   const timed = $derived(byZone ? [] : stats.waves);
   const averageWave = $derived(averageWaveSec(timed));
   const slowest = $derived(slowestWave(timed));
@@ -173,6 +191,15 @@
     return key && key in TIME_KEYS ? TIME_KEYS[key as keyof typeof TIME_KEYS] : WAVE_KEYS;
   }
 
+  function zoneDetail(zone: Pick<MissionWaveStats, "index" | "durationSec" | "kills">): string {
+    return $tr("missions.stats.zoneDetail", {
+      index: zone.index,
+      time: waveTimeLabel(zone.durationSec, $locale),
+      count: zone.kills ?? 0,
+      kpm: rate(killsPerMinute(zone.kills, zone.durationSec) ?? 0),
+    });
+  }
+
   function rate(value: number): string {
     return value.toLocaleString($locale, { maximumFractionDigits: value < 10 ? 1 : 0 });
   }
@@ -224,6 +251,7 @@
           }))}
           domain={[curve.fromSec, curve.toSec]}
           ticks={timeTicks(curve.fromSec, curve.toSec, formatClock)}
+          bands={zoneBands}
           average={curveAverage}
           averageLabel={$tr("common.avg", { value: rate(curveAverage) })}
         />
@@ -234,11 +262,7 @@
           points={stats.waves.map((wave, i) => ({
             x: i + 1,
             value: wave.kills ?? 0,
-            detail: $tr("missions.stats.zoneDetail", {
-              index: wave.index,
-              time: waveTimeLabel(wave.durationSec, $locale),
-              count: wave.kills ?? 0,
-            }),
+            detail: zoneDetail(wave),
           }))}
           ticks={indexTicks(stats.waves.map((wave) => wave.index))}
           average={zones.average}

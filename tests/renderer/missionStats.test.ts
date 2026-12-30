@@ -6,6 +6,7 @@ import {
   killsPerMinute,
   missionPhases,
   missionRatePoints,
+  missionZones,
   slowestWave,
   waveKills,
   waveTimeLabel,
@@ -90,6 +91,28 @@ describe("mission stats for display", () => {
     expect(waveKills(zones)).toEqual({ average: 500, fewest: { index: 2, kills: 380 } });
     expect(waveKills([...zones, { index: 4, durationSec: 151.7, kills: null }])).toBeNull();
     expect(waveKills([])).toBeNull();
+  });
+
+  it("places the zones on the kill curve and rates each by its own time", () => {
+    const run: MissionRunStats = {
+      ...stats({ fromSec: 0, toSec: 310, bucketSec: 155, kills: [150, 300] }),
+      objectives: [{ key: "zones", count: 2 }],
+      waves: [
+        { index: 1, startSec: 2, durationSec: 150, kills: 150 },
+        { index: 2, startSec: 165, durationSec: 150, kills: 300 },
+      ],
+    };
+    // The curve stops at the last spawn, a little before the end of the last zone.
+    expect(missionZones(run)).toMatchObject([
+      { index: 1, fromSec: 2, toSec: 152, perMinute: 60, share: 0.5 },
+      { index: 2, fromSec: 165, toSec: 310, perMinute: 120, share: 1 },
+    ]);
+    const [first, second] = run.waves;
+    const unplaced = { index: 2, durationSec: 150, kills: 300 };
+    expect(missionZones({ ...run, waves: [first, unplaced] })).toHaveLength(1);
+    expect(missionZones({ ...run, waves: [first, { ...second, kills: null }] })).toHaveLength(1);
+    expect(missionZones({ ...run, curve: null })).toEqual([]);
+    expect(missionZones({ ...run, objectives: [{ key: "rounds", count: 2 }] })).toEqual([]);
   });
 
   it("shows tenths under a minute only", () => {
