@@ -38,6 +38,11 @@ const IGNORED_ENEMY =
 // The guns around a Hive stand until the end, unlike the turrets the squad shoots on its
 // way, and would pass for some 25 enemies still alive.
 const STANDING_GUN = /\/Npc\/AutoTurretHeavyAgent\d/;
+// A spy leaves many cameras and turrets behind, which pass for living enemies too. The log
+// does not tell their end from a kill. Taking half of them for standing came within three
+// kills of the game in the two missions checked.
+const VAULT_GUARD = /\/Npc\/\w*(?:AutoTurret|SecurityCamera)/;
+const GUARDS_LEFT = 0.5;
 // Boarding a ship in Railjack restarts the counters, with the enemies already aboard.
 const COUNTERS_RESTARTED = /PostMigrate MaxPop now \d+ .* numKilled 0 numSpawned (\d+) numLive/;
 // An Infested Salvage round is over, with nothing left alive.
@@ -88,6 +93,8 @@ interface RunState {
   /** Ignored enemies so far, which Spawned leaves out. */
   ignoredEnemies: number;
   standingGuns: number;
+  /** Cameras and turrets of a spy mission so far. */
+  vaultGuards: number;
   /** Kills from before the game restarted its counters, as between two zones. */
   carried: number;
   openWave: { index: number; start: number } | null;
@@ -138,6 +145,7 @@ export function createMissionStatsParser() {
       spawned: 0,
       ignoredEnemies: 0,
       standingGuns: 0,
+      vaultGuards: 0,
       carried: 0,
       openWave: null,
       waves: [],
@@ -169,7 +177,8 @@ export function createMissionStatsParser() {
     if (before === 0 && run.spawned > 0) restartCounters(run, 0);
     const counted = Math.max(0, Math.min(live - allies, monitored + paused));
     const ignoredAlive = Math.max(0, live - allies - counted);
-    const alive = Math.max(0, counted - run.standingGuns);
+    const standing = run.standingGuns + Math.round(run.vaultGuards * GUARDS_LEFT);
+    const alive = Math.max(0, counted - standing);
     run.spawned = before;
     addSample(
       run,
@@ -178,6 +187,7 @@ export function createMissionStatsParser() {
     );
     if (!match[4].includes("Ignored")) run.spawned += 1;
     else if (IGNORED_ENEMY.test(match[1])) run.ignoredEnemies += 1;
+    else if (run.missionType === "MT_INTEL" && VAULT_GUARD.test(match[1])) run.vaultGuards += 1;
     else if (STANDING_GUN.test(match[1])) run.standingGuns += 1;
   }
 

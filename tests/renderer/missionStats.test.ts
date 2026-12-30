@@ -74,6 +74,27 @@ describe("mission stats for display", () => {
     expect(phases[1]).not.toHaveProperty("index");
   });
 
+  it("ends on the extermination a spy mission turned into", () => {
+    const run: MissionRunStats = {
+      ...stats(null),
+      durationSec: 163.9,
+      steps: [
+        { key: "vault-alarm", atSec: 116.3, index: 1 },
+        { key: "exterminate-started", atSec: 116.3 },
+      ],
+    };
+    expect(missionPhases(run).map((phase) => [phase.key, phase.fromSec, phase.toSec])).toEqual([
+      ["vault-alarm", 0, 116.3],
+      ["exterminated", 116.3, 163.9],
+    ]);
+    run.steps.push({ key: "exterminated", atSec: 150 });
+    expect(missionPhases(run).map((phase) => phase.key)).toEqual([
+      "vault-alarm",
+      "exterminated",
+      "extraction",
+    ]);
+  });
+
   it("averages the waves and names the slowest", () => {
     const waves = [23.2, 19.9, 16.7].map((durationSec, i) => ({
       index: i + 1,

@@ -25,7 +25,7 @@ interface MissionZone {
 
 export interface MissionPhase {
   /** The step that ends it, or the way out after the last one. */
-  key: MissionStepKey | "extraction";
+  key: Exclude<MissionStepKey, "exterminate-started"> | "extraction";
   index?: number | undefined;
   fromSec: number;
   toSec: number;
@@ -35,19 +35,25 @@ export interface MissionPhase {
 export function missionPhases(stats: MissionRunStats): MissionPhase[] {
   if (stats.steps.length === 0 || stats.durationSec <= 0) return [];
   let fromSec = 0;
-  return [
-    ...stats.steps.map((step) => ({ key: step.key, index: step.index, toSec: step.atSec })),
-    { key: "extraction" as const, index: undefined, toSec: stats.durationSec },
-  ].map(({ key, index, toSec }) => {
-    const phase = {
-      key,
-      ...(index === undefined ? {} : { index }),
-      fromSec,
-      toSec: Math.max(fromSec, toSec),
-    };
-    fromSec = phase.toSec;
-    return phase;
-  });
+  const ends = stats.steps.flatMap(({ key, index, atSec }) =>
+    key === "exterminate-started" ? [] : [{ key, index, toSec: atSec }],
+  );
+  // The log need not say when a late extermination ends, which then runs to the way out.
+  const exterminating =
+    ends.length < stats.steps.length && !ends.some((end) => end.key === "exterminated");
+  const last = exterminating ? ("exterminated" as const) : ("extraction" as const);
+  return [...ends, { key: last, index: undefined, toSec: stats.durationSec }].map(
+    ({ key, index, toSec }) => {
+      const phase = {
+        key,
+        ...(index === undefined ? {} : { index }),
+        fromSec,
+        toSec: Math.max(fromSec, toSec),
+      };
+      fromSec = phase.toSec;
+      return phase;
+    },
+  );
 }
 
 export function killsPerMinute(kills: number | null, seconds: number): number | null {

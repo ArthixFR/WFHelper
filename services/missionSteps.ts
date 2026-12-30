@@ -16,6 +16,14 @@ const SINGLE_STEPS: Readonly<Record<string, readonly StepLine[]>> = {
     EXTERMINATED,
   ],
   MT_EXTERMINATION: [EXTERMINATED],
+  // What a spy mission can turn into once an alarm rang.
+  MT_INTEL: [
+    [
+      "exterminate-started",
+      /Intel\.lua: Spy: Starting exterminate|Received Transmission: \S*DSpyExterminate/,
+    ],
+    EXTERMINATED,
+  ],
   MT_ASSASSINATION: [
     // The card with the boss's name. The Twins of Fornax and Garnet on Perita have none.
     [
@@ -151,7 +159,6 @@ export function createMissionSteps(missionType: string) {
   function feedLine(line: string, atSec: number): void {
     // A Proxima ship can hold vaults too.
     if (missionType === "MT_INTEL" || missionType === "MT_RAILJACK") vaultLine(line, atSec);
-    if (missionType === "MT_INTEL") return;
     if (missionType === "MT_MOBILE_DEFENSE") {
       const terminal = TERMINAL_STEPS.find(([, pattern]) => pattern.test(line));
       if (terminal) addNumbered([terminal[0]], terminal[0], atSec);

@@ -94,6 +94,20 @@ describe("mission steps", () => {
     expect(steps.objective()).toEqual({ key: "vaults", count: 3 });
   });
 
+  it("notes when an alarm turns a spy mission into an extermination", () => {
+    const steps = run("MT_INTEL", [
+      [114.4, spy("Vault 1 alarm triggered.")],
+      [116.3, spy("Vault 1 data console hacked at 54")],
+      [116.3, spy("Starting exterminate last objective.")],
+      [116.3, heard("Dialog/SpyMission/DSpyExterminateLotus")],
+    ]);
+    expect(steps.steps()).toEqual([
+      { key: "vault-alarm", atSec: 116.3, index: 1 },
+      { key: "exterminate-started", atSec: 116.3 },
+    ]);
+    expect(steps.objective()).toEqual({ key: "vaults", count: 1 });
+  });
+
   it("reads the vaults from the voice lines alone, for a client", () => {
     const steps = run("MT_INTEL", [
       [70, heard("Dialog/FornaxMissions/TauSpy/DTauSpyRetrievalNoAlarm1750Mantanimax")],

@@ -490,6 +490,31 @@ describe("mission stats parser", () => {
     expect(run.stats.kills).toBe(38);
   });
 
+  it("takes half of a spy mission's cameras and turrets for still standing", () => {
+    const guard = (t: number, name: string, live: number) =>
+      at(
+        t,
+        `AI [Info]: OnAgentCreated /Npc/${name}${live} Live ${live} Spawned 0 Ignored Ticking ${live} ` +
+          `Paused 0 IgnoredTicking ${live} MonitoredTicking 0 AllyLive 1 AllyActive 1 NeutralActive 0`,
+      );
+    const kills = (type: string) => {
+      const [run] = parse([
+        mission(0),
+        companion(1),
+        started(5, type),
+        guard(7, "SecurityCameraAgent", 1),
+        guard(7, "TscSecurityCameraAgent", 2),
+        guard(7, "AutoTurretAgent", 3),
+        guard(7, "AutoTurretAgent", 4),
+        agent(60, 40, 6),
+        eom(100),
+      ]);
+      return run.stats.kills;
+    };
+    expect(kills("MT_INTEL")).toBe(36);
+    expect(kills("MT_RESCUE")).toBe(34);
+  });
+
   it("settles an Infested Salvage's kills at the end of the round", () => {
     const [run] = parse([
       mission(0),

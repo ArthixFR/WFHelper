@@ -23,6 +23,8 @@ export const MISSION_STEP_KEYS = [
   "fighters-cleared",
   "crewships-cleared",
   "base-destroyed",
+  // Not an end but a start: the rest of the mission is an extermination.
+  "exterminate-started",
 ] as const;
 export type MissionStepKey = (typeof MISSION_STEP_KEYS)[number];
 
