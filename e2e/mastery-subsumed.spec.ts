@@ -86,34 +86,19 @@ test.describe("Mastery subsumed filter", () => {
     expect(noNames).not.toContain("Ash");
   });
 
-  test("summary strip stays compact at full width", async () => {
-    // At the 1280 default the full-size strip fills the row, so w-fit and
-    // w-full look identical; widen until fit-content leaves a visible gap.
+  test("mastery banner stays compact at full width", async () => {
     // Viewport emulation, not setBounds: a runner display can be narrower than
     // 1800px and Windows clamps the window to it.
     await setLayoutViewport(page, 1800, 900);
     await page.waitForFunction(() => window.innerWidth >= 1700);
     await page.locator("#content .view.active select[data-subsumed]").selectOption("all");
-    const row = page.locator("#content .view.active [data-mastery-summary]");
-    await expect(row).toBeVisible();
-    const ring = row.locator('svg[viewBox="0 0 120 120"]');
-    await expect(ring).toBeVisible();
+    const banner = page.locator("#content .view.active [data-mastery-summary]");
+    await expect(banner).toBeVisible();
+    await expect(banner.locator("[data-mastery-ring]")).toBeVisible();
+    await expect(banner.locator("[data-summary-item]")).toHaveCount(4);
 
-    // The ring drives the row height, so an oversized ring shows up as a taller row.
-    await expect.poll(async () => (await row.boundingBox())?.height ?? 0).toBeLessThan(130);
-    await expect.poll(async () => (await row.boundingBox())?.width ?? 0).toBeGreaterThan(600);
-
-    // Panel starts right of the ring and stops short of the grid edge: fit-content.
-    const ringBox = await ring.boundingBox();
-    const panelBox = await row.locator(":scope > div").nth(1).boundingBox();
-    expect(panelBox?.x ?? 0).toBeGreaterThanOrEqual((ringBox?.x ?? 0) + (ringBox?.width ?? 0));
-    await expect
-      .poll(async () => {
-        const panel = await row.locator(":scope > div").nth(1).boundingBox();
-        const grid = await page.locator("#content .view.active .item-grid").boundingBox();
-        if (!panel || !grid) return 0;
-        return grid.x + grid.width - (panel.x + panel.width);
-      })
-      .toBeGreaterThanOrEqual(40);
+    // One text row plus the rank bar; the categories belong to the roadmap tab.
+    await expect.poll(async () => (await banner.boundingBox())?.height ?? 0).toBeLessThan(100);
+    await expect(banner.locator("[data-mastery-category]")).toHaveCount(0);
   });
 });

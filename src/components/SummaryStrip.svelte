@@ -14,7 +14,7 @@
   import ThemedPanel from "./ThemedPanel.svelte";
 
   export let items: SummaryStripItem[] = [];
-  export let variant: "stats" | "mastery" | "grid" = "stats";
+  export let variant: "stats" | "grid" = "stats";
 
   function toneClass(tone: SummaryStripItem["tone"]): string {
     if (tone === "success") return "text-success";
@@ -29,18 +29,12 @@
 </script>
 
 <ThemedPanel
-  className={variant === "mastery"
-    ? "w-fit max-w-full min-w-0 px-7 py-5"
-    : variant === "grid"
-      ? "px-2 py-4"
-      : "flex flex-wrap items-stretch gap-y-2 px-4 py-3"}
+  className={variant === "grid" ? "px-2 py-4" : "flex flex-wrap items-stretch gap-y-2 px-4 py-3"}
 >
   <div
     class={variant === "grid"
       ? "grid overflow-hidden [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-y-4"
-      : variant === "mastery"
-        ? "flex flex-wrap items-stretch gap-y-4 overflow-hidden"
-        : "contents"}
+      : "contents"}
     data-summary-strip={variant}
   >
     {#each items as item, index (item.key)}
@@ -66,23 +60,6 @@
           </span>
           {#if item.subtext}
             <span class="text-xs font-semibold {subtextToneClass(item.subtextTone)}"
-              >{item.subtext}</span
-            >
-          {/if}
-        </div>
-      {:else if variant === "mastery"}
-        <div
-          class="relative flex flex-col justify-center gap-1 px-6 before:absolute before:-left-px before:top-0 before:h-full before:w-px before:bg-[color:var(--ui-panel-border)]"
-          data-summary-item={item.key}
-        >
-          <div class="flex items-center gap-4">
-            <span class="font-display text-5xl font-bold leading-none {toneClass(item.tone)}"
-              >{item.value}</span
-            >
-            <span class="text-2xl font-semibold text-text-secondary">{item.label}</span>
-          </div>
-          {#if item.subtext}
-            <span class="text-lg font-semibold {subtextToneClass(item.subtextTone)}"
               >{item.subtext}</span
             >
           {/if}

@@ -3,8 +3,6 @@
   import HeaderTabs from "../HeaderTabs.svelte";
   import ItemImage from "../ItemImage.svelte";
   import SearchBox from "../SearchBox.svelte";
-  import ThemedPanel from "../ThemedPanel.svelte";
-  import { easyMasteryPotentialRank } from "../../lib/masteryProjection.js";
   import { readStorage, writeStorage } from "../../lib/persistence.js";
   import { locale, tr } from "../../lib/i18n.js";
   import {
@@ -21,7 +19,6 @@
   const MODE_TAB_KEY = "wf_mastery_roadmap_tab";
 
   export let roadmap: MasteryRoadmap;
-  export let totalXp: number | null = null;
   export let currentRank: number | null = null;
   export let onOpen: (item: MasteryRoadmapRecommendation) => void;
 
@@ -82,11 +79,6 @@
       }
       return 0;
     });
-  $: easyXp = roadmap.easy.reduce((sum, item) => sum + item.masteryXpRemaining, 0);
-  $: relicXp = roadmap.relics.reduce((sum, item) => sum + item.masteryXpRemaining, 0);
-  $: buyableXp = roadmap.platinum.reduce((sum, item) => sum + item.masteryXpRemaining, 0);
-  $: easyPotentialRank = easyMasteryPotentialRank(currentRank, totalXp, easyXp);
-  $: bestValue = roadmap.platinum[0] ?? null;
 
   function selectMode(value: string): void {
     mode = value as RoadmapMode;
@@ -104,68 +96,6 @@
 </script>
 
 <div class="grid gap-3" data-tour="mastery-roadmap">
-  <div class="grid gap-2 min-[900px]:grid-cols-2 min-[1400px]:grid-cols-4">
-    <ThemedPanel className="p-3">
-      <span class="block text-xs uppercase tracking-[0.08em] text-text-muted"
-        >{$tr("mastery.roadmap.easyMastery")}</span
-      >
-      <strong class="font-display text-2xl text-success"
-        >{$tr("mastery.roadmap.xpAmount", { amount: easyXp.toLocaleString($locale) })}</strong
-      >
-      <span class="block text-xs text-text-secondary">
-        {#if easyPotentialRank != null}{$tr("mastery.roadmap.easyDescWithRank", {
-            count: roadmap.easy.length,
-            rank: easyPotentialRank,
-          })}{:else}{$tr("mastery.roadmap.easyDesc", { count: roadmap.easy.length })}{/if}
-      </span>
-    </ThemedPanel>
-    <ThemedPanel className="p-3">
-      <span class="block text-xs uppercase tracking-[0.08em] text-text-muted"
-        >{$tr("mastery.roadmap.accessRelics")}</span
-      >
-      <strong class="font-display text-2xl text-accent"
-        >{$tr("mastery.roadmap.xpAmount", { amount: relicXp.toLocaleString($locale) })}</strong
-      >
-      <span class="block text-xs text-text-secondary">
-        {$tr("mastery.roadmap.relicsDesc", { count: roadmap.relics.length })}
-      </span>
-    </ThemedPanel>
-    <ThemedPanel className="p-3">
-      <span class="block text-xs uppercase tracking-[0.08em] text-text-muted"
-        >{$tr("mastery.roadmap.buyableMastery")}</span
-      >
-      <strong class="font-display text-2xl text-info"
-        >{$tr("mastery.roadmap.xpAmount", { amount: buyableXp.toLocaleString($locale) })}</strong
-      >
-      <span class="block text-xs text-text-secondary">
-        {$tr("mastery.roadmap.buyableDesc", { count: roadmap.platinum.length })}
-      </span>
-    </ThemedPanel>
-    <ThemedPanel className="p-3">
-      <span class="block text-xs uppercase tracking-[0.08em] text-text-muted"
-        >{$tr("mastery.roadmap.bestValue")}</span
-      >
-      {#if bestValue}
-        <strong class="block truncate font-display text-lg text-accent"
-          >{itemLabel(bestValue)}</strong
-        >
-        <!-- Gated on a real price: "at 0p" would read as a genuine quote. -->
-        {#if bestValue.estimatedCost != null}
-          <span class="block text-xs text-text-secondary">
-            {$tr("mastery.roadmap.xpPerPlatAt", {
-              xp: Math.round(bestValue.xpPerPlatinum ?? 0).toLocaleString($locale),
-              cost: bestValue.estimatedCost,
-            })}
-          </span>
-        {/if}
-      {:else}
-        <strong class="font-display text-lg text-text-muted"
-          >{$tr("mastery.roadmap.noPricedItems")}</strong
-        >
-      {/if}
-    </ThemedPanel>
-  </div>
-
   <div class="view-sticky-filters grid gap-2">
     <div class="flex flex-wrap items-end border-b border-border-subtle">
       <HeaderTabs options={MODE_TABS} activeKey={mode} onSelect={selectMode} />

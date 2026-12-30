@@ -146,40 +146,19 @@ test("mastery breakdown aligns counts and persists its ring display", async () =
       const breakdownRows = page.locator("[data-mastery-breakdown-row]");
       await expect(breakdownRows).toHaveCount(15);
       await assertRingLayout();
-      const clippedRowStarts = await page
-        .locator('[data-summary-strip="mastery"]')
-        .evaluate((strip) => {
-          const bounds = strip.getBoundingClientRect();
-          return (
-            getComputedStyle(strip).overflow === "hidden" &&
-            Array.from(strip.querySelectorAll("[data-summary-item]")).every((item) => {
-              const rect = item.getBoundingClientRect();
-              if (Math.abs(rect.left - bounds.left) > 1) return true;
-              const divider = getComputedStyle(item, "::before");
-              return (
-                rect.left + Number.parseFloat(divider.left) + Number.parseFloat(divider.width) <=
-                bounds.left
-              );
-            })
+      const summary = page.locator("[data-mastery-summary]");
+      const summaryTextFits = await summary.evaluate((banner) => {
+        const bounds = banner.getBoundingClientRect();
+        return Array.from(banner.querySelectorAll("[data-summary-item] span")).every((label) => {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          return Array.from(range.getClientRects()).every(
+            (rect) => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1,
           );
         });
-      expect(clippedRowStarts).toBe(true);
-      const summaryTextFits = await page
-        .locator('[data-summary-strip="mastery"]')
-        .evaluate((strip) => {
-          const bounds = strip.getBoundingClientRect();
-          return Array.from(strip.querySelectorAll("span")).every((label) => {
-            const range = document.createRange();
-            range.selectNodeContents(label);
-            return Array.from(range.getClientRects()).every(
-              (rect) => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1,
-            );
-          });
-        });
+      });
       expect(summaryTextFits).toBe(true);
-      await expect(
-        page.locator('[data-summary-strip="mastery"] [data-summary-item="mastered"] span').last(),
-      ).toHaveText("Mastered");
+      await expect(summary.locator('[data-summary-item="mastered"]')).toHaveText("124 Mastered");
       expect(
         await breakdownRows.evaluateAll((rows) =>
           rows.every((element) => element.scrollWidth <= element.clientWidth + 1),

@@ -41,7 +41,7 @@
   import { componentUniqueNameAliases } from "../../config/shared/componentNames.js";
   import { buildPartState, type PartState } from "../lib/craftingTree.js";
   import { buildMasteryLookup, normalizeLookupKey } from "../lib/masteryLookup.js";
-  import { masteryProjectionSubtext } from "../lib/masteryProjection.js";
+  import { foundryMasteryNote } from "../lib/masteryProjection.js";
   import {
     buildMasteryRoadmap,
     componentPartState,
@@ -72,7 +72,6 @@
   import type { MessageKey } from "../lib/i18n.js";
   import SharedFilterBar from "../components/SharedFilterBar.svelte";
   import HeaderTabs from "../components/HeaderTabs.svelte";
-  import SummaryStrip, { type SummaryStripItem } from "../components/SummaryStrip.svelte";
   import ThemedPanel from "../components/ThemedPanel.svelte";
   import CollapsibleSection from "../components/CollapsibleSection.svelte";
   import {
@@ -87,6 +86,7 @@
   import { sharedFilters } from "../stores/filters.js";
   import { relicDb, relicOwnedCounts } from "../stores/relics.js";
   import ItemImage from "../components/ItemImage.svelte";
+  import MasteryBanner from "../components/mastery/MasteryBanner.svelte";
   import MasteryBreakdownRow from "../components/mastery/MasteryBreakdownRow.svelte";
   import MasteryRoadmap from "../components/mastery/MasteryRoadmap.svelte";
   import MasteryPlanner from "../components/mastery/MasteryPlanner.svelte";
@@ -261,68 +261,19 @@
   $: displayMasteryData = masteryViewData($masteryData, $hideFounderMasteryItems);
   $: categories = displayMasteryData ? orderedCategories(displayMasteryData.stats.byCategory) : [];
 
-  function buildMasterySummary(
-    data: typeof $masteryData,
-    foundry: ReturnType<typeof buildFoundryIndex>,
-    t: Translator,
-    localeCode: string,
-  ): SummaryStripItem[] {
-    if (!data) return [];
-    const stats = data.stats;
-    const profileMastery = stats.profileMastery || null;
-    const rows: SummaryStripItem[] = [
-      { key: "mastered", value: stats.mastered, label: t("common.mastered"), tone: "success" },
-      { key: "progress", value: stats.inProgress, label: t("common.inProgress"), tone: "warning" },
-      { key: "missing", value: stats.missing, label: t("common.missing"), tone: "danger" },
-      { key: "total", value: stats.total, label: t("common.total") },
-    ];
-    if (profileMastery && profileMastery.rank != null) {
-      const nextRank = profileMastery.rank + 1;
-      let label = t("mastery.progressUnavailable");
-      if (profileMastery.testReady && profileMastery.xpIntoRank != null) {
-        // Banked XP overflows past the bar; show the real figure, not a clamp.
-        label = t("mastery.mrXpReady", {
-          xp: profileMastery.xpIntoRank.toLocaleString(localeCode),
-          needed: (profileMastery.xpForNext ?? 0).toLocaleString(localeCode),
-          rank: nextRank,
-        });
-      } else if (profileMastery.testReady) {
-        label = t("mastery.mrTestReady", { rank: nextRank });
-      } else if (profileMastery.xpIntoRank != null && profileMastery.xpForNext != null) {
-        // The game counts down to the next rank ("LEGENDARY 7 IN 93,362"); match it.
-        const remaining = Math.max(0, profileMastery.xpForNext - profileMastery.xpIntoRank);
-        label = t("mastery.mrRemainingXp", {
-          rank: nextRank,
-          xp: remaining.toLocaleString(localeCode),
-        });
-      } else if (profileMastery.percentToNext != null) {
-        label = t("mastery.percentToNext", { pct: profileMastery.percentToNext });
-      }
-      const mrRow: SummaryStripItem = { key: "mr", value: `MR ${profileMastery.rank}`, label };
-      if (profileMastery.totalXp != null) {
-        const readyXp = data.items.reduce((sum, item) => {
-          if (item.status === "mastered") return sum;
-          if (foundryStatusFor(item, foundry) !== "claimable") return sum;
-          return sum + (item.masteryXpRemaining ?? 0);
-        }, 0);
-        const projection = masteryProjectionSubtext(
-          t,
-          profileMastery.rank,
-          profileMastery.totalXp,
-          readyXp,
-          localeCode,
-        );
-        if (projection) {
-          mrRow.subtext = projection;
-          mrRow.subtextTone = "success";
-        }
-      }
-      rows.push(mrRow);
-    }
-    return rows;
-  }
-
-  $: masterySummaryItems = buildMasterySummary(displayMasteryData, foundryIndex, $tr, $locale);
+  // Foundry XP counts as easy mastery on the roadmap, so only the other tabs show it.
+  $: readyFoundryXp = (displayMasteryData?.items ?? []).reduce((sum, item) => {
+    if (item.status === "mastered") return sum;
+    if (foundryStatusFor(item, foundryIndex) !== "claimable") return sum;
+    return sum + (item.masteryXpRemaining ?? 0);
+  }, 0);
+  $: foundryNote = foundryMasteryNote(
+    $tr,
+    displayMasteryData?.stats.profileMastery?.rank,
+    displayMasteryData?.stats.profileMastery?.totalXp,
+    readyFoundryXp,
+    $locale,
+  );
   $: completion = $masteryData?.stats?.completion ?? null;
   $: starChartRows = (
     completion
@@ -602,12 +553,6 @@
     return item.uniqueName || item.internalName || "";
   }
 
-  function formatPercent(n: number, total: number): string {
-    return total > 0 ? ((n / total) * 100).toFixed(1) : "0.0";
-  }
-  const RING_R = 52;
-  const RING_C = 2 * Math.PI * RING_R;
-
   $: categoryTabs = (() => {
     const tabs = categories.map((cat) => ({ key: cat, label: cat }));
     const setsTab = { key: INCOMPLETE_SETS_TAB, label: $tr("mastery.incompleteSets") };
@@ -678,56 +623,15 @@
     <AdversaryTracker />
   {:else if displayMasteryData}
     {@const stats = displayMasteryData.stats}
-    {@const masteredPct = formatPercent(stats.mastered, stats.total)}
 
     <LayoutGrid view="mastery" gapClass="gap-0" let:sectionId>
       {#if sectionId === "mastery.summary"}
         <div class="grid gap-3 mb-3.5">
-          <div class="flex items-center gap-3.5" data-mastery-summary>
-            <div class="shrink-0">
-              <svg class="h-[120px] w-[120px]" viewBox="0 0 120 120">
-                <circle
-                  cx="60"
-                  cy="60"
-                  r={RING_R}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.06)"
-                  stroke-width="8"
-                />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r={RING_R}
-                  fill="none"
-                  stroke="var(--accent-blue)"
-                  stroke-width="8"
-                  stroke-dasharray={RING_C}
-                  stroke-dashoffset={RING_C * (1 - stats.mastered / Math.max(stats.total, 1))}
-                  stroke-linecap="round"
-                  transform="rotate(-90 60 60)"
-                />
-                <text
-                  x="60"
-                  y="55"
-                  text-anchor="middle"
-                  fill="var(--text-primary)"
-                  font-size="22"
-                  font-weight="700"
-                  font-family="Rajdhani">{masteredPct}%</text
-                >
-                <text
-                  class="ring-caption"
-                  x="60"
-                  y="72"
-                  text-anchor="middle"
-                  fill="var(--text-muted)"
-                  font-size="10"
-                  font-family="Barlow">{$tr("common.mastered")}</text
-                >
-              </svg>
-            </div>
-            <SummaryStrip items={masterySummaryItems} variant="mastery" />
-          </div>
+          <MasteryBanner
+            {stats}
+            roadmap={viewTab === "roadmap" ? masteryRoadmap : null}
+            foundryNote={viewTab === "roadmap" ? null : foundryNote}
+          />
 
           {#if viewTab === "collection"}
             <CollapsibleSection
@@ -848,7 +752,6 @@
         {#if viewTab === "roadmap"}
           <MasteryRoadmap
             roadmap={masteryRoadmap}
-            totalXp={stats.profileMastery?.totalXp ?? null}
             currentRank={stats.profileMastery?.rank ?? null}
             onOpen={(item) => activeItem.set(item)}
           />
@@ -1165,10 +1068,6 @@
 </section>
 
 <style>
-  .ring-caption {
-    text-transform: uppercase;
-  }
-
   .comp-dot.owned {
     background: color-mix(in oklab, var(--success) 65%, transparent);
     border-color: color-mix(in oklab, var(--success) 60%, transparent);

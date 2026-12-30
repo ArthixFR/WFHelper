@@ -113,3 +113,86 @@ test("the roadmap marks the mastery rank, Market blueprints and dojo research", 
     await closeElectronTestHarness(harness);
   }
 });
+
+const EASY_XP = 51_000;
+
+const bannerMastery = {
+  items: Array.from({ length: 17 }, (_, index) =>
+    masterable({
+      name: `Weapon ${index}`,
+      internalName: `/Weapon${index}`,
+      currentlyOwned: true,
+      masteryXpRemaining: EASY_XP / 17,
+    }),
+  ),
+  stats: {
+    total: 663,
+    mastered: 412,
+    inProgress: 37,
+    missing: 214,
+    byCategory: { Primary: { total: 663, mastered: 412, inProgress: 37, missing: 214 } },
+    profileMastery: { rank: 16, totalXp: 698_400 },
+  },
+};
+
+test("the mastery banner projects the checked categories on the rank bar", async () => {
+  test.setTimeout(180_000);
+  let harness: ElectronTestHarness | undefined;
+  try {
+    harness = await launchElectronTestHarness("wfh-mastery-banner-");
+    const { app, page } = harness;
+    await evaluateInMain(
+      app,
+      ({ ipcMain }, payload) => {
+        ipcMain.removeHandler(payload.channel);
+        ipcMain.handle(payload.channel, () => payload.data);
+      },
+      { channel: DB_GET_MASTERY, data: bannerMastery },
+    );
+    await page.reload();
+    await setLayoutViewport(page, 1440, 900);
+    await openView(page, "mastery");
+    const banner = page.locator("[data-mastery-summary]");
+    await page.locator('[data-tour-tab="collection"]').first().click();
+    await expect(banner.locator("[data-mastery-rank]")).toContainText("MR 16", { timeout: 30_000 });
+
+    // The collection shows the account as it stands.
+    await expect(banner.locator("[data-mastery-segment]")).toHaveCount(1);
+    await expect(banner.locator("[data-mastery-category]")).toHaveCount(0);
+    await expect(banner).toContainText(/MR 17 in 24[.,\s]?100 XP/);
+    await page.screenshot({ path: test.info().outputPath("banner-collection.png") });
+
+    await page.locator('[data-tour-tab="roadmap"]').first().click();
+    const boxes = banner.locator("[data-mastery-category] input");
+    await expect(boxes).toHaveCount(3);
+    await expect(boxes.nth(0)).toBeChecked();
+    await expect(boxes.nth(1)).not.toBeChecked();
+    await expect(boxes.nth(2)).not.toBeChecked();
+    await expect(banner.locator('[data-mastery-reached="17"]')).toBeVisible();
+    const mark = banner.locator('[data-mastery-mark="17"]');
+    await expect(mark).toHaveAttribute("data-mark-source", "easy");
+    await expect(banner).toContainText(/MR 18 in 60[.,\s]?600 XP/);
+    expect((await banner.boundingBox())?.height ?? 0).toBeLessThan(170);
+    await page.screenshot({ path: test.info().outputPath("banner-roadmap.png") });
+
+    // Unchecking removes the projection without moving the checkbox away.
+    const before = await boxes.nth(0).boundingBox();
+    await boxes.nth(0).uncheck();
+    await expect(mark).toHaveCount(0);
+    await expect(banner.locator("[data-mastery-segment]")).toHaveCount(1);
+    expect((await boxes.nth(0).boundingBox())?.y).toBeCloseTo(before?.y ?? -1, 0);
+
+    await page.reload();
+    await openView(page, "mastery");
+    await expect(boxes.nth(0)).not.toBeChecked({ timeout: 30_000 });
+    await boxes.nth(0).check();
+    await expect(mark).toBeVisible();
+
+    await setLayoutViewport(page, 900, 900);
+    const overflow = await banner.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: test.info().outputPath("banner-roadmap-900.png") });
+  } finally {
+    await closeElectronTestHarness(harness);
+  }
+});
