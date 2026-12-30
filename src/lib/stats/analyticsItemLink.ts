@@ -1,5 +1,5 @@
 import { makeItemRefResolver } from "./tradeAnalytics.js";
-import { relicGroupForDisplayName } from "../relic/relicInventory.js";
+import { relicGroupForDisplayName, relicItemLabel } from "../relic/relicInventory.js";
 import type { RelicDatabase } from "../../types/relics.js";
 import type { ItemDbLookup, WfmItemsLookup } from "../../types/ipc.js";
 
@@ -35,11 +35,10 @@ export function createAnalyticsItemLabeler(
   itemDb: ItemDbLookup,
   relicDb: RelicDatabase | null,
   resolve: AnalyticsItemLink["resolve"],
-  relicSuffix: string,
 ): AnalyticsItemLink["label"] {
   return (key, name) => {
     const relic = relicGroupForDisplayName(relicDb, name);
-    if (relic) return `${relic.name} ${relicSuffix}`;
+    if (relic) return relicItemLabel(relic);
     const uniqueName = resolve(key, name);
     const entry = uniqueName ? itemDb[uniqueName] : undefined;
     if (!entry?.name || !entry.displayName) return name;

@@ -9,7 +9,12 @@ import {
   setSelectionAlert,
 } from "../../../src/stores/inventorySelection.js";
 import { itemDb, parsedItems } from "../../../src/stores/data.js";
-import { initStartup, refreshItemDatabase } from "../../../src/lib/startupLoader.js";
+import { relicDb } from "../../../src/stores/relics.js";
+import {
+  initStartup,
+  refreshItemDatabase,
+  refreshRelicDatabase,
+} from "../../../src/lib/startupLoader.js";
 import type { ParsedItem } from "../../../src/types/inventory.js";
 
 const ipc = vi.hoisted(() => ({
@@ -284,6 +289,24 @@ describe("item database pulls", () => {
     await refresh;
     expect(itemDbCalls()).toBe(2);
     expect(Object.keys(get(itemDb))).toEqual(["/Lotus/Test/Retry"]);
+  });
+});
+
+describe("relic database refresh", () => {
+  const relicDbCalls = () => ipc.calls.filter((channel) => channel === "getRelicDatabase").length;
+
+  afterEach(() => {
+    relicDb.set(null);
+  });
+
+  it("leaves the first pull to startup, and pulls again once one is loaded", async () => {
+    ipc.calls.length = 0;
+    await refreshRelicDatabase();
+    expect(relicDbCalls()).toBe(0);
+
+    relicDb.set({ groups: {}, byUniqueName: {} });
+    await refreshRelicDatabase();
+    expect(relicDbCalls()).toBe(1);
   });
 });
 

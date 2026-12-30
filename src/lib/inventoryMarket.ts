@@ -3,7 +3,7 @@ import type { SharedFiltersState } from "../types/filters.js";
 import type { ParsedItem, InventoryGroup, PartType } from "../types/inventory.js";
 import type { WfmItemsLookup } from "../types/ipc.js";
 import type { WfmOrdersResult } from "../types/market.js";
-import type { RelicDatabase } from "../types/relics.js";
+import type { RelicDatabase, RelicQuality } from "../types/relics.js";
 import { getCachedPriceState } from "./wfm/priceCache.js";
 import { getCachedWfmItemMeta, resolveSnapshotSetSlug } from "./wfm/wfmItemMeta.js";
 import { getCachedRankOrderSummary } from "../stores/hydration/hydrationCacheHelpers.js";
@@ -351,6 +351,8 @@ export function buildBaseInventoryItems(
   orderedSlugs: OrderRankLookup,
   relicDb?: RelicDatabase | null,
   orderedSubtypes?: OrderSubtypeLookup,
+  /** Refinement words for the localized label; `name` keeps the English ones. */
+  refinementLabels?: Readonly<Record<RelicQuality, string>>,
 ): InventoryBaseItem[] {
   // DE exports cannot distinguish sellable sets such as Shedu from junk such as
   // Seer. Prefer the complete snapshot index; legacy snapshots fall back here.
@@ -395,9 +397,14 @@ export function buildBaseInventoryItems(
       const fallbackRelicSlug = group === "relics" ? toMarketSlug(displayName) : null;
       // WFM knows one relic item per group; the refinement is the order subtype.
       const relicQuality = relicLookupInfo?.quality ?? null;
-      const visibleName = relicQuality
-        ? `${displayName} (${relicQuality.charAt(0).toUpperCase()}${relicQuality.slice(1)})`
-        : displayName;
+      const englishRefinement = relicQuality
+        ? `${relicQuality.charAt(0).toUpperCase()}${relicQuality.slice(1)}`
+        : null;
+      const visibleName = englishRefinement ? `${displayName} (${englishRefinement})` : displayName;
+      const localizedRelicName =
+        relicQuality && item.displayName
+          ? `${item.displayName} (${refinementLabels?.[relicQuality] ?? englishRefinement})`
+          : null;
       const excludedRankedItem =
         isRankedGroup(group) &&
         isExcludedRankedMarketItem(
@@ -473,6 +480,7 @@ export function buildBaseInventoryItems(
       const mapped: InventoryBaseItem = {
         ...item,
         name: visibleName,
+        ...(localizedRelicName ? { displayName: localizedRelicName } : {}),
         internalName:
           typeof item.inventoryKey === "string" && item.inventoryKey.trim().length > 0
             ? item.inventoryKey

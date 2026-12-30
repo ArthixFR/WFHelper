@@ -521,6 +521,12 @@
       .filter((key) => !hiddenSetCategories.includes(key)),
   );
   $: showEverythingResources = filter === "everything" && enabledEverythingSources.has("resources");
+  $: refinementLabels = {
+    intact: $tr("relics.quality.intact"),
+    exceptional: $tr("relics.quality.exceptional"),
+    flawless: $tr("relics.quality.flawless"),
+    radiant: $tr("relics.quality.radiant"),
+  };
   $: tabBaseItems = limitToEnabledSources(
     [
       ...buildBaseInventoryItems(
@@ -531,6 +537,7 @@
         orderedSlugs,
         $relicDb,
         orderedSubtypes,
+        refinementLabels,
       ),
       ...incompleteSetBaseItems,
     ],

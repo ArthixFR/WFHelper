@@ -127,29 +127,14 @@ function localizeItemBase(name: string): string | null {
   return null;
 }
 
-const RELIC_NAME = /^(Lith|Meso|Neo|Axi|Requiem|Vanguard)\s+(\S+)\s+Relic$/i;
-const RELIC_NAME_KEY = "/Lotus/Language/Relics/VoidProjectionName";
-
-// Relics carry no name of their own in DE's tables, only the era and the
-// category that DE's "|ERA| |CATEGORY| Relic" pattern puts in place.
-function localizeRelicName(name: string): string | null {
-  const match = RELIC_NAME.exec(name);
-  const pattern = activeTable()?.dict[RELIC_NAME_KEY];
-  if (!match || !pattern || !pattern.includes("|ERA|")) return null;
-  const [, era, category] = match;
-  return pattern
-    .replace("|ERA|", localizePhrase(era) ?? era)
-    .replace("|CATEGORY|", category)
-    .trim();
-}
-
 /** Game-language item name for a drop row, keeping a "10X" count in front. */
 export function localizeDropItem(name: string): string | null {
   const active = activeTable();
   if (!name || !active) return null;
   const base = stripQuantityPrefix(name);
   const prefix = name.slice(0, name.length - base.length);
-  let localized = localizeRelicName(base) ?? localizeItemBase(base) ?? localizeSegments(base);
+  let localized =
+    itemDatabase.localizedRelicName(base) ?? localizeItemBase(base) ?? localizeSegments(base);
   if (localized && isAllCaps(localized) && !isAllCaps(base)) {
     localized = sentenceCase(localized, active.locale);
   }

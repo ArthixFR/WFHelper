@@ -40,6 +40,7 @@ import {
   INVENTORY_STATUS_UPDATED,
   DB_GET_RELIC_DATABASE,
   DB_GET_RELIC_DATA_INFO,
+  RELIC_DB_UPDATED,
   ICON_SOURCE_GET,
   NATAHGASA_WARES_GET,
   DROP_SEARCH,
@@ -94,13 +95,14 @@ function register(): void {
     itemDb.getRendererLookup(),
   );
 
-  // Names are localized on the way out of the database, so a language change only
-  // has to make the renderer re-pull; nothing in the database itself is rebuilt.
+  // Item names are localized on the way out of the database and the relic database
+  // rebuilds itself, so a language change only has to make the windows re-pull both.
   onAuthorized(GAME_LOCALE_UPDATED, assertMainRendererSender, (_event, rawLocale: unknown) => {
     const locale = setGameLocale(rawLocale);
     if (!locale) return;
     log.info(`[GameLocale] locale=${locale}`);
-    ctx.mainWindow?.webContents.send(ITEM_DB_UPDATED);
+    broadcastToRenderers(ITEM_DB_UPDATED);
+    broadcastToRenderers(RELIC_DB_UPDATED);
   });
 
   handleAuthorized(DB_GET_SYNDICATE_NAMES, assertMainRendererSender, () => getSyndicateNames());

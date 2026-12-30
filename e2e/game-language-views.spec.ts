@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import {
   closeElectronTestHarness,
   launchElectronTestHarness,
+  openView,
   type ElectronTestHarness,
 } from "./electronTestHarness";
 
@@ -77,6 +78,59 @@ test("every inventory panel reads its names in the game language", async () => {
     await expect(page.getByText("아크리드", { exact: false }).first()).toBeVisible({
       timeout: 30_000,
     });
+  } finally {
+    await closeElectronTestHarness(harness);
+  }
+});
+
+const LITH_A1_INTACT = "/Lotus/Types/Game/Projections/T1VoidProjectionGBronze";
+const LITH_A1_RADIANT = "/Lotus/Types/Game/Projections/T1VoidProjectionGPlatinum";
+
+// Main builds its relic database before the renderer has sent the game language, so
+// only a real start shows whether the relics and their rewards still follow it.
+test("relics and their rewards read in the game language from the start", async () => {
+  test.setTimeout(240_000);
+  let harness: ElectronTestHarness | undefined;
+  try {
+    harness = await launchElectronTestHarness("wfh-gamelang-relics-", {
+      storage: { "app-language": "fr" },
+      inventory: {
+        Suits: [],
+        LevelKeys: [
+          { ItemType: LITH_A1_INTACT, ItemCount: 3 },
+          { ItemType: LITH_A1_RADIANT, ItemCount: 2 },
+        ],
+      },
+    });
+    const { page } = harness;
+
+    await openView(page, "inventory");
+    await page.locator('[data-tour="inventory-tabs"] [data-tour-tab="relics"]').click();
+    const cards = page.locator(".item-name");
+    await expect(cards.filter({ hasText: "Relique Lith A1 (Éclatante)" })).toHaveCount(1, {
+      timeout: 30_000,
+    });
+    await expect(cards.filter({ hasText: "Relique Lith A1 (Intacte)" })).toHaveCount(1);
+    await page.screenshot({ path: test.info().outputPath("relic-inventory.png") });
+
+    await openView(page, "relics");
+    await page.locator(".relic-compact-head").first().click();
+    const rewards = page.locator(".relic-rewards-list");
+    await expect(rewards).toContainText("Vasto Prime - Culasse", { timeout: 30_000 });
+    await expect(rewards).not.toContainText("Blueprint");
+    await rewards.locator("button", { hasText: "Vasto Prime - Culasse" }).click();
+    const panel = page.locator(".relic-reward-item-panel");
+    await expect(panel.locator(".detail-acquisition")).toContainText("Relique Lith A1");
+    await page.screenshot({ path: test.info().outputPath("relic-detail.png") });
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+
+    await selectGameLanguage(page, "de");
+    await openView(page, "relics");
+    await page.locator(".relic-compact-head").first().click();
+    await expect(rewards).toContainText("Vasto Prime: Gehäuse", { timeout: 30_000 });
+    await rewards.locator("button").first().click();
+    await expect(panel.locator(".detail-acquisition")).toContainText("Lith-Relikt: A1");
   } finally {
     await closeElectronTestHarness(harness);
   }

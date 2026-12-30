@@ -22,6 +22,8 @@ export interface RelicQualityData {
 export interface RelicGroup {
   key: string;
   name: string;
+  /** "Relique Lith V12": the whole item name, only when the game language moves it. */
+  displayName?: string;
   tier: string;
   code: string;
   vaulted?: boolean;

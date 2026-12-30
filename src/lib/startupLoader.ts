@@ -63,9 +63,12 @@ export async function refreshItemDatabase(): Promise<void> {
   await pullItemDatabase();
 }
 
-/** For relic-db-updated: main rebuilt its relic database after the relic data
- *  source changed, to newer data or back to the bundled relics. */
+/** For relic-db-updated: main rebuilt its relic database after the relic data source
+ *  changed, to newer data or back to the bundled relics, or for another game language.
+ *  With nothing loaded yet the first pull gets that database anyway, and the language
+ *  arrives at startup, where a pull here would start the price warmup early. */
 export async function refreshRelicDatabase(): Promise<void> {
+  if (!get(relicDb)) return;
   const db = await invoke("getRelicDatabase");
   relicDb.set(db);
   if (!db) return;

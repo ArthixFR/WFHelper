@@ -48,14 +48,16 @@
     relicGroupMatchesSearch,
   } from "../lib/relic.js";
   import { invoke, send } from "../lib/ipc.js";
-  import { tr, type MessageKey } from "../lib/i18n.js";
+  import { tr, type MessageKey, type Translator } from "../lib/i18n.js";
   import HeaderTabs from "../components/HeaderTabs.svelte";
   import EditLayoutBar from "../components/layout/EditLayoutBar.svelte";
   import LayoutGrid from "../components/layout/LayoutGrid.svelte";
   import RelicCompactCard from "../components/relics/RelicCompactCard.svelte";
   import SearchBox from "../components/SearchBox.svelte";
   import SortControl from "../components/SortControl.svelte";
+  import { dropRarityLabel } from "../lib/dropDisplay.js";
   import { defaultSortDirection } from "../lib/filters.js";
+  import { itemLabel } from "../lib/itemLabel.js";
   import { foundryBuildProducts } from "../lib/inventory/foundryResources.js";
   import { buildMasteryLookup } from "../lib/masteryLookup.js";
   import { isRewardNeeded, type RewardNeedContext } from "../lib/relic/rewardNeed.js";
@@ -554,13 +556,11 @@
     return reward.imageUrl || null;
   }
 
-  function makeRewardTooltip(
-    t: (key: MessageKey, params?: Record<string, string | number>) => string,
-  ): (reward: RelicReward) => string {
+  function makeRewardTooltip(t: Translator): (reward: RelicReward) => string {
     return (reward) =>
       t("relics.rewardTooltip", {
-        name: reward.name,
-        rarity: reward.rarity || t("common.unknown"),
+        name: itemLabel(reward),
+        rarity: reward.rarity ? dropRarityLabel(reward.rarity, t) : t("common.unknown"),
         chance: reward.chance,
       });
   }

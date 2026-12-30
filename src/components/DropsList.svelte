@@ -6,7 +6,11 @@
   import { activeComponent, openRelicDetailed } from "../stores/modals.js";
   import { dropRarityColour, dropRarityLabel } from "../lib/dropDisplay.js";
   import { fissureTierClass, RELIC_ICON_PATHS, RELIC_QUALITY_SHORT_KEY } from "../lib/relic.js";
-  import { ownedRelicQualities, relicGroupForDisplayName } from "../lib/relic/relicInventory.js";
+  import {
+    ownedRelicQualities,
+    relicGroupForDisplayName,
+    relicItemLabel,
+  } from "../lib/relic/relicInventory.js";
   import { sortRelicRewards } from "../../config/shared/relicRewardOrder.js";
   import { ownedRelicDropsFirst } from "../lib/resolveDrops.js";
   import { buildWikiUrl } from "../lib/wikiUrl.js";
@@ -47,7 +51,7 @@
       const rg = relicGroupForDisplayName(db, d.location);
       if (rg && !seenRelicKeys.has(rg.key)) {
         seenRelicKeys.add(rg.key);
-        // Bare group name: the suffix is appended (translated) at render time,
+        // Bare English name: the label is resolved from the group at render time,
         // and relicGroupForDisplayName only strips the English "Relic".
         out.push({ ...d, location: rg.name });
       }
@@ -135,7 +139,7 @@
             on:keydown={(e) => handleKeydown(e, rg.key)}
           >
             <span class="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span class="text-text-primary">{rg.name} {$tr("drops.relicSuffix")}</span>
+              <span class="text-text-primary">{relicItemLabel(rg)}</span>
               <span
                 class="vault-badge vault-badge--inline"
                 class:vault-badge--open={!rg.vaulted}

@@ -31,6 +31,7 @@ const obtainable = vi.hoisted(() => new Set<string>());
 vi.mock("../../services/itemDatabase", () => ({
   isObtainableRelicReward: (name: string) => obtainable.has(name),
   localizedNameFields: () => ({}),
+  localizedRelicName: () => null,
   lookupItem: () => null,
   lookupItemByNameOrSlug: () => null,
   toIconMirrorUrl: (url: string) => url,

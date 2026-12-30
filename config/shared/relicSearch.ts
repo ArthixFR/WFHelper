@@ -2,6 +2,7 @@ import { RELIC_QUALITY_MODES, type RelicQuality } from "./relicPlannerView";
 
 interface RelicSearchReward {
   name?: string | null;
+  displayName?: string | null;
   uniqueName?: string | null;
   urlName?: string | null;
 }
@@ -13,6 +14,7 @@ interface RelicSearchQuality<R extends RelicSearchReward = RelicSearchReward> {
 
 interface RelicSearchGroup<R extends RelicSearchReward = RelicSearchReward> {
   name?: string | null;
+  displayName?: string | null;
   tier?: string | null;
   code?: string | null;
   qualities?: Readonly<Partial<Record<string, RelicSearchQuality<R> | undefined>>>;
@@ -70,12 +72,14 @@ function collectRelicSearchTerms(group: RelicSearchGroup): string[] {
   };
 
   addTerm(group.name);
+  addTerm(group.displayName);
   addTerm(`${group.tier ?? ""} ${group.code ?? ""}`);
 
   for (const qualityData of Object.values(group.qualities || {})) {
     if (!qualityData) continue;
     for (const reward of qualityData.rewards || []) {
       addTerm(reward.name);
+      addTerm(reward.displayName);
       if (reward.urlName) {
         addTerm(reward.urlName.replace(/_/g, " "));
       }

@@ -4,11 +4,13 @@ import { normalizeErrorMessage } from "../config/shared/errors";
 import { normalizeDucats } from "../config/shared/numeric";
 import { normalizeWfmSlug } from "../config/shared/wfm";
 import type { RelicDataInfo } from "../config/shared/relicDataInfo";
+import { onGameLocaleChange } from "./gameLocale";
 import { relicRewardRarity } from "./relicRarity";
 import { isWfcdRelicVaulted } from "./wfcdRelicVaulting";
 import {
   isObtainableRelicReward,
   localizedNameFields,
+  localizedRelicName,
   lookupItem,
   lookupItemByNameOrSlug,
   toIconMirrorUrl,
@@ -24,6 +26,7 @@ const TIERS = new Set(["Lith", "Meso", "Neo", "Axi", "Requiem", "Vanguard"]);
 
 interface RelicReward {
   name: string;
+  displayName?: string;
   uniqueName: string | null;
   imageUrl: string | null;
   rarity: string;
@@ -41,6 +44,8 @@ interface RelicQuality {
 interface RelicGroup {
   key: string;
   name: string;
+  /** "Relique Lith V12": the whole item name, only when the game language moves it. */
+  displayName?: string;
   tier: string;
   code: string;
   vaulted: boolean;
@@ -78,6 +83,12 @@ interface DownloadedRelics {
 
 let _db: RelicDatabase | null = null;
 let _downloaded: DownloadedRelics | null = null;
+
+// The groups and rewards carry their game-language names, and startup reads this
+// database before the renderer has said which language that is.
+onGameLocaleChange(() => {
+  _db = null;
+});
 
 /** Rebuilds from these rows on the next read instead of the bundled package; null goes back to it. */
 export function setDownloadedRelics(data: DownloadedRelics | null): void {
@@ -186,9 +197,12 @@ function buildRelicDatabase(): RelicDatabase {
     const code = parts.slice(1, -1).join(" ");
 
     if (!groupsMap.has(baseName)) {
+      const itemName = `${baseName} Relic`;
+      const displayName = localizedRelicName(itemName);
       groupsMap.set(baseName, {
         key: baseName,
         name: baseName,
+        ...(displayName && displayName !== itemName ? { displayName } : {}),
         tier,
         code,
         vaulted: isRelicVaulted(relic),

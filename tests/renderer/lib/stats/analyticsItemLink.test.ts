@@ -125,7 +125,6 @@ describe("analytics item labels", () => {
     db,
     relicDb,
     createAnalyticsItemResolver(db, wfm, relicDb),
-    "Relique",
   );
 
   it("shows the game-language name and leaves the rest as it is", () => {
@@ -141,6 +140,15 @@ describe("analytics item labels", () => {
   });
 
   it("names a relic without its refinement", () => {
-    expect(label("lith_m7_relic", "Lith M7 Relic")).toBe("Lith M7 Relique");
+    expect(label("lith_m7_relic", "Lith M7 Relic")).toBe("Lith M7 Relic");
+  });
+
+  it("names a relic the way the game language orders it", () => {
+    const group = { ...relicDb.groups["Lith M7"], displayName: "Relique Lith M7" };
+    const french: RelicDatabase = { ...relicDb, groups: { "Lith M7": group } };
+    const resolve = createAnalyticsItemResolver(db, wfm, french);
+    expect(createAnalyticsItemLabeler(db, french, resolve)("lith_m7_relic", "Lith M7 Relic")).toBe(
+      "Relique Lith M7",
+    );
   });
 });

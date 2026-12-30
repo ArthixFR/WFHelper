@@ -27,6 +27,12 @@ export function relicGroupForUniqueName(
   return ref ? (relicDb?.groups[ref.groupKey] ?? null) : null;
 }
 
+/** The relic by its whole item name: "Lith V12 Relic", or "Relique Lith V12" with the
+ *  game in French. `name` alone is the bare "Lith V12". */
+export function relicItemLabel(group: RelicGroup): string {
+  return group.displayName ?? `${group.name} Relic`;
+}
+
 /** A drop-table label ("Lith A1 Relic", "Lith A1 Relic (Radiant)") without the
  *  suffix and any parenthetical refinement. */
 export function relicNameFromLabel(displayName: string): string {

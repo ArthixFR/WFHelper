@@ -565,7 +565,7 @@
     const resolve = createAnalyticsItemResolver(db, $wfmItems, relics);
     return {
       resolve,
-      label: createAnalyticsItemLabeler(db, relics, resolve, $tr("drops.relicSuffix")),
+      label: createAnalyticsItemLabeler(db, relics, resolve),
       open: (uniqueName: string): void => {
         // The suffixed name is in the item db too, so relics come first.
         const group = relicGroupForUniqueName(relics, uniqueName);

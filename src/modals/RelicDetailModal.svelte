@@ -1,6 +1,7 @@
 <script lang="ts">
   import { showMasteredBadges, showOwnedParentBadges } from "../stores/preferences.js";
   import { itemLabel } from "../lib/itemLabel.js";
+  import { dropRarityLabel } from "../lib/dropDisplay.js";
   import { activeRelic, openRelicSimple } from "../stores/modals.js";
   import { itemDb, componentOwnership, foundryData } from "../stores/data.js";
   import { masteryData } from "../stores/mastery.js";
@@ -353,7 +354,7 @@
               class="relic-reward-rarity inline-flex items-center justify-center w-5 h-5 rounded-full text-xs font-bold {rarityClass(
                 reward.rarity,
               )}"
-              title={reward.rarity}>{reward.rarity?.charAt(0) || "?"}</span
+              title={dropRarityLabel(reward.rarity, $tr)}>{reward.rarity?.charAt(0) || "?"}</span
             >
             <span class="flex min-w-0 items-center gap-1.5">
               <span

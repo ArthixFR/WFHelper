@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { setGameLocale } from "../../services/gameLocale";
 import * as itemDb from "../../services/itemDatabase";
+import { getRelicDatabase } from "../../services/relicService";
 
 const SERRATION = "/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod";
 const VITALITY = "/Lotus/Upgrades/Mods/Warframe/AvatarHealthMaxMod";
@@ -82,12 +83,49 @@ describe("item database game language", () => {
     expect(blueprint.name).toBe("Aeolak Barrel Blueprint");
   });
 
-  it("omits displayName for names a dictionary key never covered", () => {
-    setGameLocale("de");
-    const lookup = itemDb.getRendererLookup();
-    const relic = Object.entries(lookup).find(([key]) => /\/Types\/Keys\/.*Relic/i.test(key));
+  // Relics carry no name either, only an era and a code DE's pattern puts in place.
+  it.each([
+    ["fr", "Relique Lith A1"],
+    ["de", "Lith-Relikt: A1"],
+    ["zh", "古纪 A1 遗物"],
+  ])("localizes relic names through DE's own pattern (%s)", (locale, expected) => {
+    setGameLocale(locale);
+    const relic = Object.values(itemDb.getRendererLookup()).find(
+      (entry) => entry.name === "Lith A1 Relic",
+    );
 
-    // Relic names are composed from English words, so they stay English on purpose.
-    if (relic) expect(relic[1].displayName).toBeUndefined();
+    expect(relic?.displayName).toBe(expected);
+  });
+
+  it("localizes the era where the client does", () => {
+    setGameLocale("fr");
+    expect(itemDb.localizedRelicName("Vanguard C1 Relic")).toBe("Relique Avant-Garde C1");
+    expect(itemDb.localizedRelicName("Requiem Eterna Relic")).toBe("Relique Requiem Eterna");
+  });
+
+  it("knows a relic @wfcd names by its refinement, and nothing that is no relic", () => {
+    setGameLocale("fr");
+    expect(itemDb.localizedRelicName("Lith V12 Intact")).toBe("Relique Lith V12");
+    expect(itemDb.localizedRelicName("Lith V12 Radiant")).toBe("Relique Lith V12");
+    expect(itemDb.localizedRelicName("Void Relic")).toBeNull();
+    expect(itemDb.localizedRelicName("Axi Relic")).toBeNull();
+  });
+
+  // Main reads the relic database before the renderer has sent the game language.
+  it("renames relics and their rewards when the language arrives after the first read", () => {
+    setGameLocale("en");
+    const english = getRelicDatabase().groups["Lith A1"];
+    expect(english.displayName).toBeUndefined();
+    const reward = english.qualities.intact.rewards.find((r) => r.name.endsWith(" Blueprint"));
+    expect(reward?.displayName).toBeUndefined();
+
+    setGameLocale("fr");
+    const french = getRelicDatabase().groups["Lith A1"];
+    expect(french).toMatchObject({ name: "Lith A1", displayName: "Relique Lith A1" });
+    const localized = french.qualities.intact.rewards.find((r) => r.name === reward?.name);
+    expect(localized?.displayName).toMatch(/\(Schéma\)$/);
+
+    setGameLocale("en");
+    expect(getRelicDatabase().groups["Lith A1"].displayName).toBeUndefined();
   });
 });

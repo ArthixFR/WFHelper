@@ -56,6 +56,15 @@ describe("relicGroupMatchesSearch", () => {
     expect(relicGroupMatchesSearch(makeGroup(), "Braton Prime")).toBe(true);
   });
 
+  it("matches the game-language relic and reward names next to the English ones", () => {
+    const group = makeGroup({ displayName: "Relique Neo Z9" });
+    group.qualities.intact!.rewards[0].displayName = "Braton Prime - Canon";
+    expect(relicGroupMatchesSearch(group, "Relique Neo Z9")).toBe(true);
+    expect(relicGroupMatchesSearch(group, "canon")).toBe(true);
+    expect(relicGroupMatchesSearch(group, "Braton Prime Barrel")).toBe(true);
+    expect(relicGroupMatchesSearch(group, "Relique Neo Z8")).toBe(false);
+  });
+
   it("matches by reward urlName", () => {
     expect(relicGroupMatchesSearch(makeGroup(), "saryn prime neuroptics")).toBe(true);
   });

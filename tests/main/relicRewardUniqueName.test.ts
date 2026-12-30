@@ -8,6 +8,7 @@ const FIXTURE_PREFIX = "/Fixture/";
 vi.mock("../../services/itemDatabase", () => ({
   isObtainableRelicReward: () => false,
   localizedNameFields: () => ({}),
+  localizedRelicName: () => null,
   lookupItem: () => null,
   lookupItemByNameOrSlug: (name: string | null, slug: string | null) => {
     if (name === "Scindo Prime Blade") return { uniqueName: SCINDO_BLADE, item: {} };

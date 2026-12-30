@@ -1219,14 +1219,34 @@ function toRendererDrop(d: DropEntry): DropEntry {
 const BLUEPRINT_PATTERN_KEY = "/Lotus/Language/Items/BlueprintAndItem";
 const BLUEPRINT_PATTERN_EN = "|ITEM| Blueprint";
 
-// Recipes carry no name of their own; theirs is composed from the item they build,
-// using DE's word-order pattern (Spanish/Russian lead with it, Japanese does not).
+const RELIC_PATTERN_KEY = "/Lotus/Language/Relics/VoidProjectionName";
+const RELIC_PATTERN_EN = "|ERA| |CATEGORY| Relic";
+// @wfcd/items lists a relic DE's bundled export lacks as "Lith V12 Intact".
+const RELIC_NAME =
+  /^(Lith|Meso|Neo|Axi|Requiem|Vanguard) (\S+) (?:Relic|Intact|Exceptional|Flawless|Radiant)$/i;
+
+/** "Lith V12 Relic" in the active game language, in DE's own word order ("Relique
+ *  Lith V12"), or null when the name is no relic's. */
+export function localizedRelicName(english: string): string | null {
+  const match = RELIC_NAME.exec(english);
+  if (!match) return null;
+  const [, era, code] = match;
+  return localizeName(RELIC_PATTERN_KEY, RELIC_PATTERN_EN)
+    .replace("|ERA|", localizeName(`/Lotus/Language/Relics/Era_${era.toUpperCase()}`, era))
+    .replace("|CATEGORY|", code);
+}
+
+// Recipes and relics carry no name of their own; theirs is composed from the item they
+// build or the relic's era and code, using DE's word-order pattern (Spanish/Russian
+// lead with it, Japanese does not).
 function localizeItemName(
   uniqueName: string,
   nameKey: string | null | undefined,
   english: string,
 ): string {
   if (nameKey) return localizeName(nameKey, english);
+  const relic = localizedRelicName(english);
+  if (relic) return relic;
   const result = itemsByUniqueName[resultTypeByBlueprint[uniqueName]];
   if (!result) return english;
   // A part DE's tables do not name yet can already carry the word in English.

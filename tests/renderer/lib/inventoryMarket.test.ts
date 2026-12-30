@@ -749,6 +749,52 @@ describe("inventoryMarket view mapping", () => {
     expect(mapped.map((row) => row.orderPlaced)).toEqual([false, true]);
   });
 
+  it("adds the translated refinement to a localized relic and keeps the English join name", () => {
+    const uniqueName = "/Lotus/Types/Game/Projections/T4VoidProjectionEPlatinum";
+    const relicDb: RelicDatabase = {
+      groups: {
+        "Axi A1": {
+          key: "Axi A1",
+          name: "Axi A1",
+          tier: "Axi",
+          code: "A1",
+          imageUrl: null,
+          qualities: {},
+        },
+      },
+      byUniqueName: { [uniqueName]: { groupKey: "Axi A1", quality: "radiant" } },
+    };
+    const relic = makeBaseItem({
+      name: "Axi A1 Relic",
+      displayName: "Relique Axi A1",
+      internalName: uniqueName,
+      category: "relics",
+      categoryLabel: "Relic",
+      inventoryGroup: "relics",
+      maxRank: 0,
+      rank: 0,
+    });
+    const labels = {
+      intact: "Intacte",
+      exceptional: "Exceptionnelle",
+      flawless: "Impeccable",
+      radiant: "Éclatante",
+    };
+    const [mapped] = buildBaseInventoryItems(
+      [relic],
+      "relics",
+      {},
+      {},
+      {},
+      relicDb,
+      undefined,
+      labels,
+    );
+    expect(mapped.name).toBe("Axi A1 Relic (Radiant)");
+    expect(mapped.displayName).toBe("Relique Axi A1 (Éclatante)");
+    expect(mapped.marketSlug).toBe("axi_a1_relic");
+  });
+
   it("sanitizes non-finite metric numbers to avoid NaN display values", () => {
     const item = makeBaseItem({
       inventoryGroup: "all_parts",

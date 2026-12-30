@@ -34,10 +34,19 @@ const SOURCES = [
 
 const LANGUAGE_PREFIX = "/Lotus/Language/";
 
-// No export table references this one: it is DE's own blueprint pattern, and the
-// only thing that gets the word and its position right per language. Spanish and
-// Russian put it in front, Japanese hangs it off the name.
-const EXTRA_KEYS = ["/Lotus/Language/Items/BlueprintAndItem"];
+// No export table references these: they are DE's own blueprint and relic patterns,
+// and the only thing that gets the word and its position right per language. Spanish
+// and Russian put it in front, Japanese hangs it off the name.
+const EXTRA_KEYS = [
+  "/Lotus/Language/Items/BlueprintAndItem",
+  "/Lotus/Language/Relics/VoidProjectionName",
+  "/Lotus/Language/Relics/Era_LITH",
+  "/Lotus/Language/Relics/Era_MESO",
+  "/Lotus/Language/Relics/Era_NEO",
+  "/Lotus/Language/Relics/Era_AXI",
+  "/Lotus/Language/Relics/Era_REQUIEM",
+  "/Lotus/Language/Relics/Era_VANGUARD",
+];
 
 // Names only. Descriptions are 4x the bytes for text no list or search shows,
 // and riven names are assembled from locTag plus prefixTag plus suffixTag.
