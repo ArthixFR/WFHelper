@@ -43,6 +43,7 @@ import * as ptRunTracker from "../services/profitTakerTracker";
 import * as missionRewards from "../services/missionRewards";
 import * as wfmPresence from "../services/wfmPresence";
 import * as inventorySync from "../services/inventorySync";
+import { checkAdversaryVendorsSoon } from "../services/adversaryVendorAlerts";
 import { setOcrDebugDumpsEnabled } from "../services/rewardScanDebug";
 import { applyMainWindowZoom } from "./mainWindowZoom";
 import {
@@ -587,6 +588,7 @@ function register(): void {
       else destroyTray();
       setOcrDebugDumpsEnabled(settings.ocrDebugImagesEnabled !== false);
       inventorySync.apply("settings");
+      checkAdversaryVendorsSoon();
       wfmPresence.setOptions({
         autoIngameEnabled: settings.wfmAutoIngameEnabled === true,
         holdMinutes: settings.wfmStatusHoldMinutes,

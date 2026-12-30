@@ -94,6 +94,7 @@
   import ArchonShardPips from "../components/archon/ArchonShardPips.svelte";
   import ArchonShardSummary from "../components/archon/ArchonShardSummary.svelte";
   import IncarnonTracker from "../components/incarnon/IncarnonTracker.svelte";
+  import AdversaryTracker from "../components/adversary/AdversaryTracker.svelte";
   import { parseArchonShards, summarizeArchonShards } from "../lib/inventory/archonShards.js";
   import { fallbackNameFromUniqueName } from "../../config/shared/displayName.js";
   import type { MasteryCategoryStats, ProgressPair } from "../types/inventory.js";
@@ -153,6 +154,7 @@
     { key: "planned", labelKey: "mastery.viewPlanned" },
     { key: "codex", labelKey: "mastery.viewCodex" },
     { key: "incarnon", labelKey: "mastery.viewIncarnon" },
+    { key: "adversary", labelKey: "mastery.viewAdversary" },
   ];
   const PLANNER_SORT_KEYS = ["mastery_xp", "completeness", "name"] as const;
   const plannerSort = persistedString<PlannerSort>(
@@ -672,6 +674,8 @@
     <CodexPanel />
   {:else if viewTab === "incarnon"}
     <IncarnonTracker />
+  {:else if viewTab === "adversary"}
+    <AdversaryTracker />
   {:else if displayMasteryData}
     {@const stats = displayMasteryData.stats}
     {@const masteredPct = formatPercent(stats.mastered, stats.total)}

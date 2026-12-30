@@ -40,6 +40,12 @@ const CHINESE_NAMES_IN_ENGLISH = new Set([
 // Words French writes exactly like English (cognates, game names, units, bare
 // placeholders), so fr.json leaves them out and the English fallback serves them.
 const FRENCH_SAME_AS_ENGLISH = new Set([
+  "adversary.alerts.coda",
+  "adversary.alerts.tenet",
+  "adversary.faction.coda",
+  "adversary.faction.tenet",
+  "adversary.forma",
+  "adversary.sort.valence",
   "analysis.kind.prime",
   "analysis.kind.set",
   "analysis.tradeCount",

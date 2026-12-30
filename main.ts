@@ -118,6 +118,7 @@ import * as tradeNotificationIpc from "./ipc/tradeNotificationIpc";
 import * as notificationLogIpc from "./ipc/notificationLogIpc";
 import * as notificationChannelsIpc from "./ipc/notificationChannelsIpc";
 import * as marketAlertsIpc from "./ipc/marketAlertsIpc";
+import * as adversaryAlertsIpc from "./ipc/adversaryAlertsIpc";
 import * as missionRewardsIpc from "./ipc/missionRewardsIpc";
 import * as inventorySelectionIpc from "./ipc/inventorySelectionIpc";
 import * as tradeWorkflow from "./ipc/tradeWorkflow";
@@ -547,6 +548,7 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
   notificationLogIpc.register();
   notificationChannelsIpc.register();
   marketAlertsIpc.register();
+  adversaryAlertsIpc.register();
   tradeWorkbenchIpc.register();
   tradeLedgerIpc.register();
   popoutIpc.register();
@@ -926,6 +928,7 @@ app.on("before-quit", (event) => {
   overlayIpc.unregisterOverlayHotkey();
   overlayIpc.disposeOverlayHotkeys();
   arbiScheduleIpc.shutdown();
+  adversaryAlertsIpc.shutdown();
   disposeLinuxStreamCapture();
   // Exiting while the DBWIN worker sits in a koffi wait, or with a koffi game-memory
   // read in flight, is a fatal napi error; hold quit until both are done (bounded).

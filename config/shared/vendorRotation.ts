@@ -24,6 +24,12 @@ export function nextVendorRotationMs(nowMs: number, anchorMs: number, periodMs: 
   return anchorMs + (vendorRotationIndex(nowMs, anchorMs, periodMs) + 1) * periodMs;
 }
 
+/** Start of the rotation `nowMs` falls in. */
+export function vendorRotationStartMs(vendor: VendorRotation, nowMs: number): number {
+  const anchor = VENDOR_ROTATION_ANCHORS[vendor];
+  return nextVendorRotationMs(nowMs, anchor, VENDOR_ROTATION_MS) - VENDOR_ROTATION_MS;
+}
+
 /** Eleanor alternates two fixed batches on the wiki's 8-day loop: even periods
  *  of the 4-day grid are Batch A, odd ones Batch B. */
 export function codaBatchAt(nowMs: number): "A" | "B" {

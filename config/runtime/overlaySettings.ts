@@ -54,6 +54,17 @@ export interface OverlaySavedWindowBounds {
   height?: number;
 }
 
+/** Notifications for the valence bonuses Ergo Glast and Eleanor sell. */
+export interface AdversaryAlerts {
+  enabled: boolean;
+  tenet: boolean;
+  coda: boolean;
+  /** Also a bonus no higher than the owned one, when fusing it raises that one. */
+  fusion: boolean;
+  /** Also weapons the player does not own. */
+  unowned: boolean;
+}
+
 export interface OverlaySettings {
   overlayLayouts?: Partial<Record<OverlayLayoutKind, OverlayLayout>>;
   rewardLayout?: RewardOverlayLayout;
@@ -72,6 +83,7 @@ export interface OverlaySettings {
   cycleAlerts: CycleAlerts;
   cycleAlertMinutesBefore: number;
   fissureAlerts: FissureAlert[];
+  adversaryAlerts: AdversaryAlerts;
   notificationSoundEnabled: boolean;
   notificationSoundVolume: number;
   /** Play the Windows notification sound instead of the app's own clip. The
@@ -203,6 +215,13 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   }),
   cycleAlertMinutesBefore: 3,
   fissureAlerts: Object.freeze([] as FissureAlert[]),
+  adversaryAlerts: Object.freeze({
+    enabled: false,
+    tenet: true,
+    coda: true,
+    fusion: false,
+    unowned: true,
+  }),
   notificationSoundEnabled: true,
   notificationSoundVolume: 1,
   notificationSoundUsesSystem: false,

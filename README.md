@@ -18,7 +18,8 @@ In the app:
   equipment tab for weapons and frames
 - Relics: the relics you own with their contents, drop sources and rewards
 - Foundry: crafting requirements down to every component
-- Mastery: what you have not mastered yet, and what you could build
+- Mastery: what you have not mastered yet, what you could build, and the rank and
+  valence bonus of your Kuva, Tenet and Coda weapons
 - Rivens: your rivens compared with the market, plus a riven finder
 - Market: manage your warframe.market orders in the app (sign-in optional)
 - Arbitrations: each run analyzed from EE.log (kills, drones, rotations and

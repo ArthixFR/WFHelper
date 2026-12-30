@@ -23,6 +23,7 @@
   import AboutCard from "../components/settings/AboutCard.svelte";
   import SupportersCard from "../components/settings/SupportersCard.svelte";
   import FissureAlerts from "../components/settings/FissureAlerts.svelte";
+  import AdversaryAlerts from "../components/adversary/AdversaryAlerts.svelte";
   import RewardBestPickOrder from "../components/settings/RewardBestPickOrder.svelte";
   import ProtonLaunchOption from "../components/ProtonLaunchOption.svelte";
   import LinuxDisplayBackend from "../components/LinuxDisplayBackend.svelte";
@@ -550,6 +551,7 @@
     tradeToast: "settings.channelSourceTrade",
     marketAlerts: "settings.channelSourceMarketAlerts",
     inventorySelections: "settings.channelSourceInventorySelections",
+    adversaryVendors: "adversary.alerts.title",
   };
 
   const SOURCE_ROWS = ROUTABLE_NOTIFICATION_SOURCES.map((source) => ({
@@ -1312,6 +1314,10 @@
 
           <SettingsSection>
             <FissureAlerts />
+          </SettingsSection>
+
+          <SettingsSection>
+            <AdversaryAlerts />
           </SettingsSection>
         </div>
       {:else if $settingsCategory === "inventory"}

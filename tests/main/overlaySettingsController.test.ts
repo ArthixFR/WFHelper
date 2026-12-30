@@ -503,6 +503,23 @@ describe("overlay settings controller", () => {
     expect(normalized.tradeNotificationOverlayEnabled).toBe(false);
   });
 
+  it("merges the valence shop alerts over their defaults", () => {
+    const { controller } = buildController();
+
+    expect(
+      controller.normalizeOverlaySettings({
+        adversaryAlerts: { enabled: true, coda: false, fusion: "yes" },
+      }).adversaryAlerts,
+    ).toEqual({ enabled: true, tenet: true, coda: false, fusion: false, unowned: true });
+    expect(controller.normalizeOverlaySettings({ adversaryAlerts: null }).adversaryAlerts).toEqual({
+      enabled: false,
+      tenet: true,
+      coda: true,
+      fusion: false,
+      unowned: true,
+    });
+  });
+
   it("persists settings", () => {
     const { controller, deps } = buildController();
 

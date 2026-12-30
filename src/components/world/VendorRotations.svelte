@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
+  import {
+    codaItemsForBatch,
+    type AdversaryVendorItem,
+    type AdversaryVendorsDoc,
+  } from "../../../config/shared/adversaryVendors.js";
   import { timeTo } from "../../lib/format.js";
   import { tr, type MessageKey } from "../../lib/i18n.js";
   import { log } from "../../lib/log.js";
@@ -10,11 +15,8 @@
   import { circuitChoiceKey, resolveCircuitChoices } from "../../lib/world.js";
   import {
     bonusTier,
-    codaItemsForBatch,
     loadAdversaryVendors,
     vendorBonusLookup,
-    type AdversaryVendorItem,
-    type AdversaryVendorsDoc,
   } from "../../lib/world/adversaryVendors.js";
   import { codaBatch, TENET_MELEE_STOCK, tenetRotatesAt } from "../../lib/world/dailiesLive.js";
   import { componentOwnership, inventoryData, itemDb } from "../../stores/data.js";

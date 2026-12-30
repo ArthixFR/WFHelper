@@ -18,6 +18,7 @@ import {
   RIVEN_SIMILAR_ROLL_WEIGHTS,
 } from "../../config/runtime/overlaySettings";
 import type {
+  AdversaryAlerts,
   OverlaySavedWindowBounds,
   OverlaySettings,
   OverlayWindowKey,
@@ -164,6 +165,20 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
     };
   }
 
+  function normalizeAdversaryAlerts(value: unknown, fallback: unknown): AdversaryAlerts {
+    const def = asRecord(fallback) ?? {};
+    const v = asRecord(value) ?? {};
+    const flag = (key: keyof AdversaryAlerts): boolean =>
+      typeof v[key] === "boolean" ? v[key] : !!def[key];
+    return {
+      enabled: flag("enabled"),
+      tenet: flag("tenet"),
+      coda: flag("coda"),
+      fusion: flag("fusion"),
+      unowned: flag("unowned"),
+    };
+  }
+
   function normalizeNotificationSeconds(value: unknown, fallback: unknown): number {
     return Math.round(clampNumber(value, 2, 60, Number(fallback ?? 5)));
   }
@@ -261,6 +276,10 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
         ),
       ),
       fissureAlerts: normalizeFissureAlerts(candidate.fissureAlerts, defaults.fissureAlerts),
+      adversaryAlerts: normalizeAdversaryAlerts(
+        candidate.adversaryAlerts,
+        defaults.adversaryAlerts,
+      ),
       notificationSoundEnabled: booleanSetting("notificationSoundEnabled"),
       notificationSoundVolume: normalizeNotificationVolume(
         candidate.notificationSoundVolume ?? defaults.notificationSoundVolume,

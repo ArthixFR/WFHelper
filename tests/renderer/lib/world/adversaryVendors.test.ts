@@ -15,12 +15,14 @@ vi.mock("../../../../src/lib/log.js", () => ({
 
 import {
   bonusTier,
-  codaItemsForBatch,
   loadAdversaryVendors,
-  parseAdversaryVendorsDoc,
   resetAdversaryVendorsCacheForTest,
   vendorBonusLookup,
 } from "../../../../src/lib/world/adversaryVendors.js";
+import {
+  codaItemsForBatch,
+  parseAdversaryVendorsDoc,
+} from "../../../../config/shared/adversaryVendors.js";
 
 const STORAGE_KEY = "wf_adversary_vendors_v1";
 const NOW = Date.parse("2026-09-03T06:35:00.000Z");
@@ -261,9 +263,7 @@ describe("loadAdversaryVendors", () => {
 });
 
 describe("stored copy shape", () => {
-  it("keeps the tenet rows when the parsed doc is parsed again", async () => {
-    const { parseAdversaryVendorsDoc } =
-      await import("../../../../src/lib/world/adversaryVendors.js");
+  it("keeps the tenet rows when the parsed doc is parsed again", () => {
     const first = parseAdversaryVendorsDoc({
       generatedAt: 5,
       coda: { batch: "A", items: [{ name: "Coda Hema", element: "Magnetic", bonus: 28.9 }] },
