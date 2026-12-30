@@ -1,15 +1,12 @@
 <script lang="ts">
   import { compareItemLabels, itemLabel } from "../../lib/itemLabel.js";
   import HeaderTabs from "../HeaderTabs.svelte";
-  import ItemImage from "../ItemImage.svelte";
+  import MasteryRoadmapCard from "./MasteryRoadmapCard.svelte";
   import SearchBox from "../SearchBox.svelte";
   import { readStorage, writeStorage } from "../../lib/persistence.js";
-  import { locale, tr } from "../../lib/i18n.js";
-  import {
-    componentPartState,
-    masteryCraftableCount,
-    masteryPartCounts,
-  } from "../../lib/masteryRoadmap.js";
+  import { tr } from "../../lib/i18n.js";
+  import { describeRoadmapCard } from "../../lib/masteryRoadmapCard.js";
+  import { clockStore } from "../../lib/timers.js";
   import { itemDb } from "../../stores/data.js";
   import type { MasteryRoadmap, MasteryRoadmapRecommendation } from "../../lib/masteryRoadmap.js";
 
@@ -17,6 +14,8 @@
   type RoadmapSort = "recommended" | "xp" | "price";
 
   const MODE_TAB_KEY = "wf_mastery_roadmap_tab";
+  // Foundry timers read in minutes, so a finer tick would only redraw every card.
+  const clock = clockStore(60_000);
 
   export let roadmap: MasteryRoadmap;
   export let currentRank: number | null = null;
@@ -27,19 +26,6 @@
     { key: "relics", label: $tr("mastery.roadmap.fromRelics") },
     { key: "platinum", label: $tr("mastery.roadmap.withPlatinum") },
   ];
-
-  $: ACCESS_LABELS = {
-    owned: $tr("mastery.roadmap.accessOwned"),
-    gild: $tr("mastery.roadmap.accessGild"),
-    claimable: $tr("mastery.roadmap.accessClaimable"),
-    building: $tr("mastery.roadmap.accessBuilding"),
-    buildable: $tr("common.canBuild"),
-    foundryParts: $tr("mastery.roadmap.accessFoundryParts"),
-    craftParts: $tr("mastery.roadmap.accessCraftParts"),
-    marketBlueprint: $tr("mastery.roadmap.accessMarket"),
-    relics: $tr("mastery.roadmap.accessRelics"),
-    platinum: $tr("mastery.roadmap.accessPlatinum"),
-  };
 
   function restoreMode(): RoadmapMode {
     const raw = readStorage(MODE_TAB_KEY);
@@ -85,14 +71,6 @@
     writeStorage(MODE_TAB_KEY, mode);
     sort = "recommended";
   }
-
-  function formatProbability(value: number | null): string {
-    return `${((value ?? 0) * 100).toFixed(2).replace(/\.00$/, "")}%`;
-  }
-
-  function isRankLocked(item: MasteryRoadmapRecommendation, rank: number | null): boolean {
-    return rank !== null && item.masteryReq > rank;
-  }
 </script>
 
 <div class="grid gap-3" data-tour="mastery-roadmap">
@@ -127,131 +105,18 @@
   {#if visible.length === 0}
     <div class="empty-state"><p>{$tr("mastery.roadmap.noItemsMatch")}</p></div>
   {:else}
-    <div class="grid gap-2 min-[900px]:grid-cols-2">
+    <div class="grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,30rem),1fr))] gap-2">
       {#each visible as item (`${item.uniqueName || item.internalName}-${item.access}`)}
-        <!-- Only the Market state carries a price, so its label cannot live in ACCESS_LABELS. -->
-        {@const accessLabel =
-          item.access === "marketBlueprint" && item.marketCredits != null
-            ? $tr("mastery.roadmap.accessMarketCredits", {
-                credits: item.marketCredits.toLocaleString($locale),
-              })
-            : ACCESS_LABELS[item.access]}
-        {@const parts = masteryPartCounts(item.components.map(componentPartState))}
-        {@const craftable = masteryCraftableCount(
-          item.components,
-          componentPartState,
-          $itemDb || {},
-        )}
-        <button
-          type="button"
-          class="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--ui-panel-border)] bg-[var(--ui-panel-bg)] p-2.5 text-left text-inherit transition-[border-color,background-color] hover:border-accent-dim hover:bg-bg-hover"
-          on:click={() => onOpen(item)}
-        >
-          <span
-            class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-[var(--radius-md)] bg-surface-card"
-          >
-            <ItemImage
-              src={item.imageUrl}
-              alt={itemLabel(item)}
-              auditKey={item.name}
-              cls="max-h-full max-w-full object-contain"
-            />
-          </span>
-          <span class="min-w-0">
-            <span class="flex min-w-0 items-center gap-1.5">
-              <strong class="min-w-0 truncate font-display text-base text-text-primary"
-                >{itemLabel(item)}</strong
-              >
-              {#if item.masteryReq > 0}
-                {@const locked = isRankLocked(item, currentRank)}
-                <span
-                  class="shrink-0 rounded border px-1.5 py-px font-display text-[0.6rem] font-bold uppercase tracking-[0.03em] {locked
-                    ? 'border-warning/40 bg-warning/10 text-warning'
-                    : 'border-border-subtle text-text-muted'}"
-                  data-roadmap-mr={item.masteryReq}
-                  data-roadmap-mr-locked={locked ? "true" : null}
-                  title={locked
-                    ? $tr("mastery.roadmap.mrLockedTitle", {
-                        rank: item.masteryReq,
-                        current: currentRank ?? 0,
-                      })
-                    : null}>{$tr("rivens.mr", { level: item.masteryReq })}</span
-                >
-              {/if}
-              {#if item.dojoResearch}
-                <span
-                  class="shrink-0 rounded border border-info/40 bg-info/10 px-1.5 py-px font-display text-[0.6rem] font-bold uppercase tracking-[0.03em] text-info"
-                  data-roadmap-dojo="true"
-                  title={$tr("mastery.roadmap.dojoResearchTitle")}
-                  >{$tr("mastery.roadmap.dojoResearchTag")}</span
-                >
-              {/if}
-            </span>
-            {#if item.access === "relics"}
-              <span
-                class="block text-xs font-semibold text-success"
-                title={$tr("mastery.roadmap.relicChanceTitle")}
-              >
-                {item.relevantRelicCount === 1
-                  ? $tr("mastery.roadmap.chanceWithOneRelic", {
-                      prob: formatProbability(item.relicProbability),
-                      count: item.relevantRelicCount,
-                    })
-                  : $tr("mastery.roadmap.chanceWithRelics", {
-                      prob: formatProbability(item.relicProbability),
-                      count: item.relevantRelicCount,
-                    })}
-              </span>
-              <span class="mt-1 block text-xs text-text-muted">
-                {#if craftable > 0}{$tr("mastery.roadmap.partsOwnedCraftableLine", {
-                    category: item.category,
-                    owned: parts.built,
-                    craftable,
-                    total: parts.total,
-                  })}{:else}{$tr("mastery.roadmap.partsOwnedLine", {
-                    category: item.category,
-                    owned: parts.built,
-                    total: parts.total,
-                  })}{/if}
-              </span>
-            {:else}
-              <span class="block text-xs text-text-secondary">
-                {$tr("mastery.roadmap.categoryAccessLine", {
-                  category: item.category,
-                  access: accessLabel,
-                })}
-              </span>
-              <span class="mt-1 block text-xs text-text-muted">
-                {#if item.access === "owned"}{$tr("mastery.roadmap.levelLine", {
-                    rank: item.rank,
-                    maxRank: item.maxRank,
-                  })}{:else if craftable > 0}{$tr("mastery.roadmap.partsOwnedCraftableShort", {
-                    owned: parts.built,
-                    craftable,
-                    total: parts.total,
-                  })}{:else if item.components.length > 0}{$tr("mastery.roadmap.partsOwnedShort", {
-                    owned: parts.built,
-                    total: parts.total,
-                  })}{:else}{$tr("mastery.notOwned")}{/if}
-              </span>
-            {/if}
-          </span>
-          <span class="grid justify-items-end gap-1 text-right">
-            <strong class="font-display text-base text-accent"
-              >{$tr("mastery.roadmap.xpAmount", {
-                amount: item.masteryXpRemaining.toLocaleString($locale),
-              })}</strong
-            >
-            {#if item.estimatedCost != null && item.access === "platinum"}
-              <span class="text-sm font-semibold text-info">{item.estimatedCost}p</span>
-              <span class="text-[0.68rem] text-text-muted">
-                {$tr("mastery.roadmap.xpPerPlat", {
-                  xp: Math.round(item.xpPerPlatinum ?? 0).toLocaleString($locale),
-                })}
-              </span>
-            {/if}
-          </span>
-        </button>
+        <MasteryRoadmapCard
+          {item}
+          card={describeRoadmapCard(item, {
+            currentRank,
+            itemDb: $itemDb || {},
+            nowMs: $clock,
+          })}
+          nowMs={$clock}
+          {onOpen}
+        />
       {/each}
     </div>
   {/if}

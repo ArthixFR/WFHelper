@@ -727,6 +727,8 @@ interface OwnedMasteryRecord {
   fromXPInfo?: boolean;
   /** Modular build still ungilded: the game grants no mastery until it is. */
   needsGilding?: boolean;
+  /** Highest rank the Formas spent so far allow, below maxRank only. */
+  rankCap?: number;
 }
 
 function readOwnedMasteryRecord(
@@ -752,6 +754,7 @@ function readOwnedMasteryRecord(
     masteryPerRank: affinityPerRankSquared / 5,
   };
   if (!owned) record.fromXPInfo = true;
+  if (unlockedMaxRank < maxRank) record.rankCap = unlockedMaxRank;
   return record;
 }
 
@@ -802,6 +805,8 @@ interface MasteryProgressItem extends MasterableItem {
   currentlyOwned: boolean;
   /** Owned modular build that grants no mastery until it is gilded. */
   needsGilding?: boolean;
+  /** Highest rank the Formas spent so far allow, below maxRank only. */
+  rankCap?: number;
   masteryXp: number;
   /** Mastery still on the table: what maxing this item would add. */
   masteryXpRemaining: number;
@@ -1083,6 +1088,7 @@ export function computeMasteryProgress(inventoryData: Record<string, unknown>): 
       maxRank,
       currentlyOwned,
       ...(owned?.needsGilding ? { needsGilding: true } : {}),
+      ...(owned?.rankCap !== undefined ? { rankCap: owned.rankCap } : {}),
       masteryXp,
       masteryXpRemaining,
       components,

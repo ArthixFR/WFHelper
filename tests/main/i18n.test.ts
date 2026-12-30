@@ -115,7 +115,6 @@ const FRENCH_SAME_AS_ENGLISH = new Set([
   "marketAlerts.kindBaro",
   "mastery.duviri",
   "mastery.bar.totalXp",
-  "mastery.roadmap.categoryAccessLine",
   "mastery.roadmap.xpAmount",
   "mastery.viewCodex",
   "mastery.viewCollection",

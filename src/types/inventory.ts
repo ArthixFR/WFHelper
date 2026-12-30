@@ -35,6 +35,8 @@ export interface ComponentInfo {
   /** Copies actually crafted, which a held blueprint does not add to. */
   built?: number;
   building?: boolean;
+  /** Its foundry build is finished and waits to be claimed. */
+  buildReady?: boolean;
   /** Its blueprint is in the inventory but the part itself has not been crafted. */
   blueprintHeld?: boolean;
   drops?: DropInfo[];
@@ -164,6 +166,10 @@ export interface ParsedItem extends MarketAcquisition {
   currentlyOwned?: boolean;
   /** Owned modular build that grants no mastery until it is gilded. */
   needsGilding?: boolean;
+  /** Mastery already banked, at the highest rank ever reached. */
+  masteryXp?: number;
+  /** Highest rank the Formas spent so far allow, below maxRank only. */
+  rankCap?: number;
   parentMastered?: boolean;
   parentOwned?: boolean;
   uniqueName?: string;

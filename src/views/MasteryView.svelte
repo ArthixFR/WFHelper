@@ -264,7 +264,7 @@
   // Foundry XP counts as easy mastery on the roadmap, so only the other tabs show it.
   $: readyFoundryXp = (displayMasteryData?.items ?? []).reduce((sum, item) => {
     if (item.status === "mastered") return sum;
-    if (foundryStatusFor(item, foundryIndex) !== "claimable") return sum;
+    if (foundryBuildFor(item, foundryIndex)?.status !== "claimable") return sum;
     return sum + (item.masteryXpRemaining ?? 0);
   }, 0);
   $: foundryNote = foundryMasteryNote(
@@ -295,29 +295,43 @@
   ) as Array<[string, ProgressPair]>;
 
   type FoundryStatus = "in-progress" | "claimable";
+  interface FoundryBuild {
+    status: FoundryStatus;
+    endDate: Date | null;
+  }
+
+  // Several copies can build at once; the one that finishes first is the one to show.
+  function firstToFinish(current: FoundryBuild | undefined, next: FoundryBuild): FoundryBuild {
+    const endOf = (build: FoundryBuild): number =>
+      build.endDate?.getTime() ?? Number.POSITIVE_INFINITY;
+    return current && endOf(current) <= endOf(next) ? current : next;
+  }
+
   function buildFoundryIndex(foundry: typeof $foundryData): {
-    byUnique: SvelteMap<string, FoundryStatus>;
-    byName: SvelteMap<string, FoundryStatus>;
+    byUnique: SvelteMap<string, FoundryBuild>;
+    byName: SvelteMap<string, FoundryBuild>;
   } {
-    const byUnique = new SvelteMap<string, FoundryStatus>();
-    const byName = new SvelteMap<string, FoundryStatus>();
+    const byUnique = new SvelteMap<string, FoundryBuild>();
+    const byName = new SvelteMap<string, FoundryBuild>();
     const now = Date.now();
     for (const b of foundry.building) {
-      const status: FoundryStatus =
-        b.endDate && b.endDate.getTime() <= now ? "claimable" : "in-progress";
-      if (b.productUniqueName && byUnique.get(b.productUniqueName) !== "claimable") {
-        byUnique.set(b.productUniqueName, status);
+      const build: FoundryBuild = {
+        status: b.endDate && b.endDate.getTime() <= now ? "claimable" : "in-progress",
+        endDate: b.endDate,
+      };
+      if (b.productUniqueName) {
+        byUnique.set(b.productUniqueName, firstToFinish(byUnique.get(b.productUniqueName), build));
       }
       const nameKey = b.name.trim().toLowerCase();
-      if (nameKey && byName.get(nameKey) !== "claimable") byName.set(nameKey, status);
+      if (nameKey) byName.set(nameKey, firstToFinish(byName.get(nameKey), build));
     }
     return { byUnique, byName };
   }
 
-  function foundryStatusFor(
+  function foundryBuildFor(
     item: { uniqueName?: string | null; name: string },
     foundry: ReturnType<typeof buildFoundryIndex>,
-  ): FoundryStatus | undefined {
+  ): FoundryBuild | undefined {
     return (
       (item.uniqueName ? foundry.byUnique.get(item.uniqueName) : undefined) ??
       foundry.byName.get(item.name.trim().toLowerCase())
@@ -373,27 +387,34 @@
         ? 0
         : Math.max(0, Math.min(100, Math.floor((item.rank / Math.max(item.maxRank, 1)) * 100)));
       const wfm = wfmLookup[item.name.toLowerCase()] || null;
-      const foundryStatus = foundryStatusFor(item, foundry);
+      const foundryBuild = foundryBuildFor(item, foundry);
+      const foundryStatus = foundryBuild?.status;
       // undefined, not false: the strict tri-state filter drops those rows entirely.
       const isSubsumed =
         item.category === "Warframes" && isSubsumableFrame(item.name)
           ? isFrameSubsumed(item.name, subsumed)
           : undefined;
-      const components = (item.components || []).map((comp) => ({
-        ...comp,
+      const components = (item.components || []).map((comp) => {
         // Sets name a part ...Component while the foundry builds ...Blueprint.
-        building: comp.uniqueName
-          ? componentUniqueNameAliases(comp.uniqueName).some((un) => foundry.byUnique.has(un))
-          : false,
-        blueprintHeld: comp.uniqueName
-          ? buildPartState(
-              { uniqueName: comp.uniqueName, count: comp.itemCount || 1 },
-              ownership,
-              db,
-              item.uniqueName,
-            ) === "blueprint"
-          : false,
-      }));
+        const builds = comp.uniqueName
+          ? componentUniqueNameAliases(comp.uniqueName).flatMap(
+              (un) => foundry.byUnique.get(un) ?? [],
+            )
+          : [];
+        return {
+          ...comp,
+          building: builds.length > 0,
+          buildReady: builds.some((build) => build.status === "claimable"),
+          blueprintHeld: comp.uniqueName
+            ? buildPartState(
+                { uniqueName: comp.uniqueName, count: comp.itemCount || 1 },
+                ownership,
+                db,
+                item.uniqueName,
+              ) === "blueprint"
+            : false,
+        };
+      });
       const partsOwned =
         components.length > 0 ? masteryPartCounts(components.map(componentPartState)).built : null;
       const owned = item.currentlyOwned === true;
@@ -422,6 +443,7 @@
         buildable,
         partsOwned,
         foundryState: foundryStateOf(foundryStatus, buildable),
+        foundryEndDate: foundryBuild?.endDate ?? null,
       };
     });
   }

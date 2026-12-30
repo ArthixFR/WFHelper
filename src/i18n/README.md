@@ -36,6 +36,8 @@ the installer bigger.
   into warframe.market trade chat and read by other players.
 - Leave a key out instead of copying the English text. Proper nouns and trade
   shorthand (`WTB R0`, relic tiers, riven grade letters) are already exempt.
+- Asterisks mark the words the UI shows in bold (`*Craft* {count} parts`). Put
+  them around the same verb in your language, wherever it falls in the sentence.
 - Leave capitalisation to CSS. Write labels in normal sentence or title case;
   the UI makes text uppercase where it needs to.
 - Write an ellipsis as three plain ASCII dots (`...`), not as the single

@@ -38,6 +38,8 @@ export interface MasteryRoadmapSourceItem extends ParsedItem {
   estimatedCost: number | null;
   owned: boolean;
   foundryState: FoundryState | undefined;
+  /** When the item's own foundry build ends. */
+  foundryEndDate?: Date | null;
 }
 
 export interface MasteryRoadmapRecommendation extends MasteryRoadmapSourceItem {
@@ -73,11 +75,11 @@ export function componentMarketSlug(
   return null;
 }
 
-function requiredComponentUnits(component: ComponentInfo): number {
+export function requiredComponentUnits(component: ComponentInfo): number {
   return Math.max(1, component.itemCount ?? 1);
 }
 
-function ownedComponentUnits(component: ComponentInfo): number {
+export function ownedComponentUnits(component: ComponentInfo): number {
   return component.owned === true
     ? requiredComponentUnits(component)
     : Math.max(0, component.ownedCount ?? 0);
@@ -93,7 +95,7 @@ export function componentPartState(component: ComponentInfo): PartState {
   return component.blueprintHeld === true ? "blueprint" : "owned";
 }
 
-function missingMasteryComponents(components: ComponentInfo[]): MissingMasteryComponent[] {
+export function missingMasteryComponents(components: ComponentInfo[]): MissingMasteryComponent[] {
   return components
     .map((component) => {
       const foundry = component.building ? 1 : 0;

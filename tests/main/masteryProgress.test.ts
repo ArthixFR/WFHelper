@@ -122,6 +122,7 @@ describe("mastery progress", () => {
     const item = progress.items.find((entry) => entry.uniqueName === codaBubonico);
 
     expect(item?.rank).toBe(32);
+    expect(item?.rankCap).toBe(32);
     expect(item?.masteryXp).toBe(3_200);
     expect(item?.masteryXpRemaining).toBe(800);
   });
