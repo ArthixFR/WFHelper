@@ -36,6 +36,8 @@ export interface ArbiSummaryPayload {
   endReason: ArbiRunEndReason | null;
   /** Live card only: whether the interaction hotkey unlocked it, and that hotkey. */
   interaction?: { interactive: boolean; hotkey: string };
+  /** Live card only: kills per minute over the last minute; null while unknown. */
+  recentKpm?: number | null;
   /** Percent of sampled combat time with 15+ enemies alive (0-100); null when unknown. */
   pctTimeAt15Plus: number | null;
 }

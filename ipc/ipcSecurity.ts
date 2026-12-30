@@ -22,6 +22,7 @@ const LOOT_ROTATION_RENDERER_SUFFIX = normalizePathForCompare(
   "renderer/loot-rotation-overlay.html",
 );
 const DAMAGE_CAP_RENDERER_SUFFIX = normalizePathForCompare("renderer/damage-cap-overlay.html");
+const KILL_PACE_RENDERER_SUFFIX = normalizePathForCompare("renderer/kill-pace-overlay.html");
 
 type IpcEventLike = {
   sender?: {
@@ -155,6 +156,7 @@ function overlayWindowCandidates(): BrowserWindowCandidate[] {
     { win: ctx.arbiSummaryWindow, suffix: ARBI_SUMMARY_RENDERER_SUFFIX },
     { win: ctx.lootRotationWindow, suffix: LOOT_ROTATION_RENDERER_SUFFIX },
     { win: ctx.damageCapWindow, suffix: DAMAGE_CAP_RENDERER_SUFFIX },
+    { win: ctx.killPaceWindow, suffix: KILL_PACE_RENDERER_SUFFIX },
   ];
 }
 
@@ -209,6 +211,19 @@ function assertDamageCapSender(event: IpcEventLike, _channel: string): void {
         }
       : null,
     DAMAGE_CAP_RENDERER_SUFFIX,
+  );
+}
+
+function assertKillPaceSender(event: IpcEventLike, _channel: string): void {
+  assertWindowSender(
+    event,
+    ctx.killPaceWindow
+      ? {
+          isDestroyed: () => ctx.killPaceWindow?.isDestroyed() ?? true,
+          webContents: { id: ctx.killPaceWindow.webContents.id },
+        }
+      : null,
+    KILL_PACE_RENDERER_SUFFIX,
   );
 }
 
@@ -360,6 +375,7 @@ export {
   assertArbiSummarySender,
   assertLootRotationSender,
   assertDamageCapSender,
+  assertKillPaceSender,
   assertAppOverlaySender,
   assertAuthorizedSender,
   isAuthorizedSender,

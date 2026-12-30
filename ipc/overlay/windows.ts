@@ -115,6 +115,9 @@ type OverlayWindowsControllerOptions = {
   placement?: "center" | "top-left" | "top-right";
   displayMode?: "cursor" | "primary";
   topOffset?: number;
+  /** Clears the game's minimap from the left edge, as a share of a 16:9 screen's width:
+   *  the HUD follows the screen height, so a wider screen leaves the same gap. */
+  leftRatio?: number;
   windowWidth?: number;
   windowHeight?: number;
   /** Shortest window a reported content height may ask for; windowHeight by default. */
@@ -212,6 +215,7 @@ export function createOverlayWindowsController(options: OverlayWindowsController
     placement = "center",
     displayMode = "cursor",
     topOffset = OVERLAY_WINDOW_BOUNDS.topMargin,
+    leftRatio = 0,
     windowWidth = OVERLAY_WINDOW_BOUNDS.width,
     windowHeight = OVERLAY_WINDOW_BOUNDS.height,
     minContentHeight = windowHeight,
@@ -418,7 +422,9 @@ export function createOverlayWindowsController(options: OverlayWindowsController
       x = savedBounds.x;
       y = savedBounds.y;
     } else if (placement === "top-left") {
-      x = area.x;
+      const screenArea = display?.bounds ?? area;
+      const hudWidth = Math.min(screenArea.width, (screenArea.height * 16) / 9);
+      x = area.x + Math.round(hudWidth * leftRatio);
       y = area.y + Math.max(0, topOffset);
     } else if (placement === "top-right") {
       x = area.x + area.width;

@@ -85,6 +85,7 @@ beforeEach(() => {
   ctx.tradeNotificationWindow = null;
   ctx.lootRotationWindow = null;
   ctx.damageCapWindow = null;
+  ctx.killPaceWindow = null;
   ctx.overlaySettings = {
     ...OVERLAY_SETTINGS_DEFAULTS,
     fissureAlerts: [],
@@ -303,7 +304,7 @@ describe("overlay editor IPC boundaries", () => {
     expect(() => controls.assertIdle()).not.toThrow();
   });
 
-  it("refreshes all eight live windows from saved layouts and repositions each", () => {
+  it("refreshes all nine live windows from saved layouts and repositions each", () => {
     const windows = OVERLAY_LAYOUT_KINDS.map((_kind, index) =>
       windowStub(index + 2, "overlay.html"),
     );
@@ -315,6 +316,7 @@ describe("overlay editor IPC boundaries", () => {
     ctx.tradeNotificationWindow = windows[5]!.window;
     ctx.lootRotationWindow = windows[6]!.window;
     ctx.damageCapWindow = windows[7]!.window;
+    ctx.killPaceWindow = windows[8]!.window;
     const reposition = vi.fn();
     const persist = vi.fn(() => true);
     const controls = registerOverlayEditor(persist, reposition);
@@ -351,7 +353,7 @@ describe("overlay editor IPC boundaries", () => {
       );
       expect(reposition).toHaveBeenCalledWith(kind);
     }
-    expect(reposition).toHaveBeenCalledTimes(8);
+    expect(reposition).toHaveBeenCalledTimes(OVERLAY_LAYOUT_KINDS.length);
     expect(persist).not.toHaveBeenCalled();
   });
 

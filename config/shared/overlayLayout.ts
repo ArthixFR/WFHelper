@@ -9,6 +9,7 @@ export const OVERLAY_LAYOUT_KINDS = [
   "tradeNotification",
   "lootRotation",
   "damageCap",
+  "killPace",
 ] as const;
 export type OverlayLayoutKind = (typeof OVERLAY_LAYOUT_KINDS)[number];
 /** The nine spots of a box an element can be pinned to, read row by row. */
@@ -103,6 +104,10 @@ type OverlayFieldLabelKey =
   | "overlayEditor.field.hitSource"
   | "overlayEditor.field.hitPlayer"
   | "overlayEditor.field.hitType"
+  | "overlayEditor.field.averageKpm"
+  | "overlayEditor.field.killTotal"
+  | "overlayEditor.field.kpmLabel"
+  | "overlayEditor.field.kpmValue"
   | "overlayEditor.field.dropChance"
   | "arbi.col.tier"
   | "common.ducats"
@@ -209,6 +214,8 @@ type OverlayPreviewLabelKey =
   | "overlayEditor.preview.missionStart"
   | "overlayEditor.preview.rotation"
   | "arbi.type.disruption"
+  | "overlay.arbi.live"
+  | "overlayEditor.preview.client"
   | "syndicates.synthesisTarget"
   | "overlay.riven.scanning"
   | "overlayEditor.preview.graded"
@@ -238,7 +245,8 @@ export interface OverlayDescriptor {
     | "common.arbitrationSummary"
     | "settings.tradeDetectedOverlay"
     | "overlay.loot.title"
-    | "overlay.damageCap.title";
+    | "overlay.damageCap.title"
+    | "overlay.killPace.title";
   kind: OverlayLayoutKind;
   canvas: { width: number; height: number };
   fields: readonly string[];
@@ -413,6 +421,10 @@ const fieldLabelKeys = {
   hitSource: "overlayEditor.field.hitSource",
   hitPlayer: "overlayEditor.field.hitPlayer",
   hitType: "overlayEditor.field.hitType",
+  kpmValue: "overlayEditor.field.kpmValue",
+  kpmLabel: "overlayEditor.field.kpmLabel",
+  averageKpm: "overlayEditor.field.averageKpm",
+  killTotal: "overlayEditor.field.killTotal",
 } as const;
 function fieldLabels(fields: readonly string[]): OverlayDescriptor["labels"] {
   const result: OverlayDescriptor["labels"] = {};
@@ -565,6 +577,8 @@ const arbiSummaryFields = [
   "missionType",
   "duration",
   "rotations",
+  "kpmValue",
+  "kpmLabel",
   "vitusValue",
   "vitusUncertainty",
   "vitusLabel",
@@ -628,6 +642,15 @@ const damageCapFields = [
   "hitPlayer",
   "hitType",
   "dragHint",
+] as const;
+const killPaceFields = [
+  "kpmValue",
+  "kpmLabel",
+  "averageKpm",
+  "killTotal",
+  "emptyText",
+  "dragHint",
+  "closeButton",
 ] as const;
 const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
   reward: {
@@ -722,6 +745,7 @@ const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
       { value: "summary", key: "overlayEditor.preview.summary" },
       { value: "unknown", key: "common.unknown" },
       { value: "long", key: "overlayEditor.preview.long" },
+      { value: "live", key: "overlay.arbi.live" },
     ],
     defaultSelectedField: "vitusValue",
     previewCounts: [1],
@@ -765,6 +789,19 @@ const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
     labels: fieldLabels(damageCapFields),
     variants: [{ value: "summary", key: "overlayEditor.preview.summary" }],
     defaultSelectedField: "hitDamage",
+    previewCounts: [1],
+  },
+  killPace: {
+    kind: "killPace",
+    titleKey: "overlay.killPace.title",
+    canvas: { width: 310, height: 64 },
+    fields: killPaceFields,
+    labels: fieldLabels(killPaceFields),
+    variants: [
+      { value: "summary", key: "overlayEditor.preview.summary" },
+      { value: "client", key: "overlayEditor.preview.client" },
+    ],
+    defaultSelectedField: "kpmValue",
     previewCounts: [1],
   },
 };

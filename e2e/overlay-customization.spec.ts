@@ -28,6 +28,7 @@ const CASES = [
   { kind: "tradeNotification", field: "platinumValue" },
   { kind: "lootRotation", field: "itemName" },
   { kind: "damageCap", field: "hitDamage" },
+  { kind: "killPace", field: "kpmValue" },
 ] as const;
 
 test("planner reward details stay inside crowded recommendation cards", async () => {

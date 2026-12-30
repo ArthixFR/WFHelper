@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
   readGameInventory: vi.fn(),
   nodeLabelListeners: new Set<() => void>(),
   listeners: new Set<(line: string, source: "dbwin" | "file") => void>(),
+  resetListeners: new Set<() => void>(),
   inventoryListeners: new Set<(data: Record<string, unknown>) => void>(),
   context: {
     currentInventoryData: null as Record<string, unknown> | null,
@@ -63,6 +64,10 @@ vi.mock("../../services/eeLogMonitor", () => ({
     h.listeners.add(listener);
     return () => h.listeners.delete(listener);
   },
+  addLogResetListener: (listener: () => void) => {
+    h.resetListeners.add(listener);
+    return () => h.resetListeners.delete(listener);
+  },
   isMissionEndLine: (line: string) => line.includes("EOM missionLocationUnlocked="),
 }));
 vi.mock("../../services/learnedNodeLabels", () => ({
@@ -80,6 +85,7 @@ vi.mock("../../services/logger", () => ({
 }));
 
 import * as missionRewardsIpc from "../../ipc/missionRewardsIpc";
+import { liveMission } from "../../services/missionStats";
 
 const EOM = "1281.547 Sys [Info]: EOM missionLocationUnlocked=1";
 const LATER_EOM = "1341.547 Sys [Info]: EOM missionLocationUnlocked=1";
@@ -137,6 +143,26 @@ afterEach(() => {
 });
 
 describe("missionRewardsIpc", () => {
+  it("follows the mission for the live KPM with the history off, until the log starts over", async () => {
+    missionRewardsIpc.stop();
+    h.context.overlaySettings.missionTrackingEnabled = false;
+    await registerIpc();
+    const start = "1270.000 Game [Info]: OnStateStarted, mission type=MT_SURVIVAL";
+    emit(start, "dbwin");
+    expect(liveMission()).toBeNull();
+    emit(start, "file");
+    expect(liveMission()).toMatchObject({ missionType: "MT_SURVIVAL", fighting: true, pace: null });
+
+    for (const listener of h.resetListeners) listener();
+    expect(liveMission()).toBeNull();
+
+    emit(start, "file");
+    h.broadcast.mockClear();
+    emit(EOM, "file");
+    expect(liveMission()).toBeNull();
+    expect(h.broadcast).not.toHaveBeenCalled();
+  });
+
   it("guards both read channels with the main renderer check", () => {
     expect(h.handlers.get(MISSION_REWARDS_GET)?.guard).toBe(h.assertMainRendererSender);
     expect(h.handlers.get(MISSION_REWARDS_PAGE)?.guard).toBe(h.assertMainRendererSender);

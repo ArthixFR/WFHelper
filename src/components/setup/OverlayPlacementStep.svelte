@@ -87,6 +87,7 @@
     tradeNotification: "settings.tradeDetectedOverlay",
     lootRotation: "overlay.loot.title",
     damageCap: "overlay.damageCap.title",
+    killPace: "overlay.killPace.title",
   };
 
   let overlayStepIndex = $state(0);

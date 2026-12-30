@@ -792,3 +792,57 @@ describe("mission stats parser", () => {
     expect(sum(run.stats.curve?.kills)).toBe(3_600);
   });
 });
+
+describe("the mission going on", () => {
+  function follow(lines: string[]) {
+    const parser = createMissionStatsParser();
+    for (const line of lines) parser.feedLine(line);
+    return parser.live();
+  }
+
+  it("has the kills and pace up to the last line read", () => {
+    const start = [mission(90), sync(93, "MT_SURVIVAL"), started(100, "MT_SURVIVAL")];
+    expect(
+      follow([...start, agent(100, 0, 0), agent(130, 60, 10), at(160, "Sys [Info]: x")]),
+    ).toEqual({
+      id: 1,
+      missionType: "MT_SURVIVAL",
+      pace: { kills: 50, recentKpm: 100, averageKpm: 50 },
+      fighting: true,
+    });
+    expect(follow(start)).toMatchObject({ pace: null });
+  });
+
+  it("ends with the mission, and the next one has its own id", () => {
+    const first = [started(10, "MT_SURVIVAL"), agent(20, 0, 0), eom(300)];
+    expect(follow(first)).toBeNull();
+    expect(follow([...first, mission(320), started(330, "MT_INTEL")])).toMatchObject({
+      id: 2,
+      fighting: false,
+    });
+  });
+
+  it("is none in a hub", () => {
+    const hub = [sync(5, "MT_LANDSCAPE", "EntratiHub"), started(10, "MT_LANDSCAPE")];
+    expect(follow(hub)).toBeNull();
+  });
+
+  it("fights in a Netracell from its cell opening to its door's last charge", () => {
+    const state = (t: number, n: number) =>
+      at(t, `Script [Info]: EntratiVoidVaults.lua: ModeState = ${n} (ModeState)`);
+    const lines = [
+      started(5, "MT_VAULTS"),
+      state(15, 2),
+      state(155, 3),
+      state(200, 4),
+      state(380, 5),
+    ];
+    expect(lines.map((_, i) => follow(lines.slice(0, i + 1))?.fighting)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+});

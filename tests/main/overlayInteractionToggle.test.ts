@@ -47,6 +47,9 @@ const state = vi.hoisted(() => {
     damageCapShown: false,
     damageCapInteractive: false,
     setDamageCapInteractive: vi.fn(),
+    killPaceShown: false,
+    killPaceInteractive: false,
+    setKillPaceInteractive: vi.fn(),
     captureFocus: vi.fn(),
     returnFocus: vi.fn(() => true),
     push: vi.fn(),
@@ -190,6 +193,19 @@ vi.mock("../../ipc/damageCapOverlayIpc", () => ({
   getDamageCapPlacementRect: vi.fn(),
   register: vi.fn(),
 }));
+vi.mock("../../ipc/killPaceOverlayIpc", () => ({
+  isKillPaceShown: () => state.killPaceShown,
+  isKillPaceInteractive: () => state.killPaceInteractive,
+  isKillPaceWindow: () => false,
+  setKillPaceInteractive: state.setKillPaceInteractive,
+  toggleKillPace: vi.fn(),
+  syncKillPaceOverlay: vi.fn(),
+  sendToKillPaceWindow: vi.fn(),
+  configureOverlaySettingsPersistence: vi.fn(),
+  positionKillPaceWindow: vi.fn(),
+  getKillPacePlacementRect: vi.fn(),
+  register: vi.fn(),
+}));
 vi.mock("../../services/arbiRunTracker", () => ({ setArbiTrackingEnabled: vi.fn() }));
 vi.mock("../../services/profitTakerTracker", () => ({ setPtTrackingEnabled: vi.fn() }));
 vi.mock("../../services/missionRewards", () => ({ setTrackingEnabled: vi.fn() }));
@@ -234,6 +250,9 @@ beforeEach(() => {
   state.damageCapShown = false;
   state.damageCapInteractive = false;
   state.setDamageCapInteractive.mockClear();
+  state.killPaceShown = false;
+  state.killPaceInteractive = false;
+  state.setKillPaceInteractive.mockClear();
   state.captureFocus.mockClear();
   state.returnFocus.mockClear();
   ctx.overlayInteractiveMode = false;
@@ -374,6 +393,24 @@ describe("overlay interaction hotkey", () => {
     expect(toggleOverlayInteractionMode("hotkey")).toBe(true);
     expect(state.setLootInteractive).toHaveBeenCalledWith(true, { focus: true });
     expect(state.setDamageCapInteractive).toHaveBeenCalledWith(true, { focus: false });
+  });
+
+  it("takes the live KPM card interactive and back, with the focus only when it is alone", () => {
+    state.killPaceShown = true;
+
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(true);
+    expect(state.setKillPaceInteractive).toHaveBeenCalledWith(true, { focus: true });
+
+    state.killPaceInteractive = true;
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(false);
+    expect(state.setKillPaceInteractive).toHaveBeenLastCalledWith(false, { focus: true });
+    expect(state.returnFocus).toHaveBeenCalledOnce();
+
+    state.killPaceInteractive = false;
+    state.damageCapShown = true;
+    expect(toggleOverlayInteractionMode("hotkey")).toBe(true);
+    expect(state.setDamageCapInteractive).toHaveBeenCalledWith(true, { focus: true });
+    expect(state.setKillPaceInteractive).toHaveBeenLastCalledWith(true, { focus: false });
   });
 
   it("does nothing while no overlay is on screen", () => {

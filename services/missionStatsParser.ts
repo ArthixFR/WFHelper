@@ -21,6 +21,7 @@ import {
   SYNC_CONSUMABLES,
 } from "./arbiRunParser";
 import { createEndlessRotationParser } from "./endlessRotationParser";
+import { isFighting, killPaceAt, killsAt, type KillSample, type LiveMission } from "./killPace";
 import { createMissionRounds, type RoundSpan } from "./missionRounds";
 import { createMissionSteps } from "./missionSteps";
 
@@ -78,12 +79,8 @@ export interface ParsedMissionStats {
   stats: MissionRunStats;
 }
 
-interface KillSample {
-  t: number;
-  kills: number;
-}
-
 interface RunState {
+  id: number;
   missionType: string;
   node: string | null;
   startSec: number;
@@ -115,6 +112,7 @@ interface RunState {
 
 export function createMissionStatsParser() {
   let run: RunState | null = null;
+  let runs = 0;
   /** A mission began loading, so the next start is a new run and not another zone. */
   let loading = true;
   let sync: { missionType: string; node: string } | null = null;
@@ -137,7 +135,9 @@ export function createMissionStatsParser() {
   function start(missionType: string, t: number): void {
     const node =
       sync?.missionType === missionType && sync.node !== RAILJACK_TUNNEL ? sync.node : null;
+    runs += 1;
     run = {
+      id: runs,
       missionType,
       node,
       startSec: t,
@@ -361,6 +361,17 @@ export function createMissionStatsParser() {
     return null;
   }
 
+  /** The mission going on; null between two and in a hub. */
+  function live(): LiveMission | null {
+    if (!run || HUB_NODE.test(run.node ?? "")) return null;
+    return {
+      id: run.id,
+      missionType: run.missionType,
+      pace: killPaceAt(run.samples, run.startSec, lastSec),
+      fighting: isFighting(run.missionType, run.steps.inCell()),
+    };
+  }
+
   function reset(): void {
     run = null;
     sync = null;
@@ -369,7 +380,7 @@ export function createMissionStatsParser() {
     beginLoading();
   }
 
-  return { feedLine, reset };
+  return { feedLine, live, reset };
 }
 
 function round1(value: number): number {
@@ -381,23 +392,6 @@ function objectivesOf(r: RunState): MissionObjective[] {
   const stepped = r.steps.objective();
   if (stepped) return stepped.count > 0 ? [stepped] : [];
   return r.rounds.objectives(r.payouts);
-}
-
-/** Kills so far at a time, evened out between the two readings around it. */
-function killsAt(samples: readonly KillSample[], t: number): number {
-  let lo = 0;
-  let hi = samples.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (samples[mid].t <= t) lo = mid + 1;
-    else hi = mid;
-  }
-  if (lo === 0) return samples[0].kills;
-  const before = samples[lo - 1];
-  if (lo === samples.length) return before.kills;
-  const after = samples[lo];
-  const share = (t - before.t) / (after.t - before.t);
-  return Math.round(before.kills + (after.kills - before.kills) * share);
 }
 
 function waveStats(r: RunState, wave: RoundSpan): MissionWaveStats {

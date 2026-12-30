@@ -188,6 +188,19 @@ body {
   min-width: 0;
 }
 
+/* The live card's pace, on a line of its own above the grid. */
+#run-pace {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.15rem 0.5rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+}
+
+#run-pace[hidden] {
+  display: none;
+}
+
 .kpi-value {
   font-family: var(--font-display, "Rajdhani", sans-serif);
   font-size: 1.45rem;

@@ -13,7 +13,7 @@ import type {
   MissionRewardsPage,
   MissionRewardsPayload,
 } from "../config/shared/missionRewardsTypes";
-import { addLineListener, isMissionEndLine } from "../services/eeLogMonitor";
+import { addLineListener, addLogResetListener, isMissionEndLine } from "../services/eeLogMonitor";
 import { readGameInventory } from "../services/gameMemoryInventory";
 import * as missionRewards from "../services/missionRewards";
 import * as missionStats from "../services/missionStats";
@@ -22,6 +22,7 @@ import { onNodeLabelLearned } from "../services/learnedNodeLabels";
 import { loadRegionTranslation, nodeLabel } from "../services/regionNames";
 
 let unsubscribeLines: (() => void) | null = null;
+let unsubscribeLogReset: (() => void) | null = null;
 let unsubscribeInventory: (() => void) | null = null;
 let unsubscribeNodeLabels: (() => void) | null = null;
 let summaryListener: ((summary: MissionRewardSummary) => void) | null = null;
@@ -107,7 +108,7 @@ function pushPayload(): void {
 }
 
 function onEeLogLine(line: string, source: "dbwin" | "file"): void {
-  if (source === "file" && missionRewards.isTracking() && missionStats.processFileLine(line)) {
+  if (source === "file" && missionStats.processFileLine(line, missionRewards.isTracking())) {
     pushPayload();
   }
   const end = isMissionEndLine(line);
@@ -130,6 +131,8 @@ export function register(): void {
   missionRewards.setTrackingEnabled(ctx.overlaySettings.missionTrackingEnabled === true);
   unsubscribeLines?.();
   unsubscribeLines = addLineListener(onEeLogLine);
+  unsubscribeLogReset?.();
+  unsubscribeLogReset = addLogResetListener(missionStats.onLogReset);
   unsubscribeNodeLabels?.();
   unsubscribeNodeLabels = onNodeLabelLearned(pushPayload);
   unsubscribeInventory?.();
@@ -144,6 +147,8 @@ export function register(): void {
 export function stop(): void {
   unsubscribeLines?.();
   unsubscribeLines = null;
+  unsubscribeLogReset?.();
+  unsubscribeLogReset = null;
   unsubscribeNodeLabels?.();
   unsubscribeNodeLabels = null;
   sightings.clear();

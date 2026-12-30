@@ -36,6 +36,7 @@ import * as rivenOverlayIpc from "./rivenOverlayIpc";
 import * as rewardOverlayIpc from "./rewardOverlayIpc";
 import * as arbiOverlayIpc from "./arbiOverlayIpc";
 import * as damageCapOverlayIpc from "./damageCapOverlayIpc";
+import * as killPaceOverlayIpc from "./killPaceOverlayIpc";
 import * as lootRotationOverlayIpc from "./lootRotationOverlayIpc";
 import * as arbiRunTracker from "../services/arbiRunTracker";
 import * as ptRunTracker from "../services/profitTakerTracker";
@@ -155,11 +156,11 @@ function toggleOverlayInteractionMode(source = "unknown"): boolean | null {
   const lootShown = lootRotationOverlayIpc.isLootRotationShown();
   const arbiLiveShown = arbiOverlayIpc.isArbiLiveShown();
   const damageCapShown = damageCapOverlayIpc.isDamageCapShown();
+  const killPaceShown = killPaceOverlayIpc.isKillPaceShown();
   const gameOverlayActive = plannerVisible || rewardVisible || (anyRivenVisible && rivenLeftExists);
+  const cardShown = lootShown || arbiLiveShown || damageCapShown || killPaceShown;
 
-  if (!gameOverlayActive && !appOverlayShown && !lootShown && !arbiLiveShown && !damageCapShown) {
-    return null;
-  }
+  if (!gameOverlayActive && !appOverlayShown && !cardShown) return null;
 
   const next = anyRivenVisible
     ? !rivenOverlayIpc.isRivenInteractiveMode()
@@ -171,7 +172,9 @@ function toggleOverlayInteractionMode(source = "unknown"): boolean | null {
           ? !lootRotationOverlayIpc.isLootRotationInteractive()
           : arbiLiveShown
             ? !arbiOverlayIpc.isArbiLiveInteractive()
-            : !damageCapOverlayIpc.isDamageCapInteractive();
+            : damageCapShown
+              ? !damageCapOverlayIpc.isDamageCapInteractive()
+              : !killPaceOverlayIpc.isKillPaceInteractive();
   if (next) warframeStatus.captureWarframeFocus();
   if (anyRivenVisible) {
     rivenOverlayIpc.setRivenInteractiveMode(next);
@@ -195,6 +198,12 @@ function toggleOverlayInteractionMode(source = "unknown"): boolean | null {
   if (damageCapShown) {
     damageCapOverlayIpc.setDamageCapInteractive(next, {
       focus: !gameOverlayActive && !appOverlayShown && !lootShown && !arbiLiveShown,
+    });
+  }
+  if (killPaceShown) {
+    killPaceOverlayIpc.setKillPaceInteractive(next, {
+      focus:
+        !gameOverlayActive && !appOverlayShown && !lootShown && !arbiLiveShown && !damageCapShown,
     });
   }
   // After the flip: going unfocusable hands the foreground down the z-order first.
@@ -293,6 +302,7 @@ function broadcastToOpenOverlays(channel: string, payload: unknown): void {
   arbiOverlayIpc.arbiSummaryWindowsController.sendOverlayEvent(channel, payload);
   lootRotationOverlayIpc.sendToLootRotationWindow(channel, payload);
   damageCapOverlayIpc.sendToDamageCapWindow(channel, payload);
+  killPaceOverlayIpc.sendToKillPaceWindow(channel, payload);
   rivenOverlayIpc.forEachRivenWindow((win) => win.webContents.send(channel, payload));
   const toast = ctx.tradeNotificationWindow;
   if (toast && !toast.isDestroyed()) toast.webContents.send(channel, payload);
@@ -351,6 +361,7 @@ const settingsController = createOverlaySettingsController({
   onToggleAppOverlay: (source) => {
     toggleAppOverlay(source);
   },
+  onToggleKillPace: killPaceOverlayIpc.toggleKillPace,
   configureWarframeLifecycle,
 });
 
@@ -359,6 +370,7 @@ rivenOverlayIpc.configureOverlaySettingsPersistence(settingsController.saveOverl
 arbiOverlayIpc.configureOverlaySettingsPersistence(settingsController.saveOverlaySettings);
 lootRotationOverlayIpc.configureOverlaySettingsPersistence(settingsController.saveOverlaySettings);
 damageCapOverlayIpc.configureOverlaySettingsPersistence(settingsController.saveOverlaySettings);
+killPaceOverlayIpc.configureOverlaySettingsPersistence(settingsController.saveOverlaySettings);
 
 function onRelicSelectionTrigger(source: string): void {
   rewardOverlayIpc.onRelicSelectionTrigger(
@@ -404,6 +416,7 @@ function applyOverlayAvailabilitySettings(previousSettings: OverlaySettings): vo
   if (!isDamageCapOverlayEnabled(ctx.overlaySettings)) {
     damageCapOverlayIpc.hideDamageCap("settings");
   }
+  killPaceOverlayIpc.syncKillPaceOverlay();
 
   if (!ctx.overlaySettings.appOverlayHotkeyEnabled) hideAppOverlay("settings");
 }
@@ -432,7 +445,9 @@ function moveInteractiveOverlayWindow(sender: WebContents, rawDelta: unknown): v
         ? !lootRotationOverlayIpc.isLootRotationInteractive()
         : damageCapOverlayIpc.isDamageCapWindow(win)
           ? !damageCapOverlayIpc.isDamageCapInteractive()
-          : !ctx.overlayInteractiveMode;
+          : killPaceOverlayIpc.isKillPaceWindow(win)
+            ? !killPaceOverlayIpc.isKillPaceInteractive()
+            : !ctx.overlayInteractiveMode;
   if (dragBlocked) return;
 
   const delta = asRecord(rawDelta) ?? {};
@@ -464,6 +479,7 @@ function register(): void {
             !isRivenOverlayWindow(win) &&
             !lootRotationOverlayIpc.isLootRotationWindow(win) &&
             !damageCapOverlayIpc.isDamageCapWindow(win) &&
+            !killPaceOverlayIpc.isKillPaceWindow(win) &&
             !arbiOverlayIpc.isArbiSummaryWindow(win))
         )
           return;
@@ -489,6 +505,7 @@ function register(): void {
       else if (kind === "arbiSummary") arbiOverlayIpc.positionArbiSummaryWindow();
       else if (kind === "lootRotation") lootRotationOverlayIpc.positionLootRotationWindow();
       else if (kind === "damageCap") damageCapOverlayIpc.positionDamageCapWindow();
+      else if (kind === "killPace") killPaceOverlayIpc.positionKillPaceWindow();
       else if (kind === "rivenLeft" || kind === "rivenRight")
         rivenOverlayIpc.positionRivenOverlayWindows();
     },
@@ -500,6 +517,7 @@ function register(): void {
       if (kind === "arbiSummary") return arbiOverlayIpc.getArbiSummaryPlacementRect();
       if (kind === "lootRotation") return lootRotationOverlayIpc.getLootRotationPlacementRect();
       if (kind === "damageCap") return damageCapOverlayIpc.getDamageCapPlacementRect();
+      if (kind === "killPace") return killPaceOverlayIpc.getKillPacePlacementRect();
       if (kind === "rivenLeft") return rivenOverlayIpc.getRivenPlacementRects().left;
       if (kind === "rivenRight") return rivenOverlayIpc.getRivenPlacementRects().right;
       return null;
@@ -510,6 +528,7 @@ function register(): void {
   arbiOverlayIpc.register();
   lootRotationOverlayIpc.register();
   damageCapOverlayIpc.register();
+  killPaceOverlayIpc.register();
   registerAppOverlay();
 
   handleAuthorized(OVERLAY_GET_SETTINGS, assertMainRendererSender, async () => {
@@ -686,6 +705,10 @@ function register(): void {
           ...rel(damageCapOverlayIpc.getDamageCapPlacementRect()),
           scale: userScale("damageCap"),
         },
+        killPace: {
+          ...rel(killPaceOverlayIpc.getKillPacePlacementRect()),
+          scale: userScale("killPace"),
+        },
       },
     };
   });
@@ -758,6 +781,8 @@ function register(): void {
         lootRotationOverlayIpc.positionLootRotationWindow();
       } else if (key === "damageCap") {
         damageCapOverlayIpc.positionDamageCapWindow();
+      } else if (key === "killPace") {
+        killPaceOverlayIpc.positionKillPaceWindow();
       } else {
         arbiOverlayIpc.positionArbiSummaryWindow();
       }

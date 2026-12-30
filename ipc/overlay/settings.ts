@@ -7,6 +7,7 @@ import { normalizeRewardBestPick } from "../../config/shared/rewardBestPick";
 import { normalizeWfmAwayIdleMinutes, normalizeWfmHoldMinutes } from "../../config/shared/wfm";
 import { asRecord } from "../../config/shared/objectValidation";
 import {
+  isKillPaceOverlayEnabled,
   isScalableOverlayWindow,
   LEGACY_INTERACTION_HOTKEY,
   normalizeRewardOverlaySeconds,
@@ -39,6 +40,7 @@ type OverlayCtx = {
   overlayInteractionHotkeyRegistered: string | null;
   rivenRescanHotkeyRegistered: string | null;
   appOverlayHotkeyRegistered?: string | null;
+  killPaceHotkeyRegistered?: string | null;
   overlayInteractiveMode: boolean;
 };
 
@@ -60,6 +62,7 @@ type OverlaySettingsControllerOptions = {
   onToggleOverlayInteractionMode: (source?: string) => void;
   onRivenRescanTrigger: (source?: string) => void;
   onToggleAppOverlay: (source?: string) => void;
+  onToggleKillPace: (source?: string) => void;
   configureWarframeLifecycle: (enabled: boolean) => Promise<void>;
 };
 
@@ -123,6 +126,7 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
     onToggleOverlayInteractionMode,
     onRivenRescanTrigger,
     onToggleAppOverlay,
+    onToggleKillPace,
   } = options;
 
   function normalizeFissureAlerts(
@@ -322,6 +326,12 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
         normalizeLootRotationSeconds(defaults.damageCapSeconds, 20),
       ),
       damageCapOnlyMine: booleanSetting("damageCapOnlyMine"),
+      killPaceOverlayEnabled: booleanSetting("killPaceOverlayEnabled"),
+      killPaceHotkeyEnabled: booleanSetting("killPaceHotkeyEnabled"),
+      killPaceHotkey: normalizeHotkey(
+        candidate.killPaceHotkey ?? defaults.killPaceHotkey,
+        String(defaults.killPaceHotkey),
+      ),
       arbiTrackingEnabled: booleanSetting("arbiTrackingEnabled"),
       missionTrackingEnabled: booleanSetting("missionTrackingEnabled"),
       autoInventorySyncEnabled: booleanSetting("autoInventorySyncEnabled"),
@@ -434,11 +444,22 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
     ctx.appOverlayHotkeyRegistered = null;
   }
 
+  function unregisterKillPaceHotkey(): void {
+    if (!ctx.killPaceHotkeyRegistered) return;
+    try {
+      globalShortcut.unregister(ctx.killPaceHotkeyRegistered);
+    } catch (err) {
+      log.warn("[KillPaceHotkey] unregister failed:", normalizeErrorMessage(err));
+    }
+    ctx.killPaceHotkeyRegistered = null;
+  }
+
   function unregisterOverlayHotkey(): void {
     unregisterOverlayTriggerHotkey();
     unregisterOverlayInteractionHotkey();
     unregisterRivenRescanHotkey();
     unregisterAppOverlayHotkey();
+    unregisterKillPaceHotkey();
   }
 
   function registerOverlayTriggerHotkey(): boolean {
@@ -548,6 +569,31 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
     }
   }
 
+  function registerKillPaceHotkey(): boolean {
+    unregisterKillPaceHotkey();
+
+    // The key stays the game's own as long as there is no card to toggle.
+    if (!isKillPaceOverlayEnabled(ctx.overlaySettings)) return false;
+    if (!ctx.overlaySettings.killPaceHotkeyEnabled) return false;
+
+    const accelerator = String(ctx.overlaySettings.killPaceHotkey || "");
+    if (!accelerator) return false;
+
+    try {
+      const ok = globalShortcut.register(accelerator, () => onToggleKillPace("hotkey"));
+      if (!ok) {
+        log.warn("[KillPaceHotkey] register failed:", accelerator);
+        return false;
+      }
+      ctx.killPaceHotkeyRegistered = accelerator;
+      log.info("[KillPaceHotkey] registered:", accelerator);
+      return true;
+    } catch (err) {
+      log.warn("[KillPaceHotkey] invalid shortcut:", accelerator, normalizeErrorMessage(err));
+      return false;
+    }
+  }
+
   // Hotkeys are only held while Warframe runs; main drives this via setHotkeysActive.
   let hotkeysActive = false;
 
@@ -560,7 +606,8 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
     const interactionOk = registerOverlayInteractionHotkey();
     const rescanOk = registerRivenRescanHotkey();
     const appOverlayOk = registerAppOverlayHotkey();
-    return triggerOk || interactionOk || rescanOk || appOverlayOk;
+    const killPaceOk = registerKillPaceHotkey();
+    return triggerOk || interactionOk || rescanOk || appOverlayOk || killPaceOk;
   }
 
   function setHotkeysActive(active: boolean): void {

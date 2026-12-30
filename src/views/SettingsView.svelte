@@ -257,6 +257,7 @@
     { key: "arbiSummary", labelKey: "settings.overlayScaleArbiSummary" },
     { key: "lootRotation", labelKey: "settings.overlayScaleLootRotation" },
     { key: "damageCap", labelKey: "settings.overlayScaleDamageCap" },
+    { key: "killPace", labelKey: "settings.overlayScaleKillPace" },
   ];
   let windowScales: Partial<Record<OverlayWindowKey, number>> = {};
   let rewardEditorOpen = false;
@@ -324,6 +325,9 @@
     "damageCapOverlayEnabled",
     "damageCapSeconds",
     "damageCapOnlyMine",
+    "killPaceOverlayEnabled",
+    "killPaceHotkeyEnabled",
+    "killPaceHotkey",
     "arbiTrackingEnabled",
     "missionTrackingEnabled",
     "autoInventorySyncEnabled",
@@ -399,6 +403,11 @@
       key: "damageCapOverlayEnabled",
       labelKey: "settings.damageCapOverlay",
       dataSetting: "damageCapOverlay",
+    },
+    {
+      key: "killPaceOverlayEnabled",
+      labelKey: "settings.killPaceOverlay",
+      dataSetting: "killPaceOverlay",
     },
   ];
 
@@ -476,6 +485,16 @@
       hintKey: "settings.appOverlayHotkeyHint",
       enabledAttrs: { dataSetting: "app-overlay-hotkey-enabled" },
       attrs: { dataSetting: "app-overlay-hotkey" },
+    },
+    {
+      enabledKey: "killPaceHotkeyEnabled",
+      field: "killPaceHotkey",
+      enabledLabelKey: "settings.killPaceHotkeyEnabled",
+      labelKey: "settings.killPaceHotkey",
+      placeholderKey: "settings.interactionHotkeyPlaceholder",
+      hintKey: "settings.killPaceHotkeyHint",
+      enabledAttrs: { dataSetting: "kill-pace-hotkey-enabled" },
+      attrs: { dataSetting: "kill-pace-hotkey" },
     },
   ];
 
@@ -740,6 +759,7 @@
     | "interactionHotkey"
     | "rivenRescanHotkey"
     | "appOverlayHotkey"
+    | "killPaceHotkey"
     | "tradeRepHotkey";
 
   function recordHotkey(field: HotkeyField, e: KeyboardEvent): void {

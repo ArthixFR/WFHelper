@@ -57,6 +57,7 @@ function renderSummary() {
   // A run still going has no record to open yet, nor an end.
   el("btn-details").hidden = live;
   el("run-end").hidden = live;
+  el("run-pace").hidden = !live;
   // The log records spawns, not kills: a run still going says so plainly.
   field("dronesLabel").textContent = t(
     live ? "overlay.arbi.droneSpawns" : "overlay.arbi.droneKills",
@@ -106,6 +107,7 @@ function renderSummary() {
       ? ` ±${format(data.expectedVitusStd)}`
       : "";
   for (const [id, value, decimals] of [
+    ["kpi-kpm", data.recentKpm, 0],
     ["kpi-actual", data.vitusActual, 0],
     ["kpi-drones", data.drones, 0],
     ["kpi-kills", data.totalEnemies, 0],
@@ -145,7 +147,8 @@ function renderSummaryPreview(state) {
   const unknown = state.previewVariant === "unknown";
   const long = state.previewVariant === "long";
   onSummaryData({
-    live: false,
+    live: state.previewVariant === "live",
+    recentKpm: 412,
     id: "preview",
     node: long ? "Outer Terminus (Pluto)" : "Casta (Ceres)",
     tier: unknown ? null : long ? "F" : "A",

@@ -171,6 +171,22 @@ export function addLineListener(listener: EeLogLineListener): () => void {
   };
 }
 
+const logResetListeners = new Set<() => void>();
+
+/** Called when the game starts a new EE.log, so nothing from the old one goes on. */
+export function addLogResetListener(listener: () => void): () => void {
+  logResetListeners.add(listener);
+  return () => {
+    logResetListeners.delete(listener);
+  };
+}
+
+function notifyLogReset(): void {
+  notifyEeLogReset();
+  notifyPtEeLogReset();
+  for (const listener of logResetListeners) listener();
+}
+
 export { RIVEN_PATTERNS, forceEndRivenSession, resumeRivenSession };
 
 /** The game writes settings (interface scale included) to EE.cfg lazily; this
@@ -303,8 +319,7 @@ function pollReadNewBytes(): void {
           lineRemainder = "";
           lastLoginCompleteAt = 0;
           uptimeTracker.reset();
-          notifyEeLogReset();
-          notifyPtEeLogReset();
+          notifyLogReset();
         }
       } catch {
         // ignore stat errors; retry next tick
@@ -810,8 +825,7 @@ export function startWatching(
     lastSize = 0;
     lineRemainder = "";
     lastLoginCompleteAt = 0;
-    notifyEeLogReset();
-    notifyPtEeLogReset();
+    notifyLogReset();
   });
 
   pollTimer = setInterval(pollReadNewBytes, POLL_INTERVAL_MS);

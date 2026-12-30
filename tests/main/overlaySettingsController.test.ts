@@ -13,6 +13,7 @@ function buildController() {
     overlayInteractionHotkeyRegistered: null,
     rivenRescanHotkeyRegistered: null,
     appOverlayHotkeyRegistered: null as string | null,
+    killPaceHotkeyRegistered: null as string | null,
   };
 
   const registerCallbacks = new Map<string, () => void>();
@@ -47,6 +48,7 @@ function buildController() {
     onToggleOverlayInteractionMode: vi.fn(),
     onRivenRescanTrigger: vi.fn(),
     onToggleAppOverlay: vi.fn(),
+    onToggleKillPace: vi.fn(),
     configureWarframeLifecycle: vi.fn(async (_enabled: boolean) => {}),
   };
 
@@ -645,6 +647,24 @@ describe("overlay settings controller", () => {
 
     controller.setHotkeysActive(false);
     expect(ctx.appOverlayHotkeyRegistered).toBeNull();
+  });
+
+  it("holds the live KPM hotkey only while that overlay is on", () => {
+    const { controller, deps, ctx, registerCallbacks } = buildController();
+    const accelerator = String(OVERLAY_SETTINGS_DEFAULTS.killPaceHotkey);
+    controller.setHotkeysActive(true);
+    expect(registerCallbacks.has(accelerator)).toBe(false);
+
+    controller.setOverlaySettings({ killPaceOverlayEnabled: true });
+    controller.registerOverlayHotkey();
+    expect(ctx.killPaceHotkeyRegistered).toBe(accelerator);
+    registerCallbacks.get(accelerator)?.();
+    expect(deps.onToggleKillPace).toHaveBeenCalledWith("hotkey");
+
+    controller.setOverlaySettings({ killPaceHotkeyEnabled: false });
+    controller.registerOverlayHotkey();
+    expect(ctx.killPaceHotkeyRegistered).toBeNull();
+    expect(registerCallbacks.has(accelerator)).toBe(false);
   });
 
   it("keeps a cleared riven rescan hotkey on its default instead of unbinding it", () => {

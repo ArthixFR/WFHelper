@@ -22,7 +22,8 @@ function isOverlayOwned(accelerator: string): boolean {
     accelerator === ctx.overlayHotkeyRegistered ||
     accelerator === ctx.overlayInteractionHotkeyRegistered ||
     accelerator === ctx.rivenRescanHotkeyRegistered ||
-    accelerator === ctx.appOverlayHotkeyRegistered
+    accelerator === ctx.appOverlayHotkeyRegistered ||
+    accelerator === ctx.killPaceHotkeyRegistered
   );
 }
 

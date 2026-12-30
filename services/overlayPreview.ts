@@ -11,6 +11,7 @@ const FILES: Record<OverlayLayoutKind, string> = {
   tradeNotification: "trade-notification.html",
   lootRotation: "loot-rotation-overlay.html",
   damageCap: "damage-cap-overlay.html",
+  killPace: "kill-pace-overlay.html",
 };
 
 export function overlayPreviewFilePaths(root: string): string[] {

@@ -37,7 +37,7 @@ function loadOverlayTheme(stored?: unknown) {
 const storedEffects = {
   overlayOpacity: 0.9,
   overlayOpacityOverrides: Object.fromEntries(
-    OVERLAY_LAYOUT_KINDS.map((kind, index) => [kind, (30 + index * 10) / 100]),
+    OVERLAY_LAYOUT_KINDS.map((kind, index) => [kind, (30 + index * 5) / 100]),
   ),
 };
 
@@ -50,7 +50,7 @@ it.each(OVERLAY_LAYOUT_KINDS)(
       ...Object.fromEntries(
         OVERLAY_LAYOUT_KINDS.map((entry, index) => [
           overlayOpacityCssVar(entry),
-          `${30 + index * 10}%`,
+          `${30 + index * 5}%`,
         ]),
       ),
     };
@@ -82,7 +82,7 @@ it.each(OVERLAY_LAYOUT_KINDS)(
         }),
       kind,
     );
-    expect(values.get("--overlay-opacity-current")).toBe(`${30 + index * 10}%`);
+    expect(values.get("--overlay-opacity-current")).toBe(`${30 + index * 5}%`);
     expect(values.get("--accent")).toBe("#3366ff");
     await new Promise<void>((resolve) => setImmediate(resolve));
     answer({ "--overlay-opacity": "90%", [overlayOpacityCssVar(kind)]: "55%" });

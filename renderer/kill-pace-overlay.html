@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none';"
+    />
+    <title data-i18n="overlay.killPace.title">Live KPM</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="kill-pace-overlay.css" />
+    <link rel="stylesheet" href="overlay-layout.css" />
+  </head>
+  <body>
+    <div id="panel">
+      <div id="pace">
+        <div class="part" id="recent">
+          <span id="kpm" data-reward-field="kpmValue">&mdash;</span>
+          <span id="kpm-label" data-reward-field="kpmLabel" data-i18n="missions.stats.kpm">KPM</span>
+        </div>
+        <div class="part" id="average-part">
+          <span id="average" data-reward-field="averageKpm"></span>
+        </div>
+        <div class="part" id="kills-part"><span id="kills" data-reward-field="killTotal"></span></div>
+        <div class="part" id="host-only" hidden>
+          <span data-reward-field="emptyText" data-i18n="overlay.killPace.hostOnly"
+            >Kills only show when you host</span
+          >
+        </div>
+        <button
+          id="btn-close"
+          data-reward-field="closeButton"
+          data-i18n-title="common.dismiss"
+          title="Dismiss"
+        >
+          &times;
+        </button>
+      </div>
+      <div id="footer">
+        <span data-reward-field="dragHint" data-i18n="overlay.hint.dragToMove">Drag to move</span>
+      </div>
+    </div>
+    <script src="reward-editor-bridge.js"></script>
+    <script src="overlay-drag.js"></script>
+    <script src="overlay-theme.js"></script>
+    <script src="overlay-i18n.js"></script>
+    <script src="reward-layout.js"></script>
+    <script src="kill-pace-overlay.js"></script>
+  </body>
+</html>

@@ -27,6 +27,7 @@ const state = vi.hoisted(() => {
     returnFocus: vi.fn(),
     options: null as null | { neverClickThrough?: () => boolean },
     live: null as ArbiLiveStats | null,
+    mission: null as { pace: { recentKpm: number | null } | null } | null,
     detailedAsked: [] as boolean[],
     invokers: new Map<string, (event: { sender: unknown }, ...args: unknown[]) => unknown>(),
     settings: {} as Record<string, unknown>,
@@ -85,6 +86,7 @@ vi.mock("../../ipc/overlay/windows", () => ({
     scheduleOverlayAutoHide: state.autoHide,
   }),
 }));
+vi.mock("../../services/missionStats", () => ({ liveMission: () => state.mission }));
 vi.mock("../../services/arbiRunTracker", () => ({
   getLiveArbiStats: (detailed = false) => {
     state.detailedAsked.push(detailed);
@@ -190,6 +192,22 @@ describe("arbitration live stats", () => {
     expect(state.send).toHaveBeenLastCalledWith(
       ARBI_SUMMARY_DATA,
       expect.objectContaining({ drones: 70 }),
+    );
+  });
+
+  it("adds the KPM of the last minute, or none while it is unknown", () => {
+    state.live = liveStats();
+    vi.advanceTimersByTime(2_000);
+    expect(state.send).toHaveBeenLastCalledWith(
+      ARBI_SUMMARY_DATA,
+      expect.objectContaining({ recentKpm: null }),
+    );
+    state.mission = { pace: { recentKpm: 312.4 } };
+    vi.advanceTimersByTime(2_000);
+    state.mission = null;
+    expect(state.send).toHaveBeenLastCalledWith(
+      ARBI_SUMMARY_DATA,
+      expect.objectContaining({ recentKpm: 312.4 }),
     );
   });
 

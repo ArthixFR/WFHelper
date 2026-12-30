@@ -51,6 +51,8 @@ function liveWindow(kind: OverlayLayoutKind) {
       return ctx.lootRotationWindow;
     case "damageCap":
       return ctx.damageCapWindow;
+    case "killPace":
+      return ctx.killPaceWindow;
   }
 }
 

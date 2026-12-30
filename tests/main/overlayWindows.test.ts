@@ -87,6 +87,31 @@ describe("createOverlayWindowsController", () => {
     expect(bounds.height).toBe(175);
   });
 
+  it("clears the minimap by a share of the 16:9 HUD, whatever the screen's shape", () => {
+    const at = (width: number, height: number) => {
+      const display = { id: 1, workArea: { x: 100, y: 0, width, height } };
+      return createOverlayWindowsController({
+        app: { getAppPath: () => "D:/app" } as never,
+        BrowserWindow: class {} as never,
+        screen: { getPrimaryDisplay: () => display, getAllDisplays: () => [display] } as never,
+        ctx: { overlaySettings: {} } as never,
+        log: { info: vi.fn(), warn: vi.fn() } as never,
+        hardenBrowserWindowNavigation: vi.fn(),
+        overlayWindowFile: "D:/app/renderer/overlay.html",
+        placement: "top-left",
+        leftRatio: 0.175,
+        displayMode: "primary",
+        windowWidth: 260,
+        windowHeight: 72,
+        minWindowWidth: 160,
+        minWindowHeight: 40,
+      }).getOverlayBoundsForActiveDisplay();
+    };
+
+    expect(at(1920, 1080)).toMatchObject({ x: 436, y: 8 });
+    expect(at(2560, 1080)).toMatchObject({ x: 436, y: 8 });
+  });
+
   it("uses saved manual positions when present", () => {
     const controller = createController({
       overlayWindowBounds: {

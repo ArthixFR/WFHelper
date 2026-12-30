@@ -17,6 +17,7 @@ interface MainProcessContext {
   arbiSummaryWindow: BrowserWindow | null;
   lootRotationWindow: BrowserWindow | null;
   damageCapWindow: BrowserWindow | null;
+  killPaceWindow: BrowserWindow | null;
   appOverlayWindow: BrowserWindow | null;
   currentInventoryPath: string | null;
   currentInventoryData: InventoryData;
@@ -27,6 +28,7 @@ interface MainProcessContext {
   overlayInteractionHotkeyRegistered: string | null;
   rivenRescanHotkeyRegistered: string | null;
   appOverlayHotkeyRegistered: string | null;
+  killPaceHotkeyRegistered: string | null;
   overlayInteractiveMode: boolean;
   overlayDismissedUntilMs: number;
   /** Relic era of the running fissure from EE.log ("omnia" = any era); null off-fissure. */
@@ -44,6 +46,7 @@ type PresenceKey =
   | "arbiSummaryWindow"
   | "lootRotationWindow"
   | "damageCapWindow"
+  | "killPaceWindow"
   | "appOverlayWindow"
   | "currentInventoryPath"
   | "watcher";
@@ -51,7 +54,8 @@ type QuotedKey =
   | "overlayHotkeyRegistered"
   | "overlayInteractionHotkeyRegistered"
   | "rivenRescanHotkeyRegistered"
-  | "appOverlayHotkeyRegistered";
+  | "appOverlayHotkeyRegistered"
+  | "killPaceHotkeyRegistered";
 
 const log = withScope("ctx");
 const presenceKeys: ReadonlySet<ContextKey> = new Set<PresenceKey>([
@@ -64,6 +68,7 @@ const presenceKeys: ReadonlySet<ContextKey> = new Set<PresenceKey>([
   "arbiSummaryWindow",
   "lootRotationWindow",
   "damageCapWindow",
+  "killPaceWindow",
   "appOverlayWindow",
   "currentInventoryPath",
   "watcher",
@@ -73,6 +78,7 @@ const quotedKeys: ReadonlySet<ContextKey> = new Set<QuotedKey>([
   "overlayInteractionHotkeyRegistered",
   "rivenRescanHotkeyRegistered",
   "appOverlayHotkeyRegistered",
+  "killPaceHotkeyRegistered",
 ]);
 
 const state: MainProcessContext = {
@@ -85,6 +91,7 @@ const state: MainProcessContext = {
   arbiSummaryWindow: null,
   lootRotationWindow: null,
   damageCapWindow: null,
+  killPaceWindow: null,
   appOverlayWindow: null,
   currentInventoryPath: null,
   currentInventoryData: null,
@@ -95,6 +102,7 @@ const state: MainProcessContext = {
   overlayInteractionHotkeyRegistered: null,
   rivenRescanHotkeyRegistered: null,
   appOverlayHotkeyRegistered: null,
+  killPaceHotkeyRegistered: null,
   overlayInteractiveMode: false,
   overlayDismissedUntilMs: 0,
   activeFissureTier: null,

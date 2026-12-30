@@ -11,6 +11,10 @@ import {
   DAMAGE_CAP_DATA,
   DAMAGE_CAP_INTERACTION,
   DAMAGE_CAP_READY,
+  KILL_PACE_CLOSE,
+  KILL_PACE_DATA,
+  KILL_PACE_INTERACTION,
+  KILL_PACE_READY,
   LOOT_ROTATION_CLOSE,
   LOOT_ROTATION_DATA,
   LOOT_ROTATION_INTERACTION,
@@ -73,6 +77,23 @@ contextBridge.exposeInMainWorld("damageCap", {
     onArbiIpc(DAMAGE_CAP_DATA, (_event: unknown, payload: unknown) => cb(payload)),
   onInteraction: (cb: (state: unknown) => void) =>
     onArbiIpc(DAMAGE_CAP_INTERACTION, (_event: unknown, state: unknown) => cb(state)),
+  onThemeVars: (cb: (vars: unknown) => void) =>
+    onArbiIpc(OVERLAY_THEME_VARS, (_event: unknown, vars: unknown) => cb(vars)),
+  onMessages: (cb: (messages: unknown) => void) =>
+    onArbiIpc(OVERLAY_MESSAGES, (_event: unknown, messages: unknown) => cb(messages)),
+});
+
+// So does the live KPM card.
+contextBridge.exposeInMainWorld("killPace", {
+  ready: () => ipcRenderer.send(KILL_PACE_READY),
+  close: () => ipcRenderer.send(KILL_PACE_CLOSE),
+  moveBy: (dx: number, dy: number) => ipcRenderer.send(OVERLAY_DRAG_MOVE, { dx, dy }),
+  getThemeVars: () => ipcRenderer.invoke(OVERLAY_GET_THEME_VARS),
+  getMessages: () => ipcRenderer.invoke(OVERLAY_GET_MESSAGES),
+  onData: (cb: (payload: unknown) => void) =>
+    onArbiIpc(KILL_PACE_DATA, (_event: unknown, payload: unknown) => cb(payload)),
+  onInteraction: (cb: (state: unknown) => void) =>
+    onArbiIpc(KILL_PACE_INTERACTION, (_event: unknown, state: unknown) => cb(state)),
   onThemeVars: (cb: (vars: unknown) => void) =>
     onArbiIpc(OVERLAY_THEME_VARS, (_event: unknown, vars: unknown) => cb(vars)),
   onMessages: (cb: (messages: unknown) => void) =>

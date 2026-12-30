@@ -193,8 +193,14 @@ export function createMissionSteps(missionType: string) {
     return missionType === "MT_VAULTS" ? { key: "hacked", count: hacked } : null;
   }
 
+  /** In a Netracell's kill zone, until its door has all the power it needs. */
+  function inCell(): boolean {
+    return countOf(["cell-reached"]) > countOf(["cell-cleared"]);
+  }
+
   return {
     feedLine,
+    inCell,
     objective,
     caches: (): number => caches,
     steps: (): MissionStep[] => steps,

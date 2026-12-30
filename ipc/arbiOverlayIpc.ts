@@ -26,6 +26,7 @@ import {
 } from "../config/shared/arbiSummary";
 import { getLiveArbiStats } from "../services/arbiRunTracker";
 import { getArbiTierMap } from "../services/arbiTiers";
+import { liveMission } from "../services/missionStats";
 import type { ArbiLiveStats, ArbiRunRecord } from "../config/shared/arbiTypes";
 import {
   ARBI_LIVE_UPDATED,
@@ -186,7 +187,7 @@ function showLiveOverlay(stats: ArbiLiveStats | null): void {
     arbiSummaryWindowsController.clearOverlayAutoHideTimer();
     arbiSummaryWindowsController.createOverlayWindow();
   }
-  sendLivePayload(payload);
+  sendLivePayload({ ...payload, recentKpm: liveMission()?.pace?.recentKpm ?? null });
 }
 
 function sendLivePayload(payload: ArbiSummaryPayload): void {

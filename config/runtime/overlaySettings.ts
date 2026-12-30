@@ -29,6 +29,7 @@ export const OVERLAY_WINDOW_KEYS = [
   "tradeNotification",
   "lootRotation",
   "damageCap",
+  "killPace",
 ] as const;
 export type OverlayWindowKey = (typeof OVERLAY_WINDOW_KEYS)[number];
 
@@ -127,6 +128,11 @@ export interface OverlaySettings {
   damageCapSeconds: number;
   /** Keep only the local player's hits; off shows the squad's with their names (host only). */
   damageCapOnlyMine: boolean;
+  /** Live kills per minute of the squad, in the modes where killing is the point. */
+  killPaceOverlayEnabled: boolean;
+  /** Shows or hides that card for the current mission, whatever its mode. */
+  killPaceHotkeyEnabled: boolean;
+  killPaceHotkey: string;
   arbiTrackingEnabled: boolean;
   /** Read the game's resident inventory after each mission; a missing key is off. */
   missionTrackingEnabled: boolean;
@@ -235,6 +241,10 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   damageCapOverlayEnabled: false,
   damageCapSeconds: 20,
   damageCapOnlyMine: true,
+  // Off by default: it stays on screen for the whole mission.
+  killPaceOverlayEnabled: false,
+  killPaceHotkeyEnabled: true,
+  killPaceHotkey: "F11",
   arbiTrackingEnabled: true,
   missionTrackingEnabled: false,
   autoInventorySyncEnabled: true,
@@ -324,6 +334,10 @@ export const isSynthesisOverlayEnabled = (s: OverlayToggleSettings) =>
 export const isDamageCapOverlayEnabled = (
   s: Partial<Pick<OverlaySettings, "damageCapOverlayEnabled">> | null | undefined,
 ) => s?.damageCapOverlayEnabled === true;
+/** Off unless turned on, unlike the toggles above. */
+export const isKillPaceOverlayEnabled = (
+  s: Partial<Pick<OverlaySettings, "killPaceOverlayEnabled">> | null | undefined,
+) => s?.killPaceOverlayEnabled === true;
 /** Off unless turned on, unlike the toggles above. */
 export const isArbiLiveOverlayEnabled = (
   s: Partial<Pick<OverlaySettings, "arbiLiveOverlayEnabled">> | null | undefined,
