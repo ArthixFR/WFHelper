@@ -80,7 +80,7 @@
   import SharedFilterBar from "../components/SharedFilterBar.svelte";
   import MarketBrowseView from "../components/market/MarketBrowseView.svelte";
   import MarketAlertsView from "../components/market/alerts/MarketAlertsView.svelte";
-  import MarketContractRow from "../components/market/MarketContractRow.svelte";
+  import MarketContractCard from "../components/market/MarketContractCard.svelte";
   import MarketOrderRow from "../components/market/MarketOrderRow.svelte";
   import WfmPresenceBar from "../components/market/WfmPresenceBar.svelte";
   import { attributeKeyword, contractInventoryMatch } from "../lib/marketContract.js";
@@ -1258,34 +1258,35 @@
               : ''}"
           >
             <div
-              class="grid gap-2.5 {$marketDensity === 'compact'
-                ? 'grid-cols-[repeat(auto-fill,minmax(336px,1fr))] [&_.order-row]:[zoom:1.2]'
-                : ''}"
+              class="grid min-w-0 gap-3.5 {isRivensTab
+                ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,27rem),1fr))]'
+                : $marketDensity === 'compact'
+                  ? 'grid-cols-[repeat(auto-fill,minmax(336px,1fr))] [&_.order-row]:[zoom:1.2]'
+                  : ''}"
             >
               {#if isRivensTab}
                 {#if contractsLoading}
                   <div
-                    class="rounded-lg border border-border bg-bg-surface px-2.5 py-2.5 text-sm text-text-muted"
+                    class="col-span-full rounded-lg border border-border bg-bg-surface px-2.5 py-2.5 text-sm text-text-muted"
                   >
                     {$tr("market.loadingContracts")}
                   </div>
                 {:else if contractsError}
                   <div
-                    class="rounded-lg border border-border bg-bg-surface px-2.5 py-2.5 text-sm text-danger"
+                    class="col-span-full rounded-lg border border-border bg-bg-surface px-2.5 py-2.5 text-sm text-danger"
                   >
                     {contractsError}
                   </div>
                 {:else if filteredContractRows.length === 0}
                   <div
-                    class="rounded-lg border border-border bg-bg-surface px-2.5 py-2.5 text-sm text-text-muted"
+                    class="col-span-full rounded-lg border border-border bg-bg-surface px-2.5 py-2.5 text-sm text-text-muted"
                   >
                     {$tr("market.noContracts")}
                   </div>
                 {:else}
                   {#each filteredContractRows as contract}
-                    <MarketContractRow
+                    <MarketContractCard
                       {contract}
-                      compact={$marketDensity === "compact"}
                       grade={contractGradeById.get(contract.id)}
                       inventoryMatch={contractMatchById.get(contract.id) ?? null}
                       busy={contractBusyIds.includes(contract.id)}
@@ -1298,7 +1299,7 @@
 
                   {#if $marketContracts.hasMore}
                     <button
-                      class="btn-secondary btn-sm justify-self-center mt-1"
+                      class="btn-secondary btn-sm col-span-full mt-1 justify-self-center"
                       on:click={loadMoreContracts}
                       disabled={contractsLoading}
                     >

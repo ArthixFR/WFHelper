@@ -47,12 +47,16 @@ export function rivenStatUnit(name) {
 
 // WFM sends the in-game signed value (zoom -4.4, recoil 4.6) and faction
 // damage as a multiplier (0.98), whether the stat is a buff or a curse.
-/** @param {{ name?: string | null, value: number }} stat */
-export function formatRivenListingStatValue(stat) {
+/**
+ * @param {{ name?: string | null, value: number }} stat
+ * @param {number} [percentDecimals]
+ */
+export function formatRivenListingStatValue(stat, percentDecimals = 0) {
   if (/^Damage Vs /i.test(stat.name || "")) return `x${stat.value.toFixed(2)}`;
   const sign = stat.value < 0 ? "−" : "+";
   if (isFlatRivenStat(stat.name)) {
     return `${sign}${Math.abs(Math.round(stat.value * 10) / 10)}${rivenStatUnit(stat.name)}`;
   }
-  return `${sign}${Math.abs(Math.round(stat.value))}%`;
+  const scale = 10 ** percentDecimals;
+  return `${sign}${Math.abs(Math.round(stat.value * scale) / scale)}%`;
 }

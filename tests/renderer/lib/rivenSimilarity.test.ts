@@ -49,6 +49,13 @@ describe("formatRivenListingStatValue", () => {
     expect(formatRivenListingStatValue({ name: "Multishot", value: -30.2 })).toBe("−30%");
   });
 
+  it("keeps a decimal when asked to", () => {
+    expect(formatRivenListingStatValue({ name: "Critical Damage", value: 152.34 }, 1)).toBe(
+      "+152.3%",
+    );
+    expect(formatRivenListingStatValue({ name: "Zoom", value: -31 }, 1)).toBe("−31%");
+  });
+
   it("prints melee range in metres, with no percent", () => {
     expect(formatRivenListingStatValue({ name: "Range", value: 2.84 })).toBe("+2.8");
     expect(formatRivenListingStatValue({ name: "range", value: -1.2 })).toBe("−1.2");

@@ -13,6 +13,22 @@ export function attributeKeyword(attribute: WfmContractAttribute): string {
   return "";
 }
 
+/**
+ * "Rubico Riven" plus the lowercase suffix WFM stores, split the way the game
+ * names a riven: "Rubico" and "Acri-satican".
+ */
+export function contractTitle(contract: Pick<WfmContract, "itemName" | "rivenSuffix">): {
+  weapon: string;
+  suffix: string;
+} {
+  const suffix = collapseSpaces(contract.rivenSuffix ?? "");
+  if (!suffix) return { weapon: contract.itemName, suffix: "" };
+  return {
+    weapon: contract.itemName.replace(/\s+riven$/i, "").trim() || contract.itemName,
+    suffix: suffix.charAt(0).toUpperCase() + suffix.slice(1),
+  };
+}
+
 type ContractIdentity = Pick<
   WfmContract,
   "weaponUrlName" | "rivenSuffix" | "modRank" | "rerolls" | "masteryLevel"

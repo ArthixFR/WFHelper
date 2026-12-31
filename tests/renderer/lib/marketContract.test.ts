@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { contractInventoryMatch, matchRivenListings } from "../../../src/lib/marketContract.js";
+import {
+  contractInventoryMatch,
+  contractTitle,
+  matchRivenListings,
+} from "../../../src/lib/marketContract.js";
 
 function contract(overrides: Partial<Parameters<typeof contractInventoryMatch>[0]> = {}) {
   return {
@@ -24,6 +28,22 @@ function riven(overrides: Partial<Parameters<typeof contractInventoryMatch>[1][n
     ...overrides,
   } as Parameters<typeof contractInventoryMatch>[1][number];
 }
+
+describe("contractTitle", () => {
+  it("names a listed riven the way the game does", () => {
+    expect(contractTitle({ itemName: "Rubico Riven", rivenSuffix: "acri-satican" })).toEqual({
+      weapon: "Rubico",
+      suffix: "Acri-satican",
+    });
+  });
+
+  it("keeps the listing name when WFM sends no suffix", () => {
+    expect(contractTitle({ itemName: "Rubico Riven", rivenSuffix: null })).toEqual({
+      weapon: "Rubico Riven",
+      suffix: "",
+    });
+  });
+});
 
 describe("contractInventoryMatch", () => {
   it("matches a listing backed by the same riven at the same rank", () => {
