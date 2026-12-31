@@ -120,7 +120,7 @@
 
 <button
   type="button"
-  class="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--ui-panel-border)] bg-[var(--ui-panel-bg)] p-2.5 pr-3.5 text-left text-inherit transition-[border-color,background-color] hover:border-accent-dim hover:bg-bg-hover"
+  class="grid min-w-0 grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-[var(--radius-lg)] border border-[var(--ui-panel-border)] bg-[var(--ui-panel-bg)] p-2 pr-3 text-left text-inherit transition-[border-color,background-color] hover:border-accent-dim hover:bg-bg-hover"
   data-roadmap-card={item.access}
   onclick={() => onOpen(item)}
 >
@@ -128,7 +128,7 @@
     class="grid overflow-hidden rounded-[var(--radius-md)] border bg-surface-card {ownership.border}"
     data-roadmap-ownership={card.ownership}
   >
-    <span class="flex h-16 items-center justify-center overflow-hidden p-1">
+    <span class="flex h-[3.3rem] items-center justify-center overflow-hidden p-1">
       <ItemImage
         src={item.imageUrl}
         alt={itemLabel(item)}
@@ -139,14 +139,14 @@
       />
     </span>
     <span
-      class="px-1 py-0.5 text-center font-display text-[0.8rem] font-bold leading-tight {ownership.label}"
+      class="px-1 py-0.5 text-center font-display text-[0.7rem] font-bold leading-tight {ownership.label}"
       >{$tr(ownership.key)}</span
     >
   </span>
 
   <span class="grid min-w-0 gap-1">
     <span class="flex min-w-0 items-center gap-1.5">
-      <strong class="min-w-0 truncate font-display text-lg leading-tight text-text-primary"
+      <strong class="min-w-0 truncate font-display text-[0.9rem] leading-tight text-text-primary"
         >{itemLabel(item)}</strong
       >
       {#if item.masteryReq > 0}
@@ -182,7 +182,7 @@
       {/if}
     </span>
 
-    <span class="text-[0.93rem] leading-snug text-text-primary" data-roadmap-todo
+    <span class="text-[0.8rem] leading-snug text-text-primary" data-roadmap-todo
       >{#each todo as part}{#if part.strong}<strong
             class="font-semibold {card.todo.key === 'mastery.roadmap.todoRankThenMarket'
               ? 'text-warning'
@@ -215,7 +215,7 @@
         {/if}
         {#if progressLabel}
           <span
-            class="min-w-[5.5rem] shrink-0 text-right text-[0.87rem] font-medium tabular-nums text-text-primary"
+            class="min-w-[4.7rem] shrink-0 text-right text-[0.78rem] font-medium tabular-nums text-text-primary"
             data-roadmap-progress>{progressLabel}</span
           >
         {/if}
@@ -223,7 +223,7 @@
     {/if}
 
     {#if card.notes.length > 0}
-      <span class="flex flex-wrap gap-x-3 text-[0.83rem] leading-snug text-text-muted">
+      <span class="flex flex-wrap gap-x-3 text-[0.75rem] leading-snug text-text-muted">
         {#each card.notes as note}
           <span class={note.key === "mastery.roadmap.mrLockedTitle" ? "text-warning" : ""}
             >{$tr(note.key, note.params)}</span
@@ -233,8 +233,8 @@
     {/if}
   </span>
 
-  <span class="grid min-w-[6.4rem] justify-items-end gap-0.5 text-right text-[0.8rem]">
-    <strong class="font-display text-lg leading-tight text-accent"
+  <span class="grid min-w-[5.5rem] justify-items-end gap-0.5 text-right text-[0.75rem]">
+    <strong class="font-display text-[0.9rem] leading-tight text-accent"
       >{$tr("mastery.roadmap.xpAmount", {
         amount: item.masteryXpRemaining.toLocaleString($locale),
       })}</strong
@@ -246,7 +246,7 @@
       style:--source-color={ROADMAP_SOURCE_COLORS[entry.source]}
     >
       <span class="h-2 w-2 rounded-[2px] bg-[var(--source-color)]" aria-hidden="true"></span>
-      <span class="text-[0.87rem] font-medium text-[color:var(--source-color)]">{sourceText}</span>
+      <span class="text-[0.78rem] font-medium text-[color:var(--source-color)]">{sourceText}</span>
       {sourceDetail}
     </span>
     {#if otherWay}
@@ -254,7 +254,7 @@
     {/if}
     {#if item.access === "marketBlueprint"}
       {#if item.marketCredits != null}
-        <span class="text-[0.87rem] font-medium text-text-primary"
+        <span class="text-[0.78rem] font-medium text-text-primary"
           >{$tr("world.creditsAmount", {
             amount: item.marketCredits.toLocaleString($locale),
           })}</span
@@ -272,10 +272,10 @@
     align-items: center;
     border-width: 1px;
     border-radius: var(--radius-sm);
-    height: calc(4rem / 3);
-    padding: 0 0.375rem;
+    height: 1.15rem;
+    padding: 0 0.35rem;
     font-family: var(--font-display);
-    font-size: 0.7rem;
+    font-size: 0.65rem;
     font-weight: 700;
     letter-spacing: 0.03em;
   }

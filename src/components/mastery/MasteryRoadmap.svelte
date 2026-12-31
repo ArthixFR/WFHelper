@@ -182,10 +182,10 @@
 
 <div class="grid gap-3" data-tour="mastery-roadmap" bind:this={root}>
   <div class="view-sticky-filters roadmap-filters">
-    <ThemedPanel className="grid gap-2.5 px-4 py-3">
+    <ThemedPanel className="grid gap-2 px-3.5 py-2.5">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <strong
-          class="font-display text-lg font-bold leading-tight text-text-primary"
+          class="font-display text-base font-bold leading-tight text-text-primary"
           aria-live="polite"
           data-roadmap-shown={entries.length}
           >{entries.length === 1
@@ -195,7 +195,7 @@
         {#if filtered}
           <button
             type="button"
-            class="text-sm font-medium text-accent underline underline-offset-4 hover:text-accent-bright"
+            class="text-[0.8rem] font-medium text-accent underline underline-offset-4 hover:text-accent-bright"
             data-roadmap-reset
             onclick={reset}>{$tr("common.reset")}</button
           >
@@ -213,7 +213,7 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-x-7 gap-y-2.5">
+      <div class="flex flex-wrap gap-x-6 gap-y-2">
         {#each groups.filter((entry) => entry.options.length > 0) as group (group.key)}
           <div
             class="flex flex-wrap items-center gap-1.5"
@@ -238,7 +238,7 @@
       <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5" data-roadmap-priority>
         <span class="roadmap-row-label">{$tr("mastery.roadmap.priority")}</span>
         <label
-          class="inline-flex min-h-[2.1rem] items-center gap-2 text-[0.93rem] font-medium text-text-primary"
+          class="inline-flex min-h-[1.8rem] items-center gap-2 text-[0.8rem] font-medium text-text-primary"
           title={$tr("mastery.roadmap.relicsFirstTitle")}
         >
           <input type="checkbox" bind:checked={$roadmapRelicsFirst} />
@@ -257,7 +257,7 @@
           {/each}
         </select>
         {#if view.twoWay.total > 0}
-          <span class="text-sm text-text-muted" data-roadmap-two-way
+          <span class="text-[0.8rem] text-text-muted" data-roadmap-two-way
             >{$roadmapRelicsFirst
               ? $tr("mastery.roadmap.twoWaySplit", {
                   relics: view.twoWay.relics,
@@ -312,9 +312,9 @@
     }
   }
   .roadmap-row-label {
-    min-width: 4.6rem;
+    min-width: 4rem;
     font-family: var(--font-display);
-    font-size: 0.93rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-secondary);
   }
@@ -322,13 +322,13 @@
   .roadmap-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    height: 2.1rem;
+    gap: 0.4rem;
+    height: 1.8rem;
     border: 1px solid var(--ui-control-border);
     border-radius: var(--radius-md);
     background: var(--ui-control-bg);
-    padding: 0 0.7rem 0 0.6rem;
-    font-size: 0.93rem;
+    padding: 0 0.6rem 0 0.5rem;
+    font-size: 0.8rem;
     font-weight: 500;
     white-space: nowrap;
     color: var(--text-secondary);
@@ -355,8 +355,8 @@
     color: var(--accent);
   }
   .roadmap-chip__box {
-    width: 0.85rem;
-    height: 0.85rem;
+    width: 0.75rem;
+    height: 0.75rem;
     flex-shrink: 0;
   }
   .roadmap-chip__box rect {

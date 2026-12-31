@@ -92,7 +92,7 @@
 
 {#snippet markBody(rank: number, source: RankSource)}
   <svg
-    class="h-[0.7rem] w-[0.65rem] shrink-0"
+    class="h-[0.6rem] w-[0.55rem] shrink-0"
     viewBox="0 0 11 12"
     fill="none"
     stroke="var(--mark-color)"
@@ -101,24 +101,24 @@
     stroke-linejoin="round"
     aria-hidden="true"><path d="M1.5 6l4-4 4 4M1.5 10.5l4-4 4 4" /></svg
   >
-  <strong class="font-display text-base font-bold leading-tight text-[color:var(--mark-color)]"
+  <strong class="font-display text-[0.85rem] font-bold leading-tight text-[color:var(--mark-color)]"
     >{$tr("rivens.mr", { level: rank })}</strong
   >
-  <span class="text-xs font-medium text-text-secondary">{sourceLabel(source)}</span>
+  <span class="text-[0.7rem] font-medium text-text-secondary">{sourceLabel(source)}</span>
 {/snippet}
 
-<ThemedPanel className="px-4 py-3">
+<ThemedPanel className="px-3.5 py-2.5">
   <div data-mastery-summary>
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5">
       {#if profile?.rank != null}
         <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5" data-mastery-rank>
           <strong
-            class="inline-flex items-center gap-2 whitespace-nowrap font-display text-3xl font-bold leading-none text-text-primary"
+            class="inline-flex items-center gap-2 whitespace-nowrap font-display text-2xl font-bold leading-none text-text-primary"
           >
             <span>{$tr("rivens.mr", { level: profile.rank })}</span>
             {#if bar && bar.reachedRank > bar.currentRank}
               <svg
-                class="h-3 w-[1.1rem] text-text-muted"
+                class="h-2.5 w-[0.95rem] text-text-muted"
                 viewBox="0 0 18 12"
                 fill="none"
                 stroke="currentColor"
@@ -135,26 +135,28 @@
             {/if}
           </strong>
           {#if bar}
-            <span class="whitespace-nowrap text-sm text-text-secondary"
+            <span class="whitespace-nowrap text-[0.8rem] text-text-secondary"
               >{$tr("mastery.bar.totalXp", { xp: format(bar.totalXp) })}</span
             >
             {#if bar.gainedXp > 0}
-              <span class="whitespace-nowrap text-sm font-semibold text-text-primary"
+              <span class="whitespace-nowrap text-[0.8rem] font-semibold text-text-primary"
                 >{$tr("mastery.roadmap.xpAmount", { amount: format(bar.gainedXp) })}</span
               >
             {/if}
           {:else}
-            <span class="text-sm text-text-secondary">{rankFallback}</span>
+            <span class="text-[0.8rem] text-text-secondary">{rankFallback}</span>
           {/if}
           {#if foundryNote}
-            <span class="text-sm font-semibold text-success">{foundryNote}</span>
+            <span class="text-[0.8rem] font-semibold text-success">{foundryNote}</span>
           {/if}
         </div>
       {/if}
 
-      <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-secondary">
+      <div
+        class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[0.8rem] text-text-secondary"
+      >
         <svg
-          class="h-[2.8rem] w-[2.8rem] shrink-0"
+          class="h-[2.35rem] w-[2.35rem] shrink-0"
           viewBox="0 0 42 42"
           role="img"
           aria-label="{masteredPercent.toFixed(1)}% {$tr('common.mastered')}"
@@ -192,7 +194,7 @@
         </svg>
         {#each counts as count (count.key)}
           <span class="whitespace-nowrap" data-summary-item={count.key}>
-            <strong class="font-display text-xl font-bold leading-none {count.tone}"
+            <strong class="font-display text-[1.05rem] font-bold leading-none {count.tone}"
               >{count.value}</strong
             >
             <span>{count.label}</span>
@@ -205,7 +207,7 @@
       <div class="flex items-end gap-3.5" data-mastery-rank-bar>
         <div class="relative min-w-0 flex-1">
           <!-- On the roadmap the row stays when empty, or a checkbox would move under the cursor. -->
-          <div class="relative {roadmap || marks.length > 0 ? 'h-[2.3rem]' : 'h-2.5'}">
+          <div class="relative {roadmap || marks.length > 0 ? 'h-[2rem]' : 'h-2.5'}">
             {#each markSources as source (source)}
               <span
                 class="rank-mark pointer-events-none invisible absolute left-0 top-0"
@@ -235,7 +237,7 @@
             {/each}
           </div>
           <div
-            class="relative h-3.5 overflow-hidden rounded-[var(--radius-sm)] bg-surface-hover"
+            class="relative h-3 overflow-hidden rounded-[var(--radius-sm)] bg-surface-hover"
             role="img"
             aria-label="{$tr('rivens.mr', { level: bar.currentRank })}, {$tr(
               'mastery.bar.totalXp',
@@ -265,7 +267,7 @@
             {/each}
           </div>
         </div>
-        <span class="shrink-0 whitespace-nowrap text-sm leading-[0.875rem] text-text-secondary"
+        <span class="shrink-0 whitespace-nowrap text-[0.8rem] leading-3 text-text-secondary"
           >{nextRankText}</span
         >
       </div>
@@ -274,7 +276,7 @@
     {#if roadmap}
       <!-- Keeps its height when nothing is left, or the filters below would jump. -->
       <div
-        class="mt-2.5 flex min-h-[1.35rem] flex-wrap items-center gap-x-5 gap-y-1 text-sm text-text-secondary"
+        class="mt-2.5 flex min-h-[1.2rem] flex-wrap items-center gap-x-5 gap-y-1 text-[0.8rem] text-text-secondary"
       >
         {#each gains as gain (gain.source)}
           <span
@@ -297,7 +299,7 @@
         {/each}
         <!-- Gated on a real price: "at 0p" would read as a genuine quote. -->
         {#if bestValue && bestValue.estimatedCost != null}
-          <span class="ml-auto text-sm text-text-secondary" data-mastery-best-value>
+          <span class="ml-auto text-[0.8rem] text-text-secondary" data-mastery-best-value>
             {$tr("mastery.roadmap.bestValue")}
             <strong class="mx-1 font-semibold text-info">{itemLabel(bestValue)}</strong>
             {$tr("mastery.roadmap.xpPerPlatAt", {
@@ -321,7 +323,7 @@
     border-radius: var(--radius-md);
     /* Opaque ground: the panel token is transparent under the minimal and border styles. */
     background: var(--surface-tooltip);
-    padding: 0.05rem 0.55rem 0.1rem;
+    padding: 0.05rem 0.45rem 0.1rem;
     white-space: nowrap;
   }
   .rank-mark.invisible {
