@@ -1,6 +1,7 @@
 // The squad's live kills per minute: a small card beside the game's minimap, on for the
-// whole mission in the modes where killing is the point. Its hotkey shows or hides it for
-// the mission at hand. Passive and click-through like the other overlays.
+// whole mission in the modes where killing is the point, or in all of them on request. Its
+// hotkey shows or hides it for the mission at hand. Passive and click-through like the other
+// overlays.
 
 import path from "node:path";
 
@@ -135,7 +136,8 @@ function isOnArbiCard(): boolean {
 
 function isWanted(mission: SquadMission): boolean {
   if (asked?.missionId === mission.id) return asked.shown;
-  return mission.fighting && mission.pace !== null && !isOnArbiCard();
+  const inMode = mission.fighting || ctx.overlaySettings.killPaceAlwaysShown === true;
+  return inMode && mission.pace !== null && !isOnArbiCard();
 }
 
 function refresh(): void {

@@ -328,6 +328,7 @@
     "damageCapSeconds",
     "damageCapOnlyMine",
     "killPaceOverlayEnabled",
+    "killPaceAlwaysShown",
     "killPaceHotkeyEnabled",
     "killPaceHotkey",
     "arbiTrackingEnabled",
@@ -1424,6 +1425,18 @@
                 dataSetting="damage-cap-only-mine"
               >
                 <input type="checkbox" bind:checked={form.damageCapOnlyMine} on:change={autoSave} />
+              </SettingsRow>
+              <SettingsRow
+                label={$tr("settings.killPaceAlwaysShown")}
+                hint={$tr("settings.killPaceAlwaysShownHint")}
+                dataSetting="kill-pace-always-shown"
+              >
+                <input
+                  type="checkbox"
+                  bind:checked={form.killPaceAlwaysShown}
+                  on:change={autoSave}
+                  disabled={!form.killPaceOverlayEnabled}
+                />
               </SettingsRow>
             </div>
           </SettingsSection>

@@ -1621,6 +1621,8 @@
   "settings.damageCapOnlyMine": "Show only my capped hits",
   "settings.damageCapOnlyMineHint": "Host only: as host, the game also logs your squad's hits. Off, they show with the player's name.",
   "settings.killPaceOverlay": "Live kills per minute, solo or as host",
+  "settings.killPaceAlwaysShown": "Show the live KPM in every mission",
+  "settings.killPaceAlwaysShownHint": "Also in modes that leave it out, such as Spy or Assassination. It stays hidden when there are no kills to read: as a client, unless a friend's app shares them.",
   "squadShare.title": "Share with friends",
   "squadShare.desc": "When you host, friends in your squad see your live kills and arbitration figures, then the kills of the finished mission, or the whole arbitration or Profit-Taker run. Hits past the damage cap go both ways, whoever hosts. Each of you needs WFHelper with sharing on.",
   "squadShare.info": "The two apps connect directly, so you and your friend see each other's IP address, as in a Warframe squad. A public network (HyperDHT) helps them find each other: it sees your IP address and public key, never your data. Only add people you know: a friend's app could send made-up figures.",

@@ -125,6 +125,39 @@ test("the live KPM sits beside the minimap and follows its mission and hotkey", 
   }
 });
 
+test("a setting shows the live KPM in the modes that leave it out", async () => {
+  const eeLog = test.info().outputPath("EE.log");
+  fs.writeFileSync(eeLog, "0.100 Sys [Diag]: Build Label: test\r\n");
+  const harness = await launchElectronTestHarness("wfh-kill-pace-always-", {
+    env: { WFHELPER_EE_LOG: eeLog },
+  });
+  try {
+    const { page } = harness;
+    await page.locator('#sidebar [data-view="settings"]').click();
+    await page.locator('[data-tour-tab="overlay"]').click();
+    const always = page.locator('[data-setting="kill-pace-always-shown"] input');
+    await expect(always).toBeDisabled();
+    await page.locator('[data-setting="killPaceOverlay"] input').check();
+    await expect(always).toBeEnabled();
+    await expect(always).not.toBeChecked();
+
+    fs.appendFileSync(eeLog, started(100, "MT_INTEL") + kills(100, 0) + kills(160, 60));
+    await page.waitForTimeout(3_000);
+    expect(await shown(harness)).toBe(false);
+
+    await always.check();
+    const overlay = await overlayWindow(harness, "kill-pace-overlay.html");
+    await expect(overlay.locator("#kills")).toHaveText("60 kills");
+    await always.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("kill-pace-always-setting.png") });
+
+    await always.uncheck();
+    await expect.poll(() => shown(harness)).toBe(false);
+  } finally {
+    await closeElectronTestHarness(harness);
+  }
+});
+
 test("an arbitration has its KPM on the live card instead", async () => {
   const eeLog = test.info().outputPath("EE.log");
   fs.writeFileSync(eeLog, "0.100 Sys [Diag]: Build Label: test\r\n");

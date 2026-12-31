@@ -629,6 +629,8 @@
   "settings.damageCapOnlyMine": "Nur meine gedeckelten Treffer anzeigen",
   "settings.damageCapOnlyMineHint": "Nur als Host: Als Host protokolliert das Spiel auch die Treffer des Trupps. Aus: Sie werden mit dem Spielernamen angezeigt.",
   "settings.killPaceOverlay": "Tötungen pro Minute live, solo oder als Host",
+  "settings.killPaceAlwaysShown": "Live-KPM in jeder Mission anzeigen",
+  "settings.killPaceAlwaysShownHint": "Auch in Modi, in denen sie sonst fehlt, etwa Spionage oder Attentat. Ohne lesbare Tötungen bleibt sie ausgeblendet: als Client, sofern nicht die App eines Freundes sie teilt.",
   "squadShare.title": "Mit Freunden teilen",
   "squadShare.desc": "Wenn du hostest, sehen Freunde in deinem Trupp deine Tötungen und Arbitrationswerte live und danach die Tötungen der beendeten Mission oder den ganzen Arbitrations- oder Profit-Taker-Lauf. Treffer über der Schadensgrenze gehen in beide Richtungen, egal wer hostet. Jeder braucht WFHelper mit aktiviertem Teilen.",
   "squadShare.info": "Die beiden Apps verbinden sich direkt, daher seht ihr gegenseitig eure IP-Adresse, wie in einem Warframe-Trupp. Ein öffentliches Netzwerk (HyperDHT) hilft ihnen, sich zu finden: Es sieht deine IP-Adresse und deinen öffentlichen Schlüssel, nie deine Daten. Füge nur Leute hinzu, die du kennst: Die App eines Freundes könnte erfundene Werte senden.",

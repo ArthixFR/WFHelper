@@ -152,6 +152,34 @@ describe("live KPM overlay", () => {
     expect(state.create).toHaveBeenCalledOnce();
   });
 
+  it("shows in every mode once asked to, but not without a pace nor beside the live card", () => {
+    state.settings = { killPaceOverlayEnabled: true, killPaceAlwaysShown: true };
+    state.mission = mission({ id: 1, missionType: "MT_INTEL", fighting: false, pace: null });
+    tick();
+    state.mission = spy();
+    state.arbi = { hostTelemetry: true };
+    state.settings = { ...state.settings, arbiLiveOverlayEnabled: true };
+    tick();
+    expect(state.create).not.toHaveBeenCalled();
+
+    state.arbi = null;
+    tick();
+    expect(isKillPaceShown()).toBe(true);
+
+    // The hotkey still hides it, for that mission alone.
+    toggleKillPace();
+    tick();
+    expect(isKillPaceShown()).toBe(false);
+    state.mission = spy(2);
+    tick();
+    expect(isKillPaceShown()).toBe(true);
+
+    // Turned off, the card leaves the mission going on.
+    state.settings = { killPaceOverlayEnabled: true };
+    tick();
+    expect(isKillPaceShown()).toBe(false);
+  });
+
   it("shows on the hotkey in a mode that leaves it out, for that mission alone", () => {
     state.mission = spy();
     toggleKillPace();

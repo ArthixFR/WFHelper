@@ -142,6 +142,8 @@ export interface OverlaySettings {
   damageCapOnlyMine: boolean;
   /** Live kills per minute of the squad, in the modes where killing is the point. */
   killPaceOverlayEnabled: boolean;
+  /** Shows that card in every mode, as long as there is a pace to show. */
+  killPaceAlwaysShown: boolean;
   /** Shows or hides that card for the current mission, whatever its mode. */
   killPaceHotkeyEnabled: boolean;
   killPaceHotkey: string;
@@ -262,6 +264,7 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   damageCapOnlyMine: true,
   // Off by default: it stays on screen for the whole mission.
   killPaceOverlayEnabled: false,
+  killPaceAlwaysShown: false,
   killPaceHotkeyEnabled: true,
   killPaceHotkey: "F11",
   arbiTrackingEnabled: true,

@@ -346,6 +346,7 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
       ),
       damageCapOnlyMine: booleanSetting("damageCapOnlyMine"),
       killPaceOverlayEnabled: booleanSetting("killPaceOverlayEnabled"),
+      killPaceAlwaysShown: booleanSetting("killPaceAlwaysShown"),
       killPaceHotkeyEnabled: booleanSetting("killPaceHotkeyEnabled"),
       killPaceHotkey: normalizeHotkey(
         candidate.killPaceHotkey ?? defaults.killPaceHotkey,
