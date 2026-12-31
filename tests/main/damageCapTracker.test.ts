@@ -120,6 +120,21 @@ describe("damage cap tracker owners", () => {
 });
 
 describe("damage cap tracker, hits without a real amount", () => {
+  it("remembers which hits a teammate's own app sent", () => {
+    let saved: ReturnType<DamageCapStore["read"]> = null;
+    const store: DamageCapStore = { read: () => saved, write: (next) => (saved = next) };
+    const tracker = createDamageCapTracker({ store });
+    tracker.missionStart("A", null);
+    tracker.hit(hit(3e9), { player: "Oxysifyy", mine: false });
+    tracker.hit(hit(4e9), { player: "bossip", mine: false, shared: true });
+    tracker.missionEnd();
+    const revived = reviveDamageCapHistory(JSON.parse(JSON.stringify(saved)));
+    expect(revived?.missions[0]?.hits.map(({ player, shared }) => [player, shared])).toEqual([
+      ["bossip", true],
+      ["Oxysifyy", undefined],
+    ]);
+  });
+
   it("records them at the cap and marks them as not exact", () => {
     const tracker = createDamageCapTracker();
     tracker.hit({ ...hit(0), base: null });

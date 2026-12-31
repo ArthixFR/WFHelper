@@ -53,11 +53,9 @@ function renderSummary() {
   if (!data) return;
   const live = data.live === true;
 
+  el("panel-label").textContent = t(live ? "overlay.arbi.live" : "overlay.arbi.complete");
   // Figures from the app of the friend who hosts, not from this player's own log.
-  const via = live && typeof data.via === "string" ? data.via : "";
-  el("panel-label").textContent = via
-    ? t("overlay.share.via", { name: via })
-    : t(live ? "overlay.arbi.live" : "overlay.arbi.complete");
+  el("shared").hidden = !live || !data.via;
   // A run still going has no record to open yet, nor an end.
   el("btn-details").hidden = live;
   el("run-end").hidden = live;
@@ -152,6 +150,7 @@ function renderSummaryPreview(state) {
   const long = state.previewVariant === "long";
   onSummaryData({
     live: state.previewVariant === "live",
+    via: "Tenno",
     recentKpm: 412,
     id: "preview",
     node: long ? "Outer Terminus (Pluto)" : "Casta (Ceres)",

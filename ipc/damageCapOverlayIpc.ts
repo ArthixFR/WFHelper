@@ -310,7 +310,7 @@ export function addFriendHits(player: string, hits: readonly SharedHit[]): void 
   for (const hit of hits) {
     mission = tracker.hit(
       { ...hit, uptime: null, applied: DAMAGE_CAP, source: null, target: null },
-      { player, mine: false },
+      { player, mine: false, shared: true },
     );
   }
   if (!mission) return;

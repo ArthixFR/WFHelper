@@ -152,7 +152,7 @@ function refresh(): void {
   }
   controller.sendOverlayEvent(
     KILL_PACE_DATA,
-    mission.pace && { ...mission.pace, via: mission.via },
+    mission.pace && { ...mission.pace, shared: mission.via !== null },
   );
 }
 

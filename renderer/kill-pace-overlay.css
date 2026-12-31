@@ -90,16 +90,8 @@ body {
   color: var(--accent-bright);
 }
 
-/* A long name gives way before any figure does. */
-#via-part {
-  min-width: 0;
-}
-
-#via {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  /* The trimmed box would cut the tails of the letters. */
-  text-box: normal;
+#shared {
+  display: flex;
 }
 
 #kpm-label {

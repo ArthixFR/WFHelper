@@ -7,6 +7,7 @@
   } from "../../lib/damageCap.js";
   import { locale, tr } from "../../lib/i18n.js";
   import type { DamageCapHit } from "../../types/ipc.js";
+  import SharedMark from "../SharedMark.svelte";
 
   interface Props {
     /** `mission` names where the hit happened, for a period list. */
@@ -42,6 +43,7 @@
           <span class="max-w-[50%] shrink-0 truncate text-xs text-accent" data-damage-cap-player>
             {hit.player}
           </span>
+          {#if hit.shared}<SharedMark name={hit.player} class="self-center text-accent" />{/if}
         {/if}
       </span>
       <span class="text-xs text-text-muted">{damageTypeLabel(hit.damageType, $tr)}</span>

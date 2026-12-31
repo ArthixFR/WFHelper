@@ -102,13 +102,18 @@ function render() {
     const who = document.createElement("span");
     who.className = "hit-who";
     who.append(source);
-    // A teammate's hit, only ever in the host's log: name who dealt it.
+    // A teammate's hit, from the host's log or their own app: name who dealt it.
     if (hit.mine === false && hit.player) {
       const player = document.createElement("span");
       player.className = "hit-player";
       player.dataset.rewardField = "hitPlayer";
       player.textContent = hit.player;
       who.append(player);
+      if (hit.shared) {
+        const mark = document.createElement("i");
+        mark.className = "shared-mark";
+        who.append(mark);
+      }
     }
     const type = document.createElement("span");
     type.className = "hit-type";

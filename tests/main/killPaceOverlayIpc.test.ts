@@ -119,7 +119,7 @@ describe("live KPM overlay", () => {
     state.mission = mission();
     tick();
     expect(state.create).toHaveBeenCalledOnce();
-    expect(state.send).toHaveBeenLastCalledWith(KILL_PACE_DATA, { ...PACE, via: null });
+    expect(state.send).toHaveBeenLastCalledWith(KILL_PACE_DATA, { ...PACE, shared: false });
 
     state.mission = mission({ pace: { ...PACE, recentKpm: 300 } });
     tick();
@@ -127,7 +127,7 @@ describe("live KPM overlay", () => {
     expect(state.send).toHaveBeenLastCalledWith(KILL_PACE_DATA, {
       ...PACE,
       recentKpm: 300,
-      via: null,
+      shared: false,
     });
 
     state.mission = null;

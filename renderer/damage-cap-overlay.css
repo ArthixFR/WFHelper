@@ -156,6 +156,11 @@ body {
   min-width: 0;
 }
 
+.hit-who .shared-mark {
+  align-self: center;
+  color: var(--accent-bright);
+}
+
 .hit-source {
   overflow: hidden;
   text-overflow: ellipsis;

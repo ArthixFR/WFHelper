@@ -137,19 +137,19 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
     const pace = await overlayWindow(guest.harness, "kill-pace-overlay.html");
     await expect(pace.locator("#kills")).toHaveText("1,500 kills");
     await expect(pace.locator("#kpm")).toHaveText("1,440");
-    await expect(pace.locator("#via")).toHaveText("via HostTenno");
+    await expect(pace.locator("#shared .shared-mark")).toBeVisible();
     expect(
       await pace.evaluate(() => {
         const row = document.querySelector<HTMLElement>("#pace")!;
-        const via = document.querySelector<HTMLElement>("#via")!;
-        return row.scrollWidth <= row.clientWidth && via.scrollWidth <= via.clientWidth;
+        const panel = document.querySelector("#panel")!.getBoundingClientRect();
+        return row.scrollWidth <= row.clientWidth && panel.right <= innerWidth;
       }),
     ).toBe(true);
     await pace.screenshot({ path: test.info().outputPath("share-kpm.png") });
-    // The host's own card names nobody.
+    // The host's own card has no mark.
     const own = await overlayWindow(host.harness, "kill-pace-overlay.html");
     await expect(own.locator("#kills")).toHaveText("1,500 kills");
-    await expect(own.locator("#via")).toBeHidden();
+    await expect(own.locator("#shared")).toBeHidden();
 
     // Each player's hits reach the other one, under the name of whoever dealt them.
     // The host's log has some of the guest's too; only the guest's app is listened to.
@@ -168,6 +168,7 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
     const guestCap = await overlayWindow(guest.harness, "damage-cap-overlay.html");
     await expect(guestCap.locator(".hit-player")).toHaveText(["HostTenno"]);
     await expect(guestCap.locator("#count")).toHaveText("Capped hits: 2");
+    await expect(guestCap.locator(".shared-mark")).toHaveCount(1);
     await expect(hostCap.locator("#count")).toHaveText("Capped hits: 2");
     await guestCap.screenshot({ path: test.info().outputPath("share-damage-cap.png") });
 
@@ -199,14 +200,24 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
     );
     const card = await overlayWindow(guest.harness, "arbi-overlay.html");
     await expect(card.locator("#kpi-kpm")).toHaveText("240");
-    await expect(card.locator("#panel-label")).toContainText("via HostTenno");
+    await expect(card.locator("#shared .shared-mark")).toBeVisible();
     const hostCard = await overlayWindow(host.harness, "arbi-overlay.html");
     for (const cardOf of [hostCard, card]) {
       await expect(cardOf.locator("#kpi-drones")).toHaveText("1");
       await expect(cardOf.locator("#kpi-kpm")).toHaveText("240");
     }
-    await expect(hostCard.locator("#panel-label")).not.toContainText("via");
+    await expect(hostCard.locator("#shared")).toBeHidden();
     await card.screenshot({ path: test.info().outputPath("share-arbitration.png") });
+
+    // In the app the same mark says whose figures these are.
+    const { page } = guest.harness;
+    await page.locator('#sidebar [data-view="arbi"]').click();
+    await page.locator('[data-tour-tab="live"]').click();
+    const mark = page.locator("[data-arbi-live] [data-shared-by]");
+    await expect(mark).toHaveAttribute("title", "Shared by HostTenno");
+    await page
+      .locator("[data-arbi-live]")
+      .screenshot({ path: test.info().outputPath("share-live-tab.png") });
 
     // The host's app closes: its figures leave the guest's screen rather than stay frozen.
     await closeElectronTestHarness(host.harness);
@@ -223,7 +234,8 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
         { timeout: 45_000 },
       )
       .toBe(false);
-    await expect(friend).not.toContainText("Connected");
+    await openSharing(guest);
+    await expect(friend).toContainText("In your squad");
   } finally {
     for (const { harness } of apps) await closeElectronTestHarness(harness);
     await testnet.destroy();

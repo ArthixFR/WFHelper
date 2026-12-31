@@ -4,6 +4,7 @@
   import { tr } from "../../lib/i18n.js";
   import { invoke, on } from "../../lib/ipc.js";
   import { log } from "../../lib/log.js";
+  import SharedMark from "../SharedMark.svelte";
   import ThemedPanel from "../ThemedPanel.svelte";
   import ArbiTierBadge from "./ArbiTierBadge.svelte";
   import SummaryStrip, { type SummaryStripItem } from "../SummaryStrip.svelte";
@@ -107,6 +108,7 @@
       >
         <span class="h-2 w-2 animate-pulse rounded-full bg-success" aria-hidden="true"></span>
         {$tr("overlay.arbi.live")}
+        {#if overview.via}<SharedMark name={overview.via} />{/if}
       </span>
       <span class="text-lg font-semibold text-text-primary">{overview.node}</span>
       <ArbiTierBadge tier={overview.tier} size="md" class="self-center" />

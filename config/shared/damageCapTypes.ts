@@ -24,6 +24,8 @@ export interface DamageCapHit {
   player: string | null;
   /** True for the local player's hits, false for a teammate's, null when unknown. */
   mine: boolean | null;
+  /** Sent by that teammate's own app, not read from this player's log. */
+  shared?: true;
 }
 
 export interface DamageCapMission {

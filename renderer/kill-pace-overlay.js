@@ -36,9 +36,7 @@ function render() {
   el("average-part").hidden = !_pace;
   el("kills-part").hidden = !_pace;
   // Figures from the app of the friend who hosts, not from this player's own log.
-  const via = typeof _pace?.via === "string" ? _pace.via : "";
-  el("via").textContent = via ? t("overlay.share.via", { name: via }) : "";
-  el("via-part").hidden = !via;
+  el("shared-part").hidden = !_pace?.shared;
   el("host-only").hidden = !!_pace;
 }
 
@@ -54,7 +52,7 @@ function renderPreview(state) {
           kills: 1204,
           recentKpm: 412,
           averageKpm: 356,
-          via: state?.previewVariant === "shared" ? "Tenno" : null,
+          shared: state?.previewVariant === "shared",
         };
   _interactive = true;
   render();

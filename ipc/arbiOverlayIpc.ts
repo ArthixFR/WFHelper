@@ -147,7 +147,9 @@ let watchersToldIdle = false;
 
 function livePayloadFor(stats: ArbiLiveStats | null): ArbiLiveTabPayload | null {
   const overview = stats ? buildArbiLivePayload(stats, getArbiTierMap()) : null;
-  return overview && stats ? { overview, stats: stats.stats ?? null } : null;
+  return overview && stats
+    ? { overview: { ...overview, via: squadMission()?.via ?? null }, stats: stats.stats ?? null }
+    : null;
 }
 
 function tickArbiLive(): void {

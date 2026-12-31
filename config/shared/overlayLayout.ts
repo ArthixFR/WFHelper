@@ -575,6 +575,7 @@ const rivenFields = [
 ] as const;
 const arbiSummaryFields = [
   "summaryLabel",
+  "shareSource",
   "node",
   "tier",
   "missionType",
@@ -798,7 +799,7 @@ const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
   killPace: {
     kind: "killPace",
     titleKey: "overlay.killPace.title",
-    canvas: { width: 420, height: 64 },
+    canvas: { width: 310, height: 64 },
     fields: killPaceFields,
     labels: fieldLabels(killPaceFields),
     variants: [

@@ -31,6 +31,7 @@ export interface DamageCapStore {
 interface HitOwner {
   player: string | null;
   mine: boolean | null;
+  shared?: true;
 }
 
 interface DamageCapTrackerDeps {
@@ -66,6 +67,7 @@ function reviveHit(raw: unknown): DamageCapHit | null {
     player: shortString(record.player, MAX_PLAYER_CHARS),
     // Hits saved before the owner was tracked were the player's own or unknown.
     mine: typeof record.mine === "boolean" ? record.mine : null,
+    ...(record.shared === true ? { shared: true } : {}),
   };
 }
 
@@ -189,6 +191,7 @@ export function createDamageCapTracker(deps: DamageCapTrackerDeps = {}) {
         sourceType: hit.sourceType,
         player: owner.player ? owner.player.slice(0, MAX_PLAYER_CHARS) : null,
         mine: owner.mine,
+        ...(owner.shared ? { shared: true } : {}),
       };
       current.count += 1;
       current.maxBase = Math.max(current.maxBase, entry.base);
