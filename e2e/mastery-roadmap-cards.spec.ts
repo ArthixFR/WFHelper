@@ -1,6 +1,10 @@
 import { expect, test, type Locator } from "@playwright/test";
 
-import { DB_GET_RELIC_DATABASE, DB_GET_WFM_ITEMS } from "../config/shared/ipcChannels";
+import {
+  DB_GET_RELIC_DATABASE,
+  DB_GET_WFM_ITEMS,
+  SNAPSHOT_CACHE_LOAD,
+} from "../config/shared/ipcChannels";
 import { WFM_PRICE_BASIS } from "../config/shared/wfmStats";
 import {
   closeElectronTestHarness,
@@ -145,29 +149,34 @@ function prices(): Record<string, unknown> {
   );
 }
 
+function priceSnapshot(): Record<string, unknown> {
+  return {
+    version: 1,
+    generatedAt: Date.now(),
+    prices: prices(),
+    meta: {},
+    orderSummaries: {},
+  };
+}
+
+function marketItems(): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.keys(MARKET_PRICES).map((name) => [
+      name,
+      { id: slugOf(name), url_name: slugOf(name), item_name: name, thumb: "" },
+    ]),
+  );
+}
+
 test("each roadmap card leads with ownership and the next thing to do", async () => {
   test.setTimeout(240_000);
   let harness: ElectronTestHarness | undefined;
   try {
     harness = await launchElectronTestHarness("wfh-roadmap-cards-", {
       inventory: inventory(),
-      userDataFiles: {
-        "snapshot-cache.json": {
-          version: 1,
-          generatedAt: Date.now(),
-          prices: prices(),
-          meta: {},
-          orderSummaries: {},
-        },
-      },
+      userDataFiles: { "snapshot-cache.json": priceSnapshot() },
     });
     const { app, page } = harness;
-    const marketItems = Object.fromEntries(
-      Object.keys(MARKET_PRICES).map((name) => [
-        name,
-        { id: slugOf(name), url_name: slugOf(name), item_name: name, thumb: "" },
-      ]),
-    );
     await evaluateInMain(
       app,
       ({ ipcMain }, stubs) => {
@@ -178,7 +187,7 @@ test("each roadmap card leads with ownership and the next thing to do", async ()
       },
       [
         [DB_GET_RELIC_DATABASE, relicDb()],
-        [DB_GET_WFM_ITEMS, marketItems],
+        [DB_GET_WFM_ITEMS, marketItems()],
       ] as Array<[string, Record<string, unknown>]>,
     );
     await page.reload();
@@ -275,6 +284,54 @@ test("each roadmap card leads with ownership and the next thing to do", async ()
     );
     expect(collisions).toBe(0);
     await shoot("easy-fr-900");
+  } finally {
+    await closeElectronTestHarness(harness);
+  }
+});
+
+test("the platinum list fills when the prices land after the view opened", async () => {
+  test.setTimeout(180_000);
+  let harness: ElectronTestHarness | undefined;
+  try {
+    harness = await launchElectronTestHarness("wfh-roadmap-late-prices-", {
+      inventory: inventory(),
+    });
+    const { app, page } = harness;
+    await evaluateInMain(
+      app,
+      ({ ipcMain }, stubs) => {
+        ipcMain.removeHandler(stubs.itemsChannel);
+        ipcMain.handle(stubs.itemsChannel, () => stubs.items);
+        ipcMain.removeHandler(stubs.snapshotChannel);
+        const released = new Promise<void>((resolve) => {
+          ipcMain.once("test:release-prices", () => resolve());
+        });
+        ipcMain.handle(stubs.snapshotChannel, async () => {
+          await released;
+          return stubs.snapshot;
+        });
+      },
+      {
+        itemsChannel: DB_GET_WFM_ITEMS,
+        items: marketItems(),
+        snapshotChannel: SNAPSHOT_CACHE_LOAD,
+        snapshot: priceSnapshot(),
+      },
+    );
+    await page.reload();
+    await setLayoutViewport(page, 1440, 1100);
+    await openView(page, "mastery");
+    await page.locator('[data-tour-tab="roadmap"]').first().click();
+    const roadmap = page.locator('[data-tour="mastery-roadmap"]');
+    await expect(roadmap.locator('[data-roadmap-card="owned"]').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await roadmap.locator('[data-tour-tab="platinum"]').click();
+    const platinum = roadmap.locator('[data-roadmap-card="platinum"]');
+    await expect(platinum).toHaveCount(0);
+
+    await evaluateInMain(app, ({ ipcMain }) => ipcMain.emit("test:release-prices"), undefined);
+    await expect(platinum.filter({ hasText: "Soma Prime" })).toBeVisible({ timeout: 30_000 });
   } finally {
     await closeElectronTestHarness(harness);
   }

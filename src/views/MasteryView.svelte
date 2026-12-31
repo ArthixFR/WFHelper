@@ -84,6 +84,7 @@
   import { applySharedFiltersAndSort } from "../lib/filters.js";
   import { createWindowedGrid } from "../lib/windowedGrid.js";
   import { getCachedPriceState } from "../lib/wfm/priceCache.js";
+  import { priceCacheRevision } from "../stores/pricing.js";
   import { sharedFilters } from "../stores/filters.js";
   import { relicDb, relicOwnedCounts } from "../stores/relics.js";
   import ItemImage from "../components/ItemImage.svelte";
@@ -449,14 +450,19 @@
     });
   }
 
-  $: hydratedMasteryItems = hydrateMasteryItems(
-    displayMasteryData,
-    $wfmItems,
-    foundryIndex,
-    subsumedFamilies,
-    $componentOwnership,
-    $itemDb,
-  );
+  let hydratedMasteryItems: ReturnType<typeof hydrateMasteryItems> = [];
+  $: {
+    // Read again when prices land; the price cache itself is not a store.
+    void $priceCacheRevision;
+    hydratedMasteryItems = hydrateMasteryItems(
+      displayMasteryData,
+      $wfmItems,
+      foundryIndex,
+      subsumedFamilies,
+      $componentOwnership,
+      $itemDb,
+    );
+  }
   $: filtered = applySharedFiltersAndSort(
     hydratedMasteryItems
       .filter((item) => catFilter === "all" || item.category === catFilter)
