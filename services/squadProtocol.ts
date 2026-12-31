@@ -3,15 +3,21 @@
 // and copied into a new object; anything else makes the whole message invalid.
 
 import { DAMAGE_CAP } from "../config/shared/damageCapTypes";
+import type { MissionRunStats } from "../config/shared/missionStatsTypes";
 import { asRecord } from "../config/shared/objectValidation";
+import { reviveMissionStats } from "./missionStatsRecord";
 
-export const PROTOCOL_VERSION = 1;
-export const MAX_MESSAGE_BYTES = 8 * 1024;
+/** 2: finished missions, and messages of a kind not known here are skipped. */
+export const PROTOCOL_VERSION = 2;
+/** Room for the stats of a very long mission; most messages are under 1 KB. */
+export const MAX_MESSAGE_BYTES = 64 * 1024;
 export const MAX_HITS_PER_MESSAGE = 20;
 
 const MAX_COUNT = 1_000_000;
 const MAX_RATE = 100_000;
 const MAX_SECONDS = 7 * 24 * 3_600;
+/** The game writes its log late, and a dropped link takes a moment to come back. */
+export const MAX_ENDED_AGO_SEC = 120;
 /** The largest number the game's own floats hold. */
 const MAX_DAMAGE = 3.5e38;
 const MISSION_TYPE = /^MT_[A-Z0-9_]{1,40}$/;
@@ -69,7 +75,24 @@ interface HitsMessage {
   hits: SharedHit[];
 }
 
-export type SquadMessage = MissionMessage | MissionOverMessage | HitsMessage;
+/** A mission the sender hosted, once it is over. */
+export interface ResultMessage {
+  type: "result";
+  missionType: string;
+  /** Before it was sent: the two PCs' clocks need not agree. */
+  endedAgoSec: number;
+  /** Without the sender's relics, which say nothing about anyone else's. */
+  stats: MissionRunStats;
+}
+
+export type SquadMessage = MissionMessage | MissionOverMessage | HitsMessage | ResultMessage;
+
+/** From a later version of the app, which knows more kinds of messages. */
+interface UnknownMessage {
+  type: "unknown";
+}
+
+type IncomingMessage = HelloMessage | SquadMessage | UnknownMessage;
 
 class InvalidMessage extends Error {}
 
@@ -134,7 +157,23 @@ function readHit(raw: unknown): SharedHit {
   };
 }
 
-function readMessage(raw: unknown): HelloMessage | SquadMessage {
+function readStats(raw: unknown): MissionRunStats {
+  const stats = reviveMissionStats({ ...record(raw), relics: [], sharedBy: undefined });
+  if (!stats) throw new InvalidMessage();
+  count(stats.kills);
+  numberIn(stats.durationSec, MAX_SECONDS);
+  if (stats.curve) {
+    numberIn(stats.curve.toSec, MAX_SECONDS);
+    stats.curve.kills.forEach(count);
+  }
+  for (const wave of stats.waves) {
+    numberIn(wave.durationSec, MAX_SECONDS);
+    orNull(wave.kills, count);
+  }
+  return stats;
+}
+
+function readMessage(raw: unknown): IncomingMessage {
   const message = record(raw);
   switch (message.type) {
     case "hello":
@@ -157,13 +196,21 @@ function readMessage(raw: unknown): HelloMessage | SquadMessage {
       }
       return { type: "hits", hits: hits.map(readHit) };
     }
+    case "result":
+      return {
+        type: "result",
+        missionType: text(message.missionType, MISSION_TYPE),
+        endedAgoSec: numberIn(message.endedAgoSec, MAX_ENDED_AGO_SEC),
+        stats: readStats(message.stats),
+      };
     default:
-      throw new InvalidMessage();
+      if (typeof message.type !== "string") throw new InvalidMessage();
+      return { type: "unknown" };
   }
 }
 
 /** Null for anything that is not a whole, well-formed message. */
-export function decodeMessage(data: Uint8Array): HelloMessage | SquadMessage | null {
+export function decodeMessage(data: Uint8Array): IncomingMessage | null {
   if (data.byteLength > MAX_MESSAGE_BYTES) return null;
   try {
     return readMessage(JSON.parse(Buffer.from(data).toString("utf8")));

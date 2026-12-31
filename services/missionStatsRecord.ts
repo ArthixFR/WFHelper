@@ -15,6 +15,7 @@ import { asRecord } from "../config/shared/objectValidation";
 
 const MAX_ITEM_CHARS = 256;
 const MAX_STEPS = 100;
+const MAX_PLAYER_CHARS = 64;
 
 function isAmount(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -87,7 +88,7 @@ function reviveList<T>(raw: unknown, max: number, revive: (entry: unknown) => T 
 export function reviveMissionStats(raw: unknown): MissionRunStats | null {
   const record = asRecord(raw);
   if (!record) return null;
-  const { durationSec, kills, curve, waves, steps, objectives, relics } = record;
+  const { durationSec, kills, curve, waves, steps, objectives, relics, sharedBy } = record;
   if (!isAmount(durationSec)) return null;
   if (kills !== null && !isCount(kills)) return null;
   return {
@@ -98,5 +99,6 @@ export function reviveMissionStats(raw: unknown): MissionRunStats | null {
     steps: reviveList(steps, MAX_STEPS, reviveStep),
     objectives: reviveObjectives(objectives),
     relics: reviveList(relics, MISSION_STATS_MAX_RELICS, reviveRelic),
+    ...(typeof sharedBy === "string" && sharedBy.length <= MAX_PLAYER_CHARS ? { sharedBy } : {}),
   };
 }

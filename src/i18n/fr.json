@@ -1468,7 +1468,7 @@
   "settings.damageCapOnlyMineHint": "Hôte uniquement : en tant qu'hôte, le jeu journalise aussi les coups de l'escouade. Désactivé, ils s'affichent avec le pseudo du joueur.",
   "settings.killPaceOverlay": "Éliminations par minute en direct, en solo ou en hôte",
   "squadShare.title": "Partage entre amis",
-  "squadShare.desc": "Quand vous êtes l'hôte, les amis de votre escouade voient vos éliminations et vos chiffres d'Arbitrage en direct. Les coups au-delà du plafond de dégâts vont dans les deux sens, quel que soit l'hôte. Chacun doit avoir WFHelper avec le partage activé.",
+  "squadShare.desc": "Quand vous êtes l'hôte, les amis de votre escouade voient vos éliminations et vos chiffres d'Arbitrage en direct, puis les éliminations de la mission terminée. Les coups au-delà du plafond de dégâts vont dans les deux sens, quel que soit l'hôte. Chacun doit avoir WFHelper avec le partage activé.",
   "squadShare.info": "Les deux applications se connectent directement : vous et votre ami voyez donc l'adresse IP l'un de l'autre, comme dans une escouade Warframe. Un réseau public (HyperDHT) les aide à se trouver : il voit votre adresse IP et votre clé publique, jamais vos données. N'ajoutez que des personnes que vous connaissez : l'application d'un ami pourrait envoyer de faux chiffres.",
   "squadShare.enable": "Partager les données de mission en direct avec mes amis",
   "squadShare.code": "Votre code ami",

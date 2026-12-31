@@ -111,6 +111,8 @@ export interface MissionRunStats {
   steps: MissionStep[];
   objectives: MissionObjective[];
   relics: MissionRelic[];
+  /** The friend who hosted and whose app sent all of this but the relics. */
+  sharedBy?: string;
 }
 
 /** Most points a stored curve can hold; new ones stay under half of it. */

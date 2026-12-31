@@ -26,6 +26,8 @@ const MAX_QUERY_OFFSET = 10_000_000;
 /** Both ends name the same log line, dated a file lag apart at most. */
 const STATS_MATCH_MS = 60_000;
 const MAX_GROUP_RUNS = 50;
+/** Missions looked through for one that just ended. */
+const RECENT_MISSIONS = 20;
 
 /** One mission as stored: items are [name index, count] pairs into the shared name table. */
 interface StoredMission {
@@ -320,6 +322,27 @@ export function attachStats(run: FinishedMissionStats): boolean {
   else if (!addToGroup(run)) return false;
   persist();
   return true;
+}
+
+/** Swaps the stats of a recorded run that `matches` for what `complete` makes of them;
+ *  false when there is none. */
+export function completeStats(
+  matches: (run: Omit<FinishedMissionStats, "node">) => boolean,
+  complete: (own: MissionRunStats) => MissionRunStats,
+): boolean {
+  for (const mission of missions.slice(-RECENT_MISSIONS).reverse()) {
+    const { missionType, endedAt, stats } = mission;
+    if (stats && missionType && matches({ missionType, endedAt, stats })) {
+      mission.stats = complete(stats);
+    } else {
+      const run = mission.runs?.find(matches);
+      if (!run) continue;
+      run.stats = complete(run.stats);
+    }
+    persist();
+    return true;
+  }
+  return false;
 }
 
 /** Newest first. */

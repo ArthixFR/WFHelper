@@ -2,6 +2,7 @@
   import MissionLine from "./MissionLine.svelte";
   import MissionPhases from "./MissionPhases.svelte";
   import MissionRelics from "./MissionRelics.svelte";
+  import SharedMark from "../SharedMark.svelte";
   import { formatClock } from "../../lib/arbi/arbiChartData.js";
   import { locale, tr, type MessageKey } from "../../lib/i18n.js";
   import { indexTicks, timeTicks } from "../../lib/lineChart.js";
@@ -213,7 +214,14 @@
         data-mission-stat={tile.key}
         title={"hint" in tile ? tile.hint : undefined}
       >
-        <dt class="text-[0.68rem] uppercase tracking-[0.06em] text-text-muted">{tile.label}</dt>
+        <dt
+          class="flex items-center gap-1.5 text-[0.68rem] uppercase tracking-[0.06em] text-text-muted"
+        >
+          {tile.label}
+          {#if stats.sharedBy && tile.key === "kills"}
+            <SharedMark name={stats.sharedBy} class="-my-1" />
+          {/if}
+        </dt>
         <dd class="m-0 font-display text-lg tabular-nums text-text-primary">{tile.value}</dd>
       </div>
     {/each}
@@ -222,7 +230,7 @@
     <p class="m-0 text-xs text-text-muted" data-mission-stats-client>
       {$tr("missions.stats.notHost")}
     </p>
-  {:else if curve && curve.fromSec > 0}
+  {:else if curve && curve.fromSec > 0 && !stats.sharedBy}
     <p class="m-0 text-xs text-text-muted" data-mission-stats-migrated>
       {$tr("missions.stats.hostSince", { time: formatClock(curve.fromSec) })}
     </p>

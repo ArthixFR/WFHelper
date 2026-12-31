@@ -6,6 +6,7 @@ import readline from "node:readline";
 
 import * as damageCapOverlayIpc from "./damageCapOverlayIpc";
 import { assertMainRendererSender, handleAuthorized } from "./ipcSecurity";
+import { addSharedStats } from "./missionRewardsIpc";
 import { broadcastToRenderers } from "./popoutIpc";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import {
@@ -23,7 +24,7 @@ import { getLiveArbiStats } from "../services/arbiRunTracker";
 import { addLineListener, addLogResetListener } from "../services/eeLogMonitor";
 import { resolveEeLogPath } from "../services/eeLogPath";
 import { withScope } from "../services/logger";
-import { liveMission } from "../services/missionStats";
+import { liveMission, setFinishedListener } from "../services/missionStats";
 import type { SharedArbitration } from "../services/squadProtocol";
 import { squadShare } from "../services/squadShare";
 import { isSquadLine } from "../services/squadTracker";
@@ -139,6 +140,12 @@ export function register(): void {
   squadShare.init({
     onChange: (state) => broadcastToRenderers(SQUAD_SHARE_UPDATED, state),
     onHits: damageCapOverlayIpc.addFriendHits,
+    onResult: addSharedStats,
+  });
+  setFinishedListener(({ missionType, endedAt, stats }) => {
+    // Only the host's log has the kills, and a friend's are not this player's to pass on.
+    if (stats.kills === null || stats.sharedBy) return;
+    squadShare.publishResult({ missionType, endedAt, stats });
   });
   syncTimer();
 

@@ -11,12 +11,15 @@ import type {
 } from "../config/shared/squadShareTypes";
 import { formatFriendCode, isPlayerName, parseFriendCode, publicKeyOfSeed } from "./friendCode";
 import { withScope } from "./logger";
+import type { SharedMissionStats } from "./missionStats";
 import { createSquadLink, type SquadLink } from "./squadLink";
 import type { LinkEvent } from "./squadLinkNode";
 import {
+  MAX_ENDED_AGO_SEC,
   MAX_HITS_PER_MESSAGE,
   toSharedHit,
   type MissionMessage,
+  type ResultMessage,
   type SharedHit,
   type SquadMessage,
 } from "./squadProtocol";
@@ -53,6 +56,7 @@ interface SquadShareDeps {
 interface Listeners {
   onChange: (state: SquadShareState) => void;
   onHits: (player: string, hits: SharedHit[]) => void;
+  onResult: (result: SharedMissionStats) => void;
 }
 
 export function createSquadShare({ store, createLink, now = Date.now }: SquadShareDeps) {
@@ -70,6 +74,9 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
   /** Own hits on their way to each friend. */
   const waitingHits = new Map<string, { at: number; hit: SharedHit }[]>();
   let hitTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The last mission this player hosted, and the friends it still has to reach. */
+  let result: Omit<SharedMissionStats, "from"> | null = null;
+  let resultOwedTo: string[] = [];
 
   function current(): SquadShareConfig {
     config ??= store.load();
@@ -174,7 +181,10 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       if (event.status === "connected" || event.status === "offline") lostAt.delete(friend.key);
       else if (statuses.get(friend.key) === "connected") lostAt.set(friend.key, now());
       statuses.set(friend.key, event.status);
-      if (event.status === "connected") flushHits();
+      if (event.status === "connected") {
+        flushHits();
+        flushResult();
+      }
       if (inSquad(friend)) {
         log.info(`[SquadShare] ${friend.name}: ${event.status}`);
         changed();
@@ -189,9 +199,20 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       if (current().showFriendHits) listeners?.onHits(friend.name, message.hits);
     } else if (message.type === "mission") {
       if (squad.mayHost(friend.name)) missions.set(friend.key, { at: now(), message });
+    } else if (message.type === "result") {
+      if (squad.mayHost(friend.name)) onResult(friend, message);
     } else {
       missions.delete(friend.key);
     }
+  }
+
+  function onResult(
+    friend: StoredFriend,
+    { missionType, endedAgoSec, stats }: ResultMessage,
+  ): void {
+    log.info(`[SquadShare] ${friend.name}: ${missionType} is over, ${stats.kills ?? 0} kills`);
+    const endedAt = now() - endedAgoSec * 1_000;
+    listeners?.onResult({ missionType, endedAt, stats, from: friend.name });
   }
 
   function broadcast(message: SquadMessage): void {
@@ -211,6 +232,19 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
         link.send(key, { type: "hits", hits: hits.slice(from, from + MAX_HITS_PER_MESSAGE) });
       }
     }
+  }
+
+  function flushResult(): void {
+    const near = nearFriends();
+    resultOwedTo = resultOwedTo.filter((key) => {
+      const friend = near.find((candidate) => candidate.key === key);
+      if (!friend || !result) return false;
+      if (!isLinked(friend)) return true;
+      const { missionType, endedAt, stats } = result;
+      const endedAgoSec = Math.min(MAX_ENDED_AGO_SEC, Math.max(0, now() - endedAt) / 1_000);
+      link.send(key, { type: "result", missionType, endedAgoSec, stats });
+      return false;
+    });
   }
 
   function squadChanged(): void {
@@ -326,6 +360,13 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       if (mission) broadcast({ type: "mission", ...mission });
       else if (hosting) broadcast({ type: "mission-over" });
       hosting = mission !== null;
+    },
+
+    /** A mission this player hosted is over. */
+    publishResult(finished: Omit<SharedMissionStats, "from">): void {
+      result = { ...finished, stats: { ...finished.stats, relics: [] } };
+      resultOwedTo = nearFriends().map(({ key }) => key);
+      flushResult();
     },
 
     publishHit(hit: SharedHit): void {

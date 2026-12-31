@@ -147,7 +147,14 @@ const WEEK_OVERRIDES: Record<number, Partial<SeedSummary>> = {
   2: { items: [] },
   3: { stats: { ...ROTATION_STATS, waves: ROTATION_STATS.waves.slice(0, 1) } },
   4: { stats: ROUND_STATS, missionType: "MT_ARTIFACT" },
-  5: { stats: { ...DEFENSE_STATS, waves: [...DEFENSE_STATS.waves, ...DEFENSE_STATS.waves] } },
+  // Hosted by a friend, whose app sent the figures.
+  5: {
+    stats: {
+      ...DEFENSE_STATS,
+      waves: [...DEFENSE_STATS.waves, ...DEFENSE_STATS.waves],
+      sharedBy: "bossip",
+    },
+  },
   6: { stats: CLIENT_STATS, missionType: "MT_INTEL" },
   7: { stats: ROTATION_STATS },
 };
@@ -453,7 +460,14 @@ test.describe("Missions view", () => {
   test("draws waves whose numbers start over, as in the Circuit", async () => {
     await openMissions();
     await page.locator('[data-mission-toggle="week-5"]').click();
-    const waves = page.locator('[data-mission-detail="week-5"] [data-mission-line]').nth(1);
+    const detail = page.locator('[data-mission-detail="week-5"]');
+    await expect(detail.locator('[data-mission-stat="kills"] dd')).toHaveText("≈ 115");
+    await expect(detail.locator("[data-shared-by]")).toHaveAttribute("title", "Shared by bossip");
+    await expect(detail.locator("[data-mission-stats-client]")).toHaveCount(0);
+    await detail
+      .locator("[data-mission-stats]")
+      .screenshot({ path: test.info().outputPath("mission-shared.png") });
+    const waves = detail.locator("[data-mission-line]").nth(1);
     await expect(waves.locator("[data-chart-point]")).toHaveCount(6);
   });
 

@@ -117,6 +117,11 @@ function onEeLogLine(line: string, source: "dbwin" | "file"): void {
   else missionRewards.observeLine(line, source);
 }
 
+/** The stats of a mission a friend hosted, from their app. */
+export function addSharedStats(shared: missionStats.SharedMissionStats): void {
+  if (missionStats.addSharedStats(shared)) pushPayload();
+}
+
 export function register(): void {
   missionStats.reset();
   missionRewards.init({

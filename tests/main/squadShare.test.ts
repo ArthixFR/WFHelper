@@ -7,6 +7,7 @@ import type { SquadShareState } from "../../config/shared/squadShareTypes";
 import { formatFriendCode, parseFriendCode, publicKeyOfSeed } from "../../services/friendCode";
 import type { LinkEvent } from "../../services/squadLinkNode";
 import type { SharedHit, SquadMessage } from "../../services/squadProtocol";
+import type { SharedMissionStats } from "../../services/missionStats";
 import { createSquadShare } from "../../services/squadShare";
 import type { SquadShareConfig } from "../../services/squadShareStore";
 
@@ -19,6 +20,15 @@ const FIGURES = {
   fighting: true,
   pace: { kills: 300, recentKpm: 240, averageKpm: 180 },
   arbitration: null,
+};
+const STATS = {
+  durationSec: 300,
+  kills: 412,
+  curve: null,
+  waves: [],
+  steps: [],
+  objectives: [],
+  relics: [],
 };
 const MISSION: SquadMessage = { type: "mission", ...FIGURES };
 
@@ -67,7 +77,8 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
   });
   const onChange = vi.fn<(state: SquadShareState) => void>();
   const onHits = vi.fn<(player: string, hits: SharedHit[]) => void>();
-  share.init({ onChange, onHits });
+  const onResult = vi.fn<(result: SharedMissionStats) => void>();
+  share.init({ onChange, onHits, onResult });
   const feed = (...lines: string[]) => lines.forEach((line) => share.onLines([line]));
   const connect = (friend: { key: string }) =>
     emit({ type: "status", key: friend.key, status: "connected" });
@@ -75,7 +86,18 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
     emit({ type: "status", key: friend.key, status });
   const receive = (friend: { key: string }, message: SquadMessage) =>
     emit({ type: "message", key: friend.key, message });
-  return { share, link, onChange, onHits, feed, connect, drop, receive, saved: () => saved };
+  return {
+    share,
+    link,
+    onChange,
+    onHits,
+    onResult,
+    feed,
+    connect,
+    drop,
+    receive,
+    saved: () => saved,
+  };
 }
 
 /** In a squad bossip hosts, with Kai, both linked. */
@@ -278,6 +300,44 @@ describe("sharing with friends", () => {
       [BOSSIP.key, MISSION],
       [BOSSIP.key, { type: "mission-over" }],
     ]);
+  });
+
+  it("sends a finished mission to its friends, late to one between two links", () => {
+    const { share, link, drop, connect } = inBossipsSquad();
+    drop(BOSSIP);
+    const relics = [{ item: null, openedAfterSec: 12 }];
+    const endedAt = Date.now() - 2_000;
+    share.publishResult({ missionType: "MT_DEFENSE", endedAt, stats: { ...STATS, relics } });
+    const sent = (endedAgoSec: number) => ({
+      type: "result",
+      missionType: "MT_DEFENSE",
+      endedAgoSec,
+      stats: STATS,
+    });
+    expect(link.send.mock.calls).toEqual([[KAI.key, sent(2)]]);
+    vi.advanceTimersByTime(3_000);
+    connect(BOSSIP);
+    connect(KAI);
+    expect(link.send.mock.calls.slice(1)).toEqual([[BOSSIP.key, sent(5)]]);
+  });
+
+  it("takes a finished mission from the host alone, on this PC's clock", () => {
+    const { receive, onResult } = inBossipsSquad();
+    const message: SquadMessage = {
+      type: "result",
+      missionType: "MT_DEFENSE",
+      endedAgoSec: 3,
+      stats: STATS,
+    };
+    receive(KAI, message);
+    expect(onResult).not.toHaveBeenCalled();
+    receive(BOSSIP, message);
+    expect(onResult).toHaveBeenCalledWith({
+      missionType: "MT_DEFENSE",
+      endedAt: Date.now() - 3_000,
+      stats: STATS,
+      from: "bossip",
+    });
   });
 
   it("sends nothing once it is turned off", () => {

@@ -7,7 +7,7 @@ import {
   type LinkEvent,
   type SquadLinkNode,
 } from "../../services/squadLinkNode";
-import { encodeMessage, type SquadMessage } from "../../services/squadProtocol";
+import { encodeMessage, PROTOCOL_VERSION, type SquadMessage } from "../../services/squadProtocol";
 
 // Real links between nodes on this machine, over a network of their own.
 
@@ -147,7 +147,7 @@ describe("squad link", () => {
   it("cuts off a friend's app that keeps silent, skips the hello, sends junk or floods", async () => {
     const [victim, rogue] = [await player(), await player()];
     victim.node.setFriends([rogue.key]);
-    const hello = encodeMessage({ type: "hello", version: 1 });
+    const hello = encodeMessage({ type: "hello", version: PROTOCOL_VERSION });
 
     const mute = await rogueLink(rogue, victim);
     await closed(mute);
@@ -159,7 +159,9 @@ describe("squad link", () => {
 
     const junk = await rogueLink(rogue, victim);
     junk.write(hello);
-    junk.write(Buffer.from('{"type":"run","command":"calc"}'));
+    // What a later version may say is skipped; a broken message is not.
+    junk.write(Buffer.from('{"type":"later"}'));
+    junk.write(Buffer.from('{"type":"hits","hits":"all"}'));
     await closed(junk);
     expect(victim.messages()).toEqual([]);
 

@@ -185,8 +185,8 @@ export function createSquadLinkNode(options: SquadLinkOptions) {
     const message = withinRate(link) ? decodeMessage(data) : null;
     if (!message) cutOff(link, "unreachable");
     else if (message.type === "hello") onHello(link, message.version);
-    else if (link.ready) onEvent({ type: "message", key: link.key, message });
-    else cutOff(link, "unreachable");
+    else if (!link.ready) cutOff(link, "unreachable");
+    else if (message.type !== "unknown") onEvent({ type: "message", key: link.key, message });
   }
 
   function onHello(link: Link, version: number): void {

@@ -37,9 +37,9 @@ In-game overlays (Warframe in Borderless mode):
 - Riven scanner: reads the rolls and compares old and new stats while you reroll
 - Arbitration summary: your run stats as soon as the mission ends
 - Share with friends (off by default): while a friend in your squad hosts, their
-  app sends yours the live kills and arbitration figures your log lacks, and you
-  see each other's hits past the damage cap. Settings > General; both of you add
-  the other's friend code
+  app sends yours the live kills and arbitration figures your log lacks, then the
+  kills of the finished mission, and you see each other's hits past the damage
+  cap. Settings > General; both of you add the other's friend code
 
 Notifications: in-game whispers, warframe.market DMs and arbitration windows can
 show desktop notifications while you play.

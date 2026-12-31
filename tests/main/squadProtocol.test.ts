@@ -8,6 +8,7 @@ import {
   MAX_MESSAGE_BYTES,
   toSharedHit,
   type MissionMessage,
+  type ResultMessage,
 } from "../../services/squadProtocol";
 
 const MISSION: MissionMessage = {
@@ -25,6 +26,20 @@ const MISSION: MissionMessage = {
     saturationPct: 63,
   },
 };
+const RESULT: ResultMessage = {
+  type: "result",
+  missionType: "MT_DEFENSE",
+  endedAgoSec: 4.2,
+  stats: {
+    durationSec: 92.4,
+    kills: 115,
+    curve: { fromSec: 0, toSec: 92, bucketSec: 10, kills: [10, 12, 9] },
+    waves: [{ index: 1, startSec: 0, durationSec: 20.5, kills: 37 }],
+    steps: [{ key: "hive", atSec: 40, index: 1 }],
+    objectives: [{ key: "waves", count: 3 }],
+    relics: [],
+  },
+};
 const HIT = { base: 8.6e9, damageType: "DT_EXPLOSION", sourceType: "TazronWeapon" };
 const read = (value: unknown) => decodeMessage(Buffer.from(JSON.stringify(value)));
 
@@ -35,6 +50,7 @@ describe("squad protocol", () => {
       MISSION,
       { ...MISSION, arbitration: null },
       { type: "mission-over" } as const,
+      RESULT,
       { type: "hits" as const, hits: [HIT, { base: null, damageType: null, sourceType: null }] },
     ]) {
       expect(decodeMessage(encodeMessage(message))).toEqual(message);
@@ -49,15 +65,33 @@ describe("squad protocol", () => {
     });
   });
 
+  it("takes a finished mission without the sender's relics or anyone else's name on it", () => {
+    const relics = [{ item: "/Lotus/StoreItems/Types/Recipes/Forma", openedAfterSec: 30 }];
+    const stats = { ...RESULT.stats, relics, sharedBy: "Someone" };
+    expect(read({ ...RESULT, stats })).toEqual(RESULT);
+  });
+
+  it("skips a kind of message only a later version knows", () => {
+    expect(read({ type: "loadout", frame: "Mesa" })).toEqual({ type: "unknown" });
+  });
+
   it("refuses a message with anything out of place", () => {
     const pace = (change: object) => ({ ...MISSION, pace: { ...MISSION.pace, ...change } });
     const hits = (hit: object) => ({ type: "hits", hits: [{ ...HIT, ...hit }] });
+    const stats = (change: object) => ({ ...RESULT, stats: { ...RESULT.stats, ...change } });
     for (const message of [
       null,
       [],
       "mission-over",
       {},
-      { type: "run", command: "calc" },
+      { type: 7 },
+      { ...RESULT, stats: null },
+      { ...RESULT, endedAgoSec: 1e6 },
+      stats({ kills: null }),
+      stats({ kills: 1e9 }),
+      stats({ durationSec: 1e12 }),
+      stats({ curve: { ...RESULT.stats.curve, kills: [1e12] } }),
+      stats({ waves: [{ index: 1, durationSec: 5, kills: 1e12 }] }),
       { type: "hello" },
       { ...MISSION, missionType: "<img src=x>" },
       { ...MISSION, fighting: "yes" },

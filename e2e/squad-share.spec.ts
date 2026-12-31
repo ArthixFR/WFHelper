@@ -172,6 +172,26 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
     await expect(hostCap.locator("#count")).toHaveText("Capped hits: 2");
     await guestCap.screenshot({ path: test.info().outputPath("share-damage-cap.png") });
 
+    // The mission ends for both. The guest's history has it without kills, as for any client.
+    await evaluateInMain(guest.harness.app, ({ app }) => {
+      const history = process.mainModule!.require(
+        `${app.getAppPath()}/.electron-build/services/missionRewardsHistory`,
+      ) as typeof import("../services/missionRewardsHistory");
+      const run = { missionType: "MT_SURVIVAL", node: null, endedAt: Date.now() };
+      const own = { kills: null, curve: null, waves: [], steps: [], objectives: [], relics: [] };
+      history.appendSummary({
+        id: "joined",
+        endedAt: run.endedAt,
+        readAt: run.endedAt,
+        missionCount: 1,
+        missionType: run.missionType,
+        items: [],
+        credits: 0,
+        endo: 0,
+      });
+      history.attachStats({ ...run, stats: { ...own, durationSec: 149 } });
+    });
+
     // An arbitration next: the guest's log names it, the host's app has the figures.
     const arbitration = (t: number, load: string) =>
       line(t, "Sys [Info]: EOM missionLocationUnlocked=1") +
@@ -198,6 +218,14 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
         'Sys [Info]: Client loaded {"name":"SolNode409_EliteAlert"} with MissionInfo:',
       ),
     );
+    await expect
+      .poll(async () => {
+        const [latest] = await guest.harness.page.evaluate(
+          async () => (await window.api.getMissionRewards()).summaries,
+        );
+        return [latest?.stats?.kills, latest?.stats?.sharedBy];
+      })
+      .toEqual([1500, "HostTenno"]);
     const card = await overlayWindow(guest.harness, "arbi-overlay.html");
     await expect(card.locator("#kpi-kpm")).toHaveText("240");
     await expect(card.locator("#shared .shared-mark")).toBeVisible();
