@@ -15,6 +15,7 @@
     itemDb,
     componentOwnership,
     foundryData,
+    foundryProducts,
     inventoryData,
     parsedItems,
   } from "../stores/data.js";
@@ -29,7 +30,11 @@
   import { activeItem } from "../stores/modals.js";
   import { formatBuildTime, formatTimeRemaining, formatNumber } from "../lib/format.js";
   import { compareSharedFilterSort, matchesSharedFilters } from "../lib/filters.js";
-  import { buildPartState, collectRecipeMaterialNames } from "../lib/craftingTree.js";
+  import {
+    buildPartState,
+    collectRecipeMaterialNames,
+    needsPartBlueprint,
+  } from "../lib/craftingTree.js";
   import { buildMasteryLookup, inheritedMasteryStatus } from "../lib/masteryLookup.js";
   import { buildParsedItemFromDb } from "../lib/parsedItemFromDb.js";
   import { CREDITS_ICON_URL } from "../lib/assetUrls.js";
@@ -44,6 +49,7 @@
   import { sharedFilters, updateSharedFilters } from "../stores/filters.js";
   import { tr } from "../lib/i18n.js";
   import type { MessageKey } from "../lib/i18n.js";
+  import BlueprintMark from "../components/BlueprintMark.svelte";
   import ItemImage from "../components/ItemImage.svelte";
   import HeaderTabs from "../components/HeaderTabs.svelte";
   import SharedFilterBar from "../components/SharedFilterBar.svelte";
@@ -517,8 +523,12 @@
                 {#each item.ingredients as ing, ingIdx (`${ing.uniqueName}:${ingIdx}`)}
                   {@const owned = ownedMap.get(ing.uniqueName) ?? 0}
                   {@const ok = owned >= ing.count}
-                  {@const blueprintHeld =
-                    !ok && buildPartState(ing, ownedMap, $itemDb) === "blueprint"}
+                  {@const partState = ok ? "owned" : buildPartState(ing, ownedMap, $itemDb)}
+                  {@const blueprintHeld = partState === "blueprint"}
+                  {@const blueprintToGet =
+                    item.source === "blueprint" &&
+                    !ok &&
+                    needsPartBlueprint(ing.uniqueName, partState, $itemDb || {}, $foundryProducts)}
                   <div
                     class="flex items-center gap-2 min-w-0 {fewIng ? 'text-lg' : 'text-base'}"
                     title={blueprintHeld
@@ -543,6 +553,7 @@
                     <span class="truncate {ok ? 'text-text-secondary' : 'text-text-muted'}">
                       {formatNumber(owned)}/{formatNumber(ing.count)}
                     </span>
+                    {#if blueprintToGet}<BlueprintMark />{/if}
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"

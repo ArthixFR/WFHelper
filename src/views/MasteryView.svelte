@@ -32,6 +32,7 @@
   import {
     wfmItems,
     foundryData,
+    foundryProducts,
     inventoryData,
     itemDb,
     parsedItems,
@@ -39,7 +40,7 @@
   } from "../stores/data.js";
   import { buildSubsumedFamilySet, isFrameSubsumed, isSubsumableFrame } from "../lib/helminth.js";
   import { componentUniqueNameAliases } from "../../config/shared/componentNames.js";
-  import { buildPartState, type PartState } from "../lib/craftingTree.js";
+  import { buildPartState, needsPartBlueprint, type PartState } from "../lib/craftingTree.js";
   import { buildMasteryLookup, normalizeLookupKey } from "../lib/masteryLookup.js";
   import { foundryMasteryNote } from "../lib/masteryProjection.js";
   import {
@@ -1029,7 +1030,16 @@
                               class="comp-dot h-1.5 w-1.5 rounded-full border border-transparent {compState}"
                               data-part-state={compState}
                               title="{itemLabel(comp) || '?'}: {$tr(
-                                componentStateLabelKey(compState),
+                                !item.foundryStatus &&
+                                  compState === 'missing' &&
+                                  needsPartBlueprint(
+                                    comp.uniqueName,
+                                    compState,
+                                    $itemDb || {},
+                                    $foundryProducts,
+                                  )
+                                  ? 'common.partNeedsBlueprint'
+                                  : componentStateLabelKey(compState),
                               )}"
                               aria-label={$tr("mastery.openComponentDetailsAria", {
                                 name: itemLabel(comp) || $tr("mastery.componentFallback"),

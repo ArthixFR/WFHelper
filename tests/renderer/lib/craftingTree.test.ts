@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  MAX_EXPAND_DEPTH,
   applyCraftingTreeFilters,
   buildCraftingTree,
   buildPartState,
@@ -12,6 +11,9 @@ import {
   expandedChildAncestors,
   filterExpandedChildren,
   isRecipePartPath,
+  MAX_EXPAND_DEPTH,
+  needsPartBlueprint,
+  partDropsAsBlueprint,
   partState,
 } from "../../../src/lib/craftingTree.js";
 import type { CraftingTreeNode } from "../../../src/lib/craftingTree.js";
@@ -908,5 +910,49 @@ describe("part state", () => {
     expect(buildPartState(part(WEAPON_BP), held, db)).toBe("blueprint");
     // A real part's blueprint is still something to go and craft.
     expect(buildPartState(part(CHASSIS), new Map([[CHASSIS_BP, 1]]), db, FRAME)).toBe("blueprint");
+  });
+});
+
+describe("parts handed out as blueprints", () => {
+  const FRAME = "/Lotus/Powersuits/Cowgirl/MesaPrime";
+  const FRAME_BP = "/Lotus/Types/Recipes/WarframeRecipes/MesaPrimeBlueprint";
+  const SYSTEMS = "/Lotus/Types/Recipes/WarframeRecipes/MesaPrimeSystemsComponent";
+  const SYSTEMS_BP = "/Lotus/Types/Recipes/WarframeRecipes/MesaPrimeSystemsBlueprint";
+  const PRIME_BARREL = "/Lotus/Types/Recipes/Weapons/WeaponParts/SomaPrimeBarrel";
+  const FORMA = "/Lotus/Types/Items/MiscItems/Forma";
+  const POD =
+    "/Lotus/Types/Gameplay/InfestedMicroplanet/Resources/Mechs/NecromechPartWeaponPodItem";
+  const recipe = { buildPrice: 0, buildTime: 0, num: 1, ingredients: [] };
+  const db: Record<string, ItemDbEntry> = {
+    [FRAME]: item("Mesa Prime", recipe),
+    [FRAME_BP]: { ...item("Mesa Prime Blueprint"), isBuildComponent: true, buildsProduct: FRAME },
+    [SYSTEMS]: { ...item("Mesa Prime Systems", recipe), isBuildComponent: true },
+    [SYSTEMS_BP]: { ...item("Mesa Prime Systems Blueprint"), buildsProduct: SYSTEMS },
+    [PRIME_BARREL]: { ...item("Soma Prime Barrel"), isBuildComponent: true },
+    [FORMA]: item("Forma", recipe),
+    [POD]: { ...item("Voidrig Weapon Pod", recipe), isBuildComponent: true },
+  };
+  const none: ReadonlySet<string> = new Set();
+
+  it("covers crafted parts under either spelling and nothing else", () => {
+    expect(partDropsAsBlueprint(SYSTEMS, db)).toBe(true);
+    expect(partDropsAsBlueprint(SYSTEMS_BP, db)).toBe(true);
+    // Its row already reads "Blueprint", and a Prime weapon part arrives ready made.
+    expect(partDropsAsBlueprint(FRAME_BP, db)).toBe(false);
+    expect(partDropsAsBlueprint(PRIME_BARREL, db)).toBe(false);
+    expect(partDropsAsBlueprint(FORMA, db)).toBe(false);
+    expect(partDropsAsBlueprint(POD, db)).toBe(false);
+    expect(partDropsAsBlueprint(undefined, db)).toBe(false);
+  });
+
+  it("only asks for the blueprint of a part that is really missing", () => {
+    expect(needsPartBlueprint(SYSTEMS, "missing", db, none)).toBe(true);
+    expect(needsPartBlueprint(SYSTEMS, "blueprint", db, none)).toBe(false);
+    expect(needsPartBlueprint(SYSTEMS, "owned", db, none)).toBe(false);
+  });
+
+  it("stays quiet while the part is in the Foundry, however it is spelled", () => {
+    expect(needsPartBlueprint(SYSTEMS, "missing", db, new Set([SYSTEMS]))).toBe(false);
+    expect(needsPartBlueprint(SYSTEMS, "missing", db, new Set([SYSTEMS_BP]))).toBe(false);
   });
 });

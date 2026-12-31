@@ -669,6 +669,8 @@
   "common.auction": "Enchère",
   "common.avg": "Moy. : {value}",
   "common.back": "Retour",
+  "common.blueprint": "Schéma",
+  "common.partNeedsBlueprint": "Manquant, s'obtient en schéma à fabriquer",
   "common.blueprintOwnedNotBuilt": "Schéma possédé, non fabriqué",
   "common.border": "Bordure",
   "common.canBuild": "Fabricable",

@@ -1,7 +1,15 @@
 <script lang="ts">
   import { showMasteredBadges, showOwnedParentBadges } from "../stores/preferences.js";
   import { englishNameBehind, itemLabel } from "../lib/itemLabel.js";
-  import { itemDb, wfmItems, foundryData } from "../stores/data.js";
+  import {
+    componentOwnership,
+    foundryData,
+    foundryProducts,
+    itemDb,
+    wfmItems,
+  } from "../stores/data.js";
+  import { buildPartState, needsPartBlueprint } from "../lib/craftingTree.js";
+  import BlueprintMark from "./BlueprintMark.svelte";
   import { createPriceLoader } from "../lib/priceState.js";
   import {
     resolveComponentLocation,
@@ -88,6 +96,19 @@
   // Only use parent wiki for build components (Chassis, Systems, etc.) that lack
   // their own wiki page. Resources (Orokin Cell, Neurodes) have standalone pages.
   $: wikiFallback = resolveComponentWikiFallback(comp, parentName, compDbEntry);
+  // Callers hand over components with and without ownership filled in, so ask the inventory.
+  $: blueprintToGet =
+    Boolean(comp?.uniqueName) &&
+    needsPartBlueprint(
+      comp.uniqueName,
+      buildPartState(
+        { uniqueName: comp.uniqueName ?? "", count: comp.itemCount || 1 },
+        $componentOwnership,
+        $itemDb || {},
+      ),
+      $itemDb || {},
+      $foundryProducts,
+    );
 </script>
 
 <div class="detail-panel {panelClass}">
@@ -135,6 +156,11 @@
             needed: comp.itemCount || 1,
           })}
         </div>
+        {#if blueprintToGet}
+          <div class="detail-meta">
+            <BlueprintMark label={$tr("common.partNeedsBlueprint")} />
+          </div>
+        {/if}
       </div>
     </div>
   </div>

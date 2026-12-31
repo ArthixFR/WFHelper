@@ -15,13 +15,16 @@
     componentOwnership,
     inventoryData,
     foundryData,
+    foundryProducts,
   } from "../stores/data.js";
   import { createPriceLoader } from "../lib/priceState.js";
   import { enrichComponents, resolveItemPriceLookup } from "../lib/componentResolution.js";
-  import { buildCraftingTree } from "../lib/craftingTree.js";
+  import { buildCraftingTree, needsPartBlueprint } from "../lib/craftingTree.js";
+  import { componentPartState } from "../lib/masteryRoadmap.js";
   import { buildParsedItemFromDb } from "../lib/parsedItemFromDb.js";
   import { detailedRelicFor } from "../lib/relic/relicView.js";
   import { resolveDrops } from "../lib/resolveDrops.js";
+  import BlueprintMark from "../components/BlueprintMark.svelte";
   import ItemImage from "../components/ItemImage.svelte";
   import DropsList from "../components/DropsList.svelte";
   import MarketPrice from "../components/MarketPrice.svelte";
@@ -369,6 +372,9 @@
                   on:click={() => selectComponent(comp)}
                 >
                   <span class="comp-name">{itemLabel(comp) || $tr("common.unknown")}</span>
+                  {#if !$foundryProducts.has(itemKey) && needsPartBlueprint(comp.uniqueName, componentPartState(comp), $itemDb || {}, $foundryProducts)}
+                    <BlueprintMark label={$tr("common.blueprint")} class="ml-auto" />
+                  {/if}
                   <span
                     class="comp-count {countClass}"
                     title={comp.blueprintHeld ? $tr("common.blueprintOwnedNotBuilt") : undefined}

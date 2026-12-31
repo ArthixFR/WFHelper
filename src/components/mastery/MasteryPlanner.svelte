@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlueprintMark from "../BlueprintMark.svelte";
   import ItemImage from "../ItemImage.svelte";
   import ItemTile from "../ItemTile.svelte";
   import SegmentedControl from "../SegmentedControl.svelte";
@@ -8,6 +9,7 @@
   import { itemLabel } from "../../lib/itemLabel.js";
   import { locale, tr } from "../../lib/i18n.js";
   import { buildItemNameIndex } from "../../lib/componentResolution.js";
+  import { needsPartBlueprint } from "../../lib/craftingTree.js";
   import {
     groupPlannedItems,
     missingOnly,
@@ -20,7 +22,7 @@
   } from "../../lib/masteryPlanner.js";
   import { masteryCraftableCount, masteryPartCounts } from "../../lib/masteryRoadmap.js";
   import { creditsRow } from "../../lib/syndicates/rankup.js";
-  import { inventoryData, itemDb } from "../../stores/data.js";
+  import { foundryProducts, inventoryData, itemDb } from "../../stores/data.js";
   import type { ComponentInfo } from "../../types/inventory.js";
 
   interface Props {
@@ -281,6 +283,8 @@
                     title={$tr("common.blueprintOwnedNotBuilt")}
                     aria-label={$tr("common.blueprintOwnedNotBuilt")}
                   ></span>
+                {:else if needsPartBlueprint(comp.uniqueName, comp.state, $itemDb || {}, $foundryProducts)}
+                  <BlueprintMark class="absolute top-1 right-1" />
                 {/if}
               </span>
             {/each}

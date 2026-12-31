@@ -765,6 +765,8 @@
   "common.auction": "Auction",
   "common.avg": "Avg: {value}",
   "common.back": "Back",
+  "common.blueprint": "Blueprint",
+  "common.partNeedsBlueprint": "Missing, comes as a blueprint to craft",
   "common.blueprintOwnedNotBuilt": "Blueprint owned, not built",
   "common.border": "Border",
   "common.canBuild": "Can build",

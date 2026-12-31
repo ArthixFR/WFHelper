@@ -1,4 +1,4 @@
-import { isInfestedMechPart } from "../../config/shared/componentNames.js";
+import { partDropsAsBlueprint } from "./craftingTree.js";
 import { itemLabel } from "./itemLabel.js";
 import {
   componentPartState,
@@ -56,17 +56,14 @@ const TRACK_ORDER: Record<RoadmapPartStatus, number> = {
   missing: 3,
 };
 
-/** Warframe and Archwing parts drop and trade as a blueprint that still has to be
- *  crafted; Prime weapon parts arrive ready to use and carry no recipe. */
+/** The item's own blueprint and every part handed out as one. */
 export function arrivesAsBlueprint(
   component: Pick<ComponentInfo, "name" | "uniqueName">,
   itemDb: Record<string, ItemDbEntry>,
 ): boolean {
   const entry = component.uniqueName ? itemDb[component.uniqueName] : undefined;
   if (!entry) return /\bblueprint$/i.test(component.name.trim());
-  if (entry.buildsProduct !== undefined) return true;
-  if (component.uniqueName && isInfestedMechPart(component.uniqueName)) return false;
-  return entry.isBuildComponent === true && entry.recipe !== undefined;
+  return entry.buildsProduct !== undefined || partDropsAsBlueprint(component.uniqueName, itemDb);
 }
 
 function partStatus(component: ComponentInfo): RoadmapPartStatus {

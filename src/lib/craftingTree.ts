@@ -1,6 +1,7 @@
 import { compareItemLabels } from "./itemLabel.js";
 import {
   componentUniqueNameAliases,
+  isInfestedMechPart,
   ownedComponentCount,
 } from "../../config/shared/componentNames.js";
 import { fallbackNameFromUniqueName } from "../../config/shared/displayName.js";
@@ -372,6 +373,30 @@ export function buildPartState(
     return state;
   }
   return ownedComponentCount(part.uniqueName, ownership) >= part.count ? "owned" : "missing";
+}
+
+/** Warframe, Archwing and some weapon parts are handed out as a blueprint that still
+ *  has to be crafted. Prime weapon parts arrive ready to use and carry no recipe. */
+export function partDropsAsBlueprint(
+  uniqueName: string | null | undefined,
+  itemDb: Record<string, ItemDbEntry>,
+): boolean {
+  if (!uniqueName || isInfestedMechPart(uniqueName)) return false;
+  // Some sets list the part under its blueprint's own name.
+  const entry = itemDb[itemDb[uniqueName]?.buildsProduct ?? uniqueName];
+  return entry?.isBuildComponent === true && entry.recipe !== undefined;
+}
+
+/** A missing part whose blueprint is the thing to look for. One already in the
+ *  Foundry only has to be waited for, so `inFoundry` rules it out. */
+export function needsPartBlueprint(
+  uniqueName: string | null | undefined,
+  state: PartState,
+  itemDb: Record<string, ItemDbEntry>,
+  inFoundry: ReadonlySet<string>,
+): boolean {
+  if (state !== "missing" || !uniqueName || !partDropsAsBlueprint(uniqueName, itemDb)) return false;
+  return !componentUniqueNameAliases(uniqueName).some((alias) => inFoundry.has(alias));
 }
 
 export function expandedChildAncestors(

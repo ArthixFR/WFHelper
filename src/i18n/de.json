@@ -1156,6 +1156,8 @@
   "common.auction": "Auktion",
   "common.avg": "Ø: {value}",
   "common.back": "Zurück",
+  "common.blueprint": "Bauplan",
+  "common.partNeedsBlueprint": "Fehlt, gibt es als Bauplan zum Herstellen",
   "common.blueprintOwnedNotBuilt": "Bauplan vorhanden, nicht gebaut",
   "common.border": "Rahmen",
   "common.canBuild": "Baubar",

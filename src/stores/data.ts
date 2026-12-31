@@ -90,3 +90,10 @@ export const foundryData = derived([usableInventory, itemDb], ([$inv, $db]): Fou
   }
   return _foundryCache;
 });
+
+/** uniqueNames the Foundry is building or holding ready to claim. */
+export const foundryProducts = derived(
+  foundryData,
+  ($foundry): ReadonlySet<string> =>
+    new Set($foundry.building.flatMap((build) => build.productUniqueName ?? [])),
+);
