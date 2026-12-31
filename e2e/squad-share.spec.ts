@@ -51,7 +51,7 @@ interface PlayerApp {
 async function openSharing({ harness }: PlayerApp) {
   const { page } = harness;
   await page.locator('#sidebar [data-view="settings"]').click();
-  await page.locator('[data-tour-tab="overlay"]').click();
+  await page.locator('[data-tour-tab="general"]').click();
   const section = page.locator('[data-settings-section="squad-share"]');
   await section.scrollIntoViewIfNeeded();
   return section;
@@ -117,7 +117,7 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
         member("HostTenno", 2),
     );
     await expect(friend).toContainText("Connected", { timeout: 30_000 });
-    await guestSection.screenshot({ path: test.info().outputPath("share-settings.png") });
+    await guest.harness.page.screenshot({ path: test.info().outputPath("share-settings.png") });
 
     fs.appendFileSync(
       host.log,
