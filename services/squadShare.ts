@@ -1,0 +1,335 @@
+// Live mission data shared with friends in the same squad. The host sends what a client's
+// log lacks; everyone sends their own hits past the damage cap, since the host's log misses
+// those on living enemies. A friend is only believed for that part, under the name their
+// code was added with.
+
+import type {
+  AddFriendResult,
+  FriendLinkStatus,
+  SquadShareState,
+  TestFriendResult,
+} from "../config/shared/squadShareTypes";
+import { formatFriendCode, isPlayerName, parseFriendCode, publicKeyOfSeed } from "./friendCode";
+import { withScope } from "./logger";
+import { createSquadLink, type SquadLink } from "./squadLink";
+import type { LinkEvent } from "./squadLinkNode";
+import {
+  MAX_HITS_PER_MESSAGE,
+  toSharedHit,
+  type MissionMessage,
+  type SharedHit,
+  type SquadMessage,
+} from "./squadProtocol";
+import {
+  MAX_FRIENDS,
+  squadShareStore,
+  type SquadShareConfig,
+  type SquadShareStore,
+  type StoredFriend,
+} from "./squadShareStore";
+import { createSquadTracker } from "./squadTracker";
+
+const log = withScope("squadShare");
+
+/** The host sends its figures every 2 s; past this they no longer describe the mission. */
+const MISSION_STALE_MS = 10_000;
+/** A weapon can go past the cap many times a second. */
+const HIT_BATCH_MS = 250;
+const MAX_WAITING_HITS = 200;
+
+export interface SharedMission extends MissionMessage {
+  /** The friend who hosts. */
+  from: string;
+}
+
+interface SquadShareDeps {
+  store: SquadShareStore;
+  createLink: (deps: { onEvent: (event: LinkEvent) => void }) => SquadLink;
+  now?: () => number;
+}
+
+interface Listeners {
+  onChange: (state: SquadShareState) => void;
+  onHits: (player: string, hits: SharedHit[]) => void;
+}
+
+export function createSquadShare({ store, createLink, now = Date.now }: SquadShareDeps) {
+  const squad = createSquadTracker();
+  const statuses = new Map<string, FriendLinkStatus>();
+  const missions = new Map<string, { at: number; message: MissionMessage }>();
+  const link = createLink({ onEvent });
+  let config: SquadShareConfig | null = null;
+  let listeners: Listeners | null = null;
+  let running = false;
+  let linkRunning = false;
+  let hosting = false;
+  let waitingHits: SharedHit[] = [];
+  let hitTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function current(): SquadShareConfig {
+    config ??= store.load();
+    return config;
+  }
+
+  function update(change: Partial<SquadShareConfig>): void {
+    config = { ...current(), ...change };
+    store.save(config);
+  }
+
+  function activeFriends(): StoredFriend[] {
+    return running ? current().friends.filter((friend) => friend.active) : [];
+  }
+
+  function inSquad(friend: StoredFriend): boolean {
+    return squad.has(friend.name);
+  }
+
+  function isLinked(friend: StoredFriend): boolean {
+    return statuses.get(friend.key) === "connected" && inSquad(friend);
+  }
+
+  function linkedFriends(): StoredFriend[] {
+    return activeFriends().filter(isLinked);
+  }
+
+  function state(): SquadShareState {
+    const { enabled, showFriendHits, friends, seed } = current();
+    const playerName = squad.self() ?? current().playerName;
+    return {
+      enabled,
+      showFriendHits,
+      playerName,
+      code:
+        enabled && seed && isPlayerName(playerName)
+          ? formatFriendCode({ key: publicKeyOfSeed(Buffer.from(seed, "hex")), name: playerName })
+          : null,
+      persistable: store.canKeepSeed(),
+      friends: friends.map((friend) => ({
+        ...friend,
+        inSquad: running && inSquad(friend),
+        status: running && inSquad(friend) ? (statuses.get(friend.key) ?? "idle") : "idle",
+      })),
+    };
+  }
+
+  function changed(): void {
+    listeners?.onChange(state());
+  }
+
+  function syncWanted(): void {
+    link.setWanted(
+      activeFriends()
+        .filter(inSquad)
+        .map((friend) => friend.key),
+    );
+  }
+
+  function syncFriends(): void {
+    const keys = activeFriends().map((friend) => friend.key);
+    for (const key of [...statuses.keys()]) {
+      if (keys.includes(key)) continue;
+      statuses.delete(key);
+      missions.delete(key);
+    }
+    // Without a friend there is nobody to be found by, so nothing goes on the network.
+    if (keys.length === 0) stopLink();
+    else if (linkRunning) link.setFriends(keys);
+    else startLink(keys);
+    syncWanted();
+  }
+
+  function startLink(keys: string[]): void {
+    const { seed } = current();
+    if (!seed) return;
+    linkRunning = true;
+    link.start(seed, keys);
+  }
+
+  function stopLink(): void {
+    if (!linkRunning) return;
+    linkRunning = false;
+    link.stop();
+  }
+
+  function onEvent(event: LinkEvent): void {
+    const friend = activeFriends().find(({ key }) => key === event.key);
+    if (!friend) return;
+    if (event.type === "status") {
+      statuses.set(friend.key, event.status);
+      if (event.status !== "connected") missions.delete(friend.key);
+      if (inSquad(friend)) {
+        log.info(`[SquadShare] ${friend.name}: ${event.status}`);
+        changed();
+      }
+    } else if (inSquad(friend)) {
+      onMessage(friend, event.message);
+    }
+  }
+
+  function onMessage(friend: StoredFriend, message: SquadMessage): void {
+    if (message.type === "hits") {
+      if (current().showFriendHits) listeners?.onHits(friend.name, message.hits);
+    } else if (message.type === "mission") {
+      if (squad.mayHost(friend.name)) missions.set(friend.key, { at: now(), message });
+    } else {
+      missions.delete(friend.key);
+    }
+  }
+
+  function broadcast(message: SquadMessage): void {
+    for (const friend of linkedFriends()) link.send(friend.key, message);
+  }
+
+  function flushHits(): void {
+    hitTimer = null;
+    const hits = waitingHits;
+    waitingHits = [];
+    for (let at = 0; at < hits.length; at += MAX_HITS_PER_MESSAGE) {
+      broadcast({ type: "hits", hits: hits.slice(at, at + MAX_HITS_PER_MESSAGE) });
+    }
+  }
+
+  function squadChanged(): void {
+    if (!running) return;
+    const name = squad.self();
+    if (isPlayerName(name) && name !== current().playerName) update({ playerName: name });
+    syncWanted();
+    changed();
+  }
+
+  return {
+    state,
+
+    /** Starts with the app; the link itself waits for the setting and a first friend. */
+    init(nextListeners: Listeners): void {
+      listeners = nextListeners;
+      running = current().enabled;
+      if (running && !current().seed) update({ seed: store.newSeed() });
+      syncFriends();
+    },
+
+    shutdown(): void {
+      running = false;
+      if (hitTimer) clearTimeout(hitTimer);
+      stopLink();
+    },
+
+    isRunning: () => running,
+
+    setEnabled(enabled: boolean): SquadShareState {
+      update({ enabled, ...(enabled ? { seed: current().seed ?? store.newSeed() } : {}) });
+      running = enabled;
+      syncFriends();
+      changed();
+      return state();
+    },
+
+    setShowFriendHits(showFriendHits: boolean): SquadShareState {
+      update({ showFriendHits });
+      changed();
+      return state();
+    },
+
+    addFriend(text: string): AddFriendResult {
+      const code = parseFriendCode(text);
+      if (!code) return { ok: false, error: "invalid" };
+      const { friends, seed } = current();
+      const name = code.name.toLowerCase();
+      if (
+        (seed && code.key === publicKeyOfSeed(Buffer.from(seed, "hex"))) ||
+        name === state().playerName?.toLowerCase()
+      ) {
+        return { ok: false, error: "own-code" };
+      }
+      if (friends.some(({ key }) => key === code.key)) return { ok: false, error: "known" };
+      // Two keys for one name would let either speak for that player.
+      if (friends.some((friend) => friend.name.toLowerCase() === name)) {
+        return { ok: false, error: "name-taken" };
+      }
+      if (friends.length >= MAX_FRIENDS) return { ok: false, error: "full" };
+      update({ friends: [...friends, { ...code, active: true }] });
+      syncFriends();
+      changed();
+      return { ok: true, name: code.name, state: state() };
+    },
+
+    removeFriend(key: string): SquadShareState {
+      update({ friends: current().friends.filter((friend) => friend.key !== key) });
+      syncFriends();
+      changed();
+      return state();
+    },
+
+    setFriendActive(key: string, active: boolean): SquadShareState {
+      update({
+        friends: current().friends.map((friend) =>
+          friend.key === key ? { ...friend, active } : friend,
+        ),
+      });
+      syncFriends();
+      changed();
+      return state();
+    },
+
+    async testFriend(key: string): Promise<TestFriendResult> {
+      if (!activeFriends().some((friend) => friend.key === key)) return "unreachable";
+      return link.test(key);
+    },
+
+    /** Takes file lines alone: complete, in order, and never repeated by DBWIN. Of several,
+     *  only where they lead counts, so no friend of an earlier squad is called. */
+    onLines(lines: readonly string[], gameOver = false): void {
+      let changes = false;
+      for (const line of lines) if (squad.feedLine(line)) changes = true;
+      if (gameOver) squad.reset();
+      if (changes) squadChanged();
+    },
+
+    /** The game ended or started over. */
+    onSquadOver(): void {
+      if (squad.isEmpty()) return;
+      squad.reset();
+      squadChanged();
+    },
+
+    isInSquad: () => !squad.isEmpty(),
+
+    /** Someone is there to send to. */
+    hasLinkedFriend: () => linkedFriends().length > 0,
+
+    /** The mission this player hosts, or null once there is none. */
+    publishMission(mission: Omit<MissionMessage, "type"> | null): void {
+      if (mission) broadcast({ type: "mission", ...mission });
+      else if (hosting) broadcast({ type: "mission-over" });
+      hosting = mission !== null;
+    },
+
+    publishHit(hit: SharedHit): void {
+      if (linkedFriends().length === 0 || waitingHits.length >= MAX_WAITING_HITS) return;
+      waitingHits.push(toSharedHit(hit));
+      hitTimer ??= setTimeout(flushHits, HIT_BATCH_MS);
+    },
+
+    /** This player hosts, as far as the log tells. */
+    isSelfHost: () => squad.isSelfHost(),
+
+    /** The app of this player sends their hits, so the host's log must not count them too. */
+    sendsOwnHits(player: string): boolean {
+      const name = player.toLowerCase();
+      return linkedFriends().some((friend) => friend.name.toLowerCase() === name);
+    },
+
+    /** The host's figures for the mission this player is in; null without fresh ones. */
+    sharedMission(missionType: string): SharedMission | null {
+      for (const friend of linkedFriends()) {
+        const shared = missions.get(friend.key);
+        if (!shared || now() - shared.at > MISSION_STALE_MS) continue;
+        if (shared.message.missionType !== missionType || !squad.mayHost(friend.name)) continue;
+        return { ...shared.message, from: friend.name };
+      }
+      return null;
+    },
+  };
+}
+
+export const squadShare = createSquadShare({ store: squadShareStore, createLink: createSquadLink });

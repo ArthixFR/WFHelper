@@ -25,10 +25,8 @@ import {
   KILL_PACE_READY,
 } from "../config/shared/ipcChannels";
 import { getOverlayDescriptor } from "../config/shared/overlayLayout";
-import { getLiveArbiStats } from "../services/arbiRunTracker";
-import type { LiveMission } from "../services/killPace";
 import { withScope } from "../services/logger";
-import { liveMission } from "../services/missionStats";
+import { squadArbiStats, squadMission, type SquadMission } from "../services/squadMission";
 import { hardenBrowserWindowNavigation } from "../services/windowSecurity";
 
 const log = withScope("killPaceOverlay");
@@ -132,16 +130,16 @@ function hideKillPace(source: string): void {
 
 /** The live arbitration card has the KPM already. */
 function isOnArbiCard(): boolean {
-  return isArbiLiveOverlayEnabled(ctx.overlaySettings) && getLiveArbiStats() !== null;
+  return isArbiLiveOverlayEnabled(ctx.overlaySettings) && squadArbiStats()?.hostTelemetry === true;
 }
 
-function isWanted(mission: LiveMission): boolean {
+function isWanted(mission: SquadMission): boolean {
   if (asked?.missionId === mission.id) return asked.shown;
   return mission.fighting && mission.pace !== null && !isOnArbiCard();
 }
 
 function refresh(): void {
-  const mission = liveMission();
+  const mission = squadMission();
   if (!mission || !isWanted(mission)) {
     hideKillPace(mission ? "mission mode" : "mission end");
     return;
@@ -152,11 +150,14 @@ function refresh(): void {
     controller.createOverlayWindow();
     pushInteraction();
   }
-  controller.sendOverlayEvent(KILL_PACE_DATA, mission.pace);
+  controller.sendOverlayEvent(
+    KILL_PACE_DATA,
+    mission.pace && { ...mission.pace, via: mission.via },
+  );
 }
 
 function askFor(shown: boolean, source: string): void {
-  const mission = liveMission();
+  const mission = squadMission();
   if (!mission) return;
   asked = { missionId: mission.id, shown };
   log.info(`[KillPace] ${shown ? "shown" : "hidden"} for this mission via ${source}`);

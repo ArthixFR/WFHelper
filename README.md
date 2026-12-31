@@ -36,6 +36,10 @@ In-game overlays (Warframe in Borderless mode):
 - Relic planner: ranks the relics you own on the relic selection screen
 - Riven scanner: reads the rolls and compares old and new stats while you reroll
 - Arbitration summary: your run stats as soon as the mission ends
+- Share with friends (off by default): while a friend in your squad hosts, their
+  app sends yours the live kills and arbitration figures your log lacks, and you
+  see each other's hits past the damage cap. Settings > Overlays; both of you add
+  the other's friend code
 
 Notifications: in-game whispers, warframe.market DMs and arbitration windows can
 show desktop notifications while you play.
@@ -156,6 +160,12 @@ leaves a record of its route, status, timing and item slug in Cloudflare and
 Grafana, and the backend keeps an anonymous count of daily active users.
 The installed app checks for updates when it starts and every 6 hours; you
 choose when to download and install one.
+
+Sharing with friends is off until you turn it on and add a friend. It then links
+your PC and your friend's directly, encrypted, while you are in the same squad:
+they see your IP address, as they do in the game. The two find each other through
+HyperDHT, a public peer-to-peer network whose machines see your IP address and
+public key but none of the shared data. No server of ours is involved.
 
 ## Building from source
 

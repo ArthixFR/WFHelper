@@ -1,0 +1,251 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("electron", () => ({ app: {}, safeStorage: {}, utilityProcess: {} }));
+vi.mock("../../services/logger", () => ({ withScope: () => ({ info: vi.fn(), warn: vi.fn() }) }));
+
+import type { SquadShareState } from "../../config/shared/squadShareTypes";
+import { formatFriendCode, parseFriendCode, publicKeyOfSeed } from "../../services/friendCode";
+import type { LinkEvent } from "../../services/squadLinkNode";
+import type { SharedHit, SquadMessage } from "../../services/squadProtocol";
+import { createSquadShare } from "../../services/squadShare";
+import type { SquadShareConfig } from "../../services/squadShareStore";
+
+const SEED = "11".repeat(32);
+const BOSSIP = { key: publicKeyOfSeed(Buffer.alloc(32, 2)), name: "bossip" };
+const KAI = { key: publicKeyOfSeed(Buffer.alloc(32, 3)), name: "Kai" };
+const HIT: SharedHit = { base: 5e9, damageType: "DT_FIRE", sourceType: "TazronWeapon" };
+const FIGURES = {
+  missionType: "MT_SURVIVAL",
+  fighting: true,
+  pace: { kills: 300, recentKpm: 240, averageKpm: 180 },
+  arbitration: null,
+};
+const MISSION: SquadMessage = { type: "mission", ...FIGURES };
+
+const login = "17.783 Sys [Info]: Logged in ArthixFR";
+const join = (host: string) =>
+  `1.0 Net [Info]: JoinSquadSessionCallback. Session id=6a, host name=${host}`;
+const add = (name: string, count: number) =>
+  `2.0 Net [Info]: AddSquadMember: ${name}, mm=5f, squadCount=${count}`;
+const LEAVE = "3.0 Net [Info]: MatchingService::LeaveSquad";
+
+function setup(overrides: Partial<SquadShareConfig> = {}) {
+  let saved: SquadShareConfig = {
+    enabled: true,
+    showFriendHits: true,
+    playerName: null,
+    seed: SEED,
+    friends: [
+      { ...BOSSIP, active: true },
+      { ...KAI, active: true },
+    ],
+    ...overrides,
+  };
+  let emit: (event: LinkEvent) => void = () => {};
+  const link = {
+    start: vi.fn(),
+    setFriends: vi.fn(),
+    setWanted: vi.fn(),
+    send: vi.fn(),
+    test: vi.fn(async () => "connected" as const),
+    stop: vi.fn(),
+  };
+  const share = createSquadShare({
+    store: {
+      load: () => saved,
+      save: (config) => {
+        saved = config;
+      },
+      newSeed: () => "22".repeat(32),
+      canKeepSeed: () => true,
+    },
+    createLink: ({ onEvent }) => {
+      emit = onEvent;
+      return link;
+    },
+    now: () => Date.now(),
+  });
+  const onChange = vi.fn<(state: SquadShareState) => void>();
+  const onHits = vi.fn<(player: string, hits: SharedHit[]) => void>();
+  share.init({ onChange, onHits });
+  const feed = (...lines: string[]) => lines.forEach((line) => share.onLines([line]));
+  const connect = (friend: { key: string }) =>
+    emit({ type: "status", key: friend.key, status: "connected" });
+  const receive = (friend: { key: string }, message: SquadMessage) =>
+    emit({ type: "message", key: friend.key, message });
+  return { share, link, onChange, onHits, feed, connect, receive, saved: () => saved };
+}
+
+/** In a squad bossip hosts, with Kai, both linked. */
+function inBossipsSquad() {
+  const made = setup();
+  made.feed(login, join("bossip"), add("ArthixFR", 1), add("bossip", 2), add("Kai", 3));
+  made.connect(BOSSIP);
+  made.connect(KAI);
+  return made;
+}
+
+describe("sharing with friends", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("stays off the network until it is on and has a friend", () => {
+    const off = setup({ enabled: false });
+    expect(off.link.start).not.toHaveBeenCalled();
+    expect(off.share.state().code).toBeNull();
+    const alone = setup({ friends: [] });
+    expect(alone.link.start).not.toHaveBeenCalled();
+    alone.share.addFriend(formatFriendCode(BOSSIP));
+    expect(alone.link.start).toHaveBeenCalledWith(SEED, [BOSSIP.key]);
+    alone.share.removeFriend(BOSSIP.key);
+    expect(alone.link.stop).toHaveBeenCalled();
+  });
+
+  it("makes its key when first turned on and puts it in the code with the name", () => {
+    const { share, saved, feed } = setup({ enabled: false, seed: null, friends: [] });
+    share.setEnabled(true);
+    expect(saved().seed).toBe("22".repeat(32));
+    expect(share.state().code).toBeNull();
+    feed(login);
+    expect(parseFriendCode(share.state().code ?? "")).toEqual({
+      key: publicKeyOfSeed(Buffer.alloc(32, 0x22)),
+      name: "ArthixFR",
+    });
+    expect(saved().playerName).toBe("ArthixFR");
+  });
+
+  it("refuses codes that are broken, its own, already there or for a name already there", () => {
+    const { share, feed } = setup();
+    feed(login);
+    const error = (text: string) => {
+      const result = share.addFriend(text);
+      return result.ok ? null : result.error;
+    };
+    expect(error("nope")).toBe("invalid");
+    expect(error(share.state().code!)).toBe("own-code");
+    // Another key in the player's own name would be in every squad of theirs.
+    const twin = { key: publicKeyOfSeed(Buffer.alloc(32, 8)), name: "arthixfr" };
+    expect(error(formatFriendCode(twin))).toBe("own-code");
+    expect(error(formatFriendCode(BOSSIP))).toBe("known");
+    const impostor = { key: publicKeyOfSeed(Buffer.alloc(32, 9)), name: "BOSSIP" };
+    expect(error(formatFriendCode(impostor))).toBe("name-taken");
+    expect(share.state().friends).toHaveLength(2);
+  });
+
+  it("only links with friends in the squad", () => {
+    const { link, feed, share } = setup();
+    feed(login, join("bossip"), add("ArthixFR", 1), add("bossip", 2), add("Stranger", 3));
+    expect(link.setWanted).toHaveBeenLastCalledWith([BOSSIP.key]);
+    feed(LEAVE);
+    expect(link.setWanted).toHaveBeenLastCalledWith([]);
+    feed(add("bossip", 2));
+    share.setFriendActive(BOSSIP.key, false);
+    expect(link.setWanted).toHaveBeenLastCalledWith([]);
+    expect(link.setFriends).toHaveBeenLastCalledWith([KAI.key]);
+  });
+
+  it("calls nobody from an earlier squad when it goes through the log so far", () => {
+    const { share, link } = setup();
+    link.setWanted.mockClear();
+    const past = [login, join("bossip"), add("ArthixFR", 1), add("bossip", 2)];
+    share.onLines([...past, LEAVE, add("ArthixFR", 1), add("Kai", 2)]);
+    expect(link.setWanted.mock.calls).toEqual([[[KAI.key]]]);
+    // The log of a closed game only gives the player's name.
+    share.onLines(past, true);
+    expect(link.setWanted).toHaveBeenLastCalledWith([]);
+    expect(share.state().playerName).toBe("ArthixFR");
+  });
+
+  it("writes nothing down while it is off", () => {
+    const { share, saved, onChange, feed } = setup({ enabled: false });
+    feed(login, add("ArthixFR", 1), add("bossip", 2));
+    expect(saved().playerName).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(share.state().playerName).toBe("ArthixFR");
+  });
+
+  it("takes the mission from the friend who hosts and from nobody else", () => {
+    const { share, receive } = inBossipsSquad();
+    receive(KAI, MISSION);
+    expect(share.sharedMission("MT_SURVIVAL")).toBeNull();
+    receive(BOSSIP, MISSION);
+    expect(share.sharedMission("MT_SURVIVAL")).toMatchObject({
+      from: "bossip",
+      pace: FIGURES.pace,
+    });
+    expect(share.sharedMission("MT_DEFENSE")).toBeNull();
+  });
+
+  it("forgets the mission once it is over, old, or its host is gone", () => {
+    const { share, receive, feed } = inBossipsSquad();
+    receive(BOSSIP, MISSION);
+    receive(BOSSIP, { type: "mission-over" });
+    expect(share.sharedMission("MT_SURVIVAL")).toBeNull();
+    receive(BOSSIP, MISSION);
+    vi.advanceTimersByTime(10_001);
+    expect(share.sharedMission("MT_SURVIVAL")).toBeNull();
+    receive(BOSSIP, MISSION);
+    feed(LEAVE);
+    expect(share.sharedMission("MT_SURVIVAL")).toBeNull();
+  });
+
+  it("takes hits from any friend in the squad, in their own name", () => {
+    const { share, receive, onHits, feed } = inBossipsSquad();
+    receive(KAI, { type: "hits", hits: [HIT] });
+    expect(onHits).toHaveBeenCalledWith("Kai", [HIT]);
+    share.setShowFriendHits(false);
+    receive(KAI, { type: "hits", hits: [HIT] });
+    share.setShowFriendHits(true);
+    feed(LEAVE);
+    receive(KAI, { type: "hits", hits: [HIT] });
+    expect(onHits).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a player's hits from one place: their app while it is linked", () => {
+    const { share, connect, feed } = setup();
+    feed(login, add("ArthixFR", 1), add("bossip", 2));
+    expect(share.sendsOwnHits("bossip")).toBe(false);
+    connect(BOSSIP);
+    expect(share.sendsOwnHits("Bossip")).toBe(true);
+    expect(share.sendsOwnHits("Stranger")).toBe(false);
+  });
+
+  it("sends its hits together to every linked friend in the squad", () => {
+    const { share, link } = inBossipsSquad();
+    for (let i = 0; i < 25; i++) share.publishHit(HIT);
+    vi.advanceTimersByTime(250);
+    const sizes = link.send.mock.calls.map(([key, message]) => [key, message.hits.length]);
+    expect(sizes).toEqual([
+      [BOSSIP.key, 20],
+      [KAI.key, 20],
+      [BOSSIP.key, 5],
+      [KAI.key, 5],
+    ]);
+  });
+
+  it("says once that its own mission is over", () => {
+    const { share, link, connect, feed } = setup();
+    feed(login, add("ArthixFR", 1), add("bossip", 2));
+    connect(BOSSIP);
+    share.publishMission(null);
+    expect(link.send).not.toHaveBeenCalled();
+    share.publishMission(FIGURES);
+    share.publishMission(null);
+    share.publishMission(null);
+    expect(link.send.mock.calls).toEqual([
+      [BOSSIP.key, MISSION],
+      [BOSSIP.key, { type: "mission-over" }],
+    ]);
+  });
+
+  it("sends nothing once it is turned off", () => {
+    const { share, link } = inBossipsSquad();
+    share.setEnabled(false);
+    share.publishMission(FIGURES);
+    share.publishHit(HIT);
+    vi.advanceTimersByTime(1_000);
+    expect(link.stop).toHaveBeenCalled();
+    expect(link.send).not.toHaveBeenCalled();
+    expect(share.state().friends.map(({ status }) => status)).toEqual(["idle", "idle"]);
+  });
+});

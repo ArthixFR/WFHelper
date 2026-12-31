@@ -35,7 +35,11 @@ import {
   OVERLAY_SETTINGS_DEFAULTS,
   overlaysStartInteractive,
 } from "../config/runtime/overlaySettings";
-import type { DamageCapMission, DamageCapState } from "../config/shared/damageCapTypes";
+import {
+  DAMAGE_CAP,
+  type DamageCapMission,
+  type DamageCapState,
+} from "../config/shared/damageCapTypes";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import { createAvatarOwners, loggedInPlayer } from "../services/avatarOwners";
 import { createDamageCapParser } from "../services/damageCapParser";
@@ -50,6 +54,8 @@ import { getAllItems, lookupItem } from "../services/itemDatabase";
 import { createJsonCache } from "../services/jsonCache";
 import { withScope } from "../services/logger";
 import { loadRegionTranslation, nodeLabel } from "../services/regionNames";
+import type { SharedHit } from "../services/squadProtocol";
+import { squadShare } from "../services/squadShare";
 import { hardenBrowserWindowNavigation } from "../services/windowSecurity";
 
 const log = withScope("damageCapOverlay");
@@ -280,6 +286,11 @@ function onEeLogLine(line: string, source: "dbwin" | "file"): void {
   const hit = damageParser.feedLine(line);
   if (!hit) return;
   const owner = hitOwner(hit.source);
+  // Friends' apps send their own hits, the ones on living enemies included. Counting this
+  // log's as well would count some twice.
+  if (owner.mine === false && owner.player && squadShare.sendsOwnHits(owner.player)) return;
+  // A client's log only has its own hits, so there an unknown owner is the player too.
+  if (owner.mine ?? !squadShare.isSelfHost()) squadShare.publishHit(hit);
   const described = `${hit.base === null ? "past the cap" : hit.base.toExponential(3)} ${hit.damageType ?? "?"} from ${hit.sourceType ?? "?"} (${owner.player ?? "unknown player"})`;
   // Only a teammate's known hit is dropped: an unknown owner may be the player's.
   if (owner.mine === false && ctx.overlaySettings.damageCapOnlyMine !== false) {
@@ -288,6 +299,22 @@ function onEeLogLine(line: string, source: "dbwin" | "file"): void {
   }
   const mission = tracker.hit(hit, owner);
   log.info(`[DamageCap] capped hit #${mission.count}: ${described}`);
+  showCard(mission);
+}
+
+/** Hits a friend's app sent, shown as the squad's hits in a host's own log are. */
+export function addFriendHits(player: string, hits: readonly SharedHit[]): void {
+  // Their mission can go on after this player left it.
+  if (!tracker.current()) return;
+  let mission: DamageCapMission | null = null;
+  for (const hit of hits) {
+    mission = tracker.hit(
+      { ...hit, uptime: null, applied: DAMAGE_CAP, source: null, target: null },
+      { player, mine: false },
+    );
+  }
+  if (!mission) return;
+  log.info(`[DamageCap] ${hits.length} capped hit(s) shared by ${player}`);
   showCard(mission);
 }
 

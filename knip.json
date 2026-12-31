@@ -8,6 +8,8 @@
     "preload-trade-notification.ts",
     "preload-arbi.ts",
     "services/keyHookWorker.ts",
+    "services/squadLinkWorker.ts",
+    "services/types/hyperdht.d.ts",
     "src/App.svelte",
     "src/modals/**/*.svelte",
     "src/views/**/*.svelte",

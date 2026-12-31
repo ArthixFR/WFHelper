@@ -341,6 +341,29 @@ export interface PreloadAPI {
   onDamageCapUpdated: (
     callback: (payload: IpcEventMap["damage-cap-updated"]) => void,
   ) => () => void;
+  getSquadShare: () => Promise<IpcInvokeMap["getSquadShare"]["return"]>;
+  setSquadShareEnabled: (
+    enabled: IpcInvokeMap["setSquadShareEnabled"]["args"][0],
+  ) => Promise<IpcInvokeMap["setSquadShareEnabled"]["return"]>;
+  setSquadShareShowHits: (
+    show: IpcInvokeMap["setSquadShareShowHits"]["args"][0],
+  ) => Promise<IpcInvokeMap["setSquadShareShowHits"]["return"]>;
+  addSquadFriend: (
+    code: IpcInvokeMap["addSquadFriend"]["args"][0],
+  ) => Promise<IpcInvokeMap["addSquadFriend"]["return"]>;
+  removeSquadFriend: (
+    key: IpcInvokeMap["removeSquadFriend"]["args"][0],
+  ) => Promise<IpcInvokeMap["removeSquadFriend"]["return"]>;
+  setSquadFriendActive: (
+    key: IpcInvokeMap["setSquadFriendActive"]["args"][0],
+    active: IpcInvokeMap["setSquadFriendActive"]["args"][1],
+  ) => Promise<IpcInvokeMap["setSquadFriendActive"]["return"]>;
+  testSquadFriend: (
+    key: IpcInvokeMap["testSquadFriend"]["args"][0],
+  ) => Promise<IpcInvokeMap["testSquadFriend"]["return"]>;
+  onSquadShareUpdated: (
+    callback: (state: IpcEventMap["squad-share-updated"]) => void,
+  ) => () => void;
   workbenchGetState: () => Promise<IpcInvokeMap["workbenchGetState"]["return"]>;
   workbenchPreviewPlan: (
     plan: IpcInvokeMap["workbenchPreviewPlan"]["args"][0],

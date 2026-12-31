@@ -1,0 +1,231 @@
+import fs from "node:fs";
+
+import { expect, test } from "@playwright/test";
+import createTestnet from "hyperdht/testnet";
+
+import {
+  closeElectronTestHarness,
+  evaluateInMain,
+  launchElectronTestHarness,
+  overlayWindow,
+  type ElectronTestHarness,
+} from "./electronTestHarness";
+
+// Two real apps, one hosting and one in its squad, linked over a network of their own.
+
+const line = (t: number, text: string) => `${t.toFixed(3)} ${text}\r\n`;
+const login = (name: string) => line(1, `Sys [Info]: Logged in ${name}`);
+const member = (name: string, count: number) =>
+  line(2, `Net [Info]: AddSquadMember: ${name}, mm=5f1c, squadCount=${count}`);
+const started = (t: number, type: string) =>
+  line(t, `Game [Info]: OnStateStarted, mission type=${type}`);
+const kills = (t: number, count: number) =>
+  line(
+    t,
+    `AI [Info]: OnAgentCreated /Npc/EliteSpacemanAgent1 Live 11 Spawned ${count + 10} Ticking 10 ` +
+      "Paused 0 IgnoredTicking 0 MonitoredTicking 10 AllyLive 0 AllyActive 0 NeutralActive 0",
+  );
+/** A teammate's hit on an enemy already dead, which the host's log has too. */
+const squadHit = (t: number, player: string) =>
+  line(t, `Game [Info]: ${player} - new avatar: TennoAvatar12575`) +
+  line(t, "Game [Info]: Damaging dead avatar: InfestedRunner1999Avatar1694") +
+  line(t, "Game [Info]: dd.healthDamage=2147483520, instant kill: 0, base amount: 5e+09 (5e+09)") +
+  line(t, "Game [Info]: Source: TennoAvatar12575") +
+  line(t, "Game [Info]: Source obj type: /Lotus/Powersuits/Mesa/MesaPrime") +
+  line(t, "Game [Info]: DT_FIRE - dmg pct: 1");
+/** A hit past the cap on a living enemy, as the player's own log has it. */
+const overflow = (t: number) =>
+  line(t, "Sys [Error]: GOT NEGATIVE AMOUNT DAMAGE IN PROCESS TEXT: -2147445632") +
+  line(t, "Sys [Error]: From source SentinelAvatar1618 and object TazronWeapon") +
+  line(t, "Sys [Info]: To affected entity InfestedRunner1999Avatar1694");
+const mission = (t: number, load: string) =>
+  line(t, `Script [Info]: ThemedSquadOverlay.lua: Mission name: Zabala (Eris)`) +
+  line(t, load) +
+  started(t + 1, "MT_SURVIVAL");
+
+interface PlayerApp {
+  harness: ElectronTestHarness;
+  log: string;
+}
+
+async function openSharing({ harness }: PlayerApp) {
+  const { page } = harness;
+  await page.locator('#sidebar [data-view="settings"]').click();
+  await page.locator('[data-tour-tab="overlay"]').click();
+  const section = page.locator('[data-settings-section="squad-share"]');
+  await section.scrollIntoViewIfNeeded();
+  return section;
+}
+
+test("a friend's app shows the host's kills and both players' capped hits", async () => {
+  const testnet = await createTestnet(3);
+  const apps: PlayerApp[] = [];
+  const launch = async (name: string): Promise<PlayerApp> => {
+    const log = test.info().outputPath(`EE-${name}.log`);
+    fs.writeFileSync(log, line(0.1, "Sys [Diag]: Build Label: test") + login(name));
+    const harness = await launchElectronTestHarness(`wfh-share-${name}-`, {
+      env: {
+        WFHELPER_EE_LOG: log,
+        WFHELPER_SQUAD_BOOTSTRAP: `127.0.0.1:${testnet.bootstrap[0].port}`,
+      },
+      userDataFiles: {
+        "overlay-settings.json": {
+          killPaceOverlayEnabled: true,
+          damageCapOverlayEnabled: true,
+          damageCapOnlyMine: false,
+          arbiLiveOverlayEnabled: true,
+        },
+      },
+    });
+    const app = { harness, log };
+    apps.push(app);
+    return app;
+  };
+
+  try {
+    const [host, guest] = await Promise.all([launch("HostTenno"), launch("GuestTenno")]);
+    const [hostSection, guestSection] = [await openSharing(host), await openSharing(guest)];
+
+    // Off until asked for: no code, no friends.
+    await expect(hostSection.locator("[data-squad-share-code]")).toHaveCount(0);
+    for (const section of [hostSection, guestSection]) {
+      await section.locator('[data-setting="squad-share-enabled"] input').check();
+      await expect(section.locator("[data-squad-share-code]")).toHaveValue(/^WFH1-[0-9a-f]+$/);
+    }
+    const codeOf = (section: typeof hostSection) =>
+      section.locator("[data-squad-share-code]").inputValue();
+    const add = async (section: typeof hostSection, code: string) => {
+      await section.locator("[data-squad-share-draft]").fill(code);
+      await section.locator("[data-squad-share-add]").click();
+    };
+    await add(hostSection, await codeOf(hostSection));
+    await expect(hostSection.locator("[data-squad-share-message]")).toHaveText(
+      "This is your own code.",
+    );
+    await add(hostSection, await codeOf(guestSection));
+    await add(guestSection, await codeOf(hostSection));
+    const friend = guestSection.locator('[data-setting="squad-share-friend"]');
+    await expect(friend).toContainText("HostTenno");
+    await expect(friend).toContainText("Not in your squad");
+
+    // The same squad, as each of the two logs tells it.
+    fs.appendFileSync(host.log, member("HostTenno", 1) + member("GuestTenno", 2));
+    fs.appendFileSync(
+      guest.log,
+      line(2, "Net [Info]: JoinSquadSessionCallback. Session id=6a5f, host name=HostTenno") +
+        member("GuestTenno", 1) +
+        member("HostTenno", 2),
+    );
+    await expect(friend).toContainText("Connected", { timeout: 30_000 });
+    await guestSection.screenshot({ path: test.info().outputPath("share-settings.png") });
+
+    fs.appendFileSync(
+      host.log,
+      mission(
+        90,
+        'Script [Info]: ThemedSquadOverlay.lua: Host loading {"name":"SolNode22"} with MissionInfo:',
+      ) +
+        kills(100, 0) +
+        kills(160, 60) +
+        kills(220, 1500),
+    );
+    fs.appendFileSync(
+      guest.log,
+      mission(90, 'Sys [Info]: Client loaded {"name":"SolNode22"} with MissionInfo:') +
+        line(221, "Sys [Info]: x"),
+    );
+    const pace = await overlayWindow(guest.harness, "kill-pace-overlay.html");
+    await expect(pace.locator("#kills")).toHaveText("1,500 kills");
+    await expect(pace.locator("#kpm")).toHaveText("1,440");
+    await expect(pace.locator("#via")).toHaveText("via HostTenno");
+    expect(
+      await pace.evaluate(() => {
+        const row = document.querySelector<HTMLElement>("#pace")!;
+        const via = document.querySelector<HTMLElement>("#via")!;
+        return row.scrollWidth <= row.clientWidth && via.scrollWidth <= via.clientWidth;
+      }),
+    ).toBe(true);
+    await pace.screenshot({ path: test.info().outputPath("share-kpm.png") });
+    // The host's own card names nobody.
+    const own = await overlayWindow(host.harness, "kill-pace-overlay.html");
+    await expect(own.locator("#kills")).toHaveText("1,500 kills");
+    await expect(own.locator("#via")).toBeHidden();
+
+    // Each player's hits reach the other one, under the name of whoever dealt them.
+    // The host's log has some of the guest's too; only the guest's app is listened to.
+    fs.appendFileSync(host.log, squadHit(229, "GuestTenno"));
+    fs.appendFileSync(guest.log, overflow(230));
+    const hostCap = await overlayWindow(host.harness, "damage-cap-overlay.html");
+    await expect(hostCap.locator(".hit-player")).toHaveText(["GuestTenno"]);
+    await expect(hostCap.locator("#count")).toHaveText("Capped hits: 1");
+    fs.appendFileSync(
+      host.log,
+      line(
+        1.5,
+        "Sys [Info]: LotusSentinelAvatar SentinelAvatar1618 setting owner player to HostTenno",
+      ) + overflow(231),
+    );
+    const guestCap = await overlayWindow(guest.harness, "damage-cap-overlay.html");
+    await expect(guestCap.locator(".hit-player")).toHaveText(["HostTenno"]);
+    await expect(guestCap.locator("#count")).toHaveText("Capped hits: 2");
+    await expect(hostCap.locator("#count")).toHaveText("Capped hits: 2");
+    await guestCap.screenshot({ path: test.info().outputPath("share-damage-cap.png") });
+
+    // An arbitration next: the guest's log names it, the host's app has the figures.
+    const arbitration = (t: number, load: string) =>
+      line(t, "Sys [Info]: EOM missionLocationUnlocked=1") +
+      line(t + 50, load) +
+      line(
+        t + 53,
+        "Sys [Info]: SyncAutoPopulatedConsumables for mission MT_SURVIVAL with location SolNode409",
+      ) +
+      started(t + 60, "MT_SURVIVAL");
+    fs.appendFileSync(
+      host.log,
+      arbitration(
+        240,
+        "Script [Info]: ThemedSquadOverlay.lua: Mission name: Mot (Void) - Arbitration",
+      ) +
+        kills(300, 0) +
+        kills(360, 60) +
+        kills(420, 300).replace("EliteSpacemanAgent1", "CorpusEliteShieldDroneAgent9"),
+    );
+    fs.appendFileSync(
+      guest.log,
+      arbitration(
+        240,
+        'Sys [Info]: Client loaded {"name":"SolNode409_EliteAlert"} with MissionInfo:',
+      ),
+    );
+    const card = await overlayWindow(guest.harness, "arbi-overlay.html");
+    await expect(card.locator("#kpi-kpm")).toHaveText("240");
+    await expect(card.locator("#panel-label")).toContainText("via HostTenno");
+    const hostCard = await overlayWindow(host.harness, "arbi-overlay.html");
+    for (const cardOf of [hostCard, card]) {
+      await expect(cardOf.locator("#kpi-drones")).toHaveText("1");
+      await expect(cardOf.locator("#kpi-kpm")).toHaveText("240");
+    }
+    await expect(hostCard.locator("#panel-label")).not.toContainText("via");
+    await card.screenshot({ path: test.info().outputPath("share-arbitration.png") });
+
+    // The host's app closes: its figures leave the guest's screen rather than stay frozen.
+    await closeElectronTestHarness(host.harness);
+    apps.splice(apps.indexOf(host), 1);
+    await expect
+      .poll(
+        () =>
+          evaluateInMain(guest.harness.app, ({ app }) => {
+            const ipc = process.mainModule!.require(
+              `${app.getAppPath()}/.electron-build/ipc/arbiOverlayIpc`,
+            ) as typeof import("../ipc/arbiOverlayIpc");
+            return ipc.isArbiLiveShown();
+          }),
+        { timeout: 45_000 },
+      )
+      .toBe(false);
+    await expect(friend).not.toContainText("Connected");
+  } finally {
+    for (const { harness } of apps) await closeElectronTestHarness(harness);
+    await testnet.destroy();
+  }
+});

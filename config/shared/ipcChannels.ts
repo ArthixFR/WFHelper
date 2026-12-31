@@ -239,6 +239,15 @@ export const DAMAGE_CAP_INTERACTION = "damage-cap-interaction";
 export const DAMAGE_CAP_GET = "damage-cap:get";
 export const DAMAGE_CAP_UPDATED = "damage-cap-updated";
 
+export const SQUAD_SHARE_GET = "squad-share:get";
+export const SQUAD_SHARE_SET_ENABLED = "squad-share:set-enabled";
+export const SQUAD_SHARE_SET_SHOW_HITS = "squad-share:set-show-hits";
+export const SQUAD_SHARE_ADD_FRIEND = "squad-share:add-friend";
+export const SQUAD_SHARE_REMOVE_FRIEND = "squad-share:remove-friend";
+export const SQUAD_SHARE_SET_FRIEND_ACTIVE = "squad-share:set-friend-active";
+export const SQUAD_SHARE_TEST_FRIEND = "squad-share:test-friend";
+export const SQUAD_SHARE_UPDATED = "squad-share-updated";
+
 export const PT_GET_RUNS = "pt:get-runs";
 export const PT_REFRESH_RUNS = "pt:refresh-runs";
 export const PT_SET_TAGS = "pt:set-tags";

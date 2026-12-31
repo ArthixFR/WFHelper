@@ -4,5 +4,5 @@
     "noEmit": true,
     "lib": ["ES2022"]
   },
-  "include": ["tests/main/**/*.ts"]
+  "include": ["tests/main/**/*.ts", "services/types/*.d.ts"]
 }

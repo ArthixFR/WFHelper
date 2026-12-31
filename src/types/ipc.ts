@@ -784,6 +784,34 @@ export interface IpcInvokeMap {
     args: [];
     return: DamageCapState;
   };
+  getSquadShare: {
+    args: [];
+    return: SquadShareState;
+  };
+  setSquadShareEnabled: {
+    args: [enabled: boolean];
+    return: SquadShareState;
+  };
+  setSquadShareShowHits: {
+    args: [show: boolean];
+    return: SquadShareState;
+  };
+  addSquadFriend: {
+    args: [code: string];
+    return: AddFriendResult;
+  };
+  removeSquadFriend: {
+    args: [key: string];
+    return: SquadShareState;
+  };
+  setSquadFriendActive: {
+    args: [key: string, active: boolean];
+    return: SquadShareState;
+  };
+  testSquadFriend: {
+    args: [key: string];
+    return: TestFriendResult;
+  };
   refreshPtRuns: {
     args: [];
     return: PtRunsPayload;
@@ -997,6 +1025,12 @@ export type {
   DamageCapState,
 } from "../../config/shared/damageCapTypes.js";
 
+import type {
+  AddFriendResult,
+  SquadShareState,
+  TestFriendResult,
+} from "../../config/shared/squadShareTypes.js";
+
 type WfmTradeMatchEvent = TradeMatchPayload;
 
 interface TradeRecordedEvent {
@@ -1022,6 +1056,7 @@ export interface IpcEventMap {
   "pt-run-saved": PtRunRecord;
   "mission-rewards-updated": MissionRewardsPayload;
   "damage-cap-updated": DamageCapState;
+  "squad-share-updated": SquadShareState;
   "warframe-ui-scale-updated": number | null;
   "riven-similar-auctions": boolean;
   "notification-history-added": NotificationEntry;

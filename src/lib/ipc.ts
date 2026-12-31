@@ -111,6 +111,8 @@ const eventApiMap: Record<
     ),
   "damage-cap-updated": (cb) =>
     window.api.onDamageCapUpdated(cb as (payload: IpcEventMap["damage-cap-updated"]) => void),
+  "squad-share-updated": (cb) =>
+    window.api.onSquadShareUpdated(cb as (state: IpcEventMap["squad-share-updated"]) => void),
   "warframe-ui-scale-updated": (cb) =>
     window.api.onWarframeUiScaleUpdated(
       cb as (scale: IpcEventMap["warframe-ui-scale-updated"]) => void,

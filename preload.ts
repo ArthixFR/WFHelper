@@ -199,6 +199,14 @@ import {
   MISSION_REWARDS_UPDATED,
   DAMAGE_CAP_GET,
   DAMAGE_CAP_UPDATED,
+  SQUAD_SHARE_ADD_FRIEND,
+  SQUAD_SHARE_GET,
+  SQUAD_SHARE_REMOVE_FRIEND,
+  SQUAD_SHARE_SET_ENABLED,
+  SQUAD_SHARE_SET_FRIEND_ACTIVE,
+  SQUAD_SHARE_SET_SHOW_HITS,
+  SQUAD_SHARE_TEST_FRIEND,
+  SQUAD_SHARE_UPDATED,
 } from "./config/shared/ipcChannels";
 
 // invoke() is typed any; this wrapper pins each call's args+return to its IpcInvokeMap entry so drift fails typecheck.
@@ -443,6 +451,17 @@ try {
     onDamageCapUpdated: ipcDataBridge<IpcEventMap["damage-cap-updated"]>(
       ipcRenderer,
       DAMAGE_CAP_UPDATED,
+    ),
+    getSquadShare: inv<"getSquadShare">(SQUAD_SHARE_GET),
+    setSquadShareEnabled: inv<"setSquadShareEnabled">(SQUAD_SHARE_SET_ENABLED),
+    setSquadShareShowHits: inv<"setSquadShareShowHits">(SQUAD_SHARE_SET_SHOW_HITS),
+    addSquadFriend: inv<"addSquadFriend">(SQUAD_SHARE_ADD_FRIEND),
+    removeSquadFriend: inv<"removeSquadFriend">(SQUAD_SHARE_REMOVE_FRIEND),
+    setSquadFriendActive: inv<"setSquadFriendActive">(SQUAD_SHARE_SET_FRIEND_ACTIVE),
+    testSquadFriend: inv<"testSquadFriend">(SQUAD_SHARE_TEST_FRIEND),
+    onSquadShareUpdated: ipcDataBridge<IpcEventMap["squad-share-updated"]>(
+      ipcRenderer,
+      SQUAD_SHARE_UPDATED,
     ),
 
     workbenchGetState: inv<"workbenchGetState">(WORKBENCH_GET_STATE),

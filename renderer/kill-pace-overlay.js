@@ -35,6 +35,10 @@ function render() {
   el("kills").textContent = t("overlay.killPace.kills", { count: format(_pace?.kills) });
   el("average-part").hidden = !_pace;
   el("kills-part").hidden = !_pace;
+  // Figures from the app of the friend who hosts, not from this player's own log.
+  const via = typeof _pace?.via === "string" ? _pace.via : "";
+  el("via").textContent = via ? t("overlay.share.via", { name: via }) : "";
+  el("via-part").hidden = !via;
   el("host-only").hidden = !!_pace;
 }
 
@@ -44,7 +48,14 @@ function renderInteraction() {
 
 function renderPreview(state) {
   _pace =
-    state?.previewVariant === "client" ? null : { kills: 1204, recentKpm: 412, averageKpm: 356 };
+    state?.previewVariant === "client"
+      ? null
+      : {
+          kills: 1204,
+          recentKpm: 412,
+          averageKpm: 356,
+          via: state?.previewVariant === "shared" ? "Tenno" : null,
+        };
   _interactive = true;
   render();
   renderInteraction();

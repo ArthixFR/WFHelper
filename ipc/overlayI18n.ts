@@ -76,6 +76,7 @@ const OVERLAY_MESSAGE_KEYS = [
   "overlay.killPace.average",
   "overlay.killPace.kills",
   "overlay.killPace.hostOnly",
+  "overlay.share.via",
   "missions.stats.kpm",
   "wiki.place.rotation",
   "overlay.hint.dragToMove",

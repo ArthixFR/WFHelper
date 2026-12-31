@@ -106,6 +106,7 @@ type OverlayFieldLabelKey =
   | "overlayEditor.field.hitType"
   | "overlayEditor.field.averageKpm"
   | "overlayEditor.field.killTotal"
+  | "overlayEditor.field.shareSource"
   | "overlayEditor.field.kpmLabel"
   | "overlayEditor.field.kpmValue"
   | "overlayEditor.field.dropChance"
@@ -216,6 +217,7 @@ type OverlayPreviewLabelKey =
   | "arbi.type.disruption"
   | "overlay.arbi.live"
   | "overlayEditor.preview.client"
+  | "overlayEditor.preview.shared"
   | "syndicates.synthesisTarget"
   | "overlay.riven.scanning"
   | "overlayEditor.preview.graded"
@@ -425,6 +427,7 @@ const fieldLabelKeys = {
   kpmLabel: "overlayEditor.field.kpmLabel",
   averageKpm: "overlayEditor.field.averageKpm",
   killTotal: "overlayEditor.field.killTotal",
+  shareSource: "overlayEditor.field.shareSource",
 } as const;
 function fieldLabels(fields: readonly string[]): OverlayDescriptor["labels"] {
   const result: OverlayDescriptor["labels"] = {};
@@ -648,6 +651,7 @@ const killPaceFields = [
   "kpmLabel",
   "averageKpm",
   "killTotal",
+  "shareSource",
   "emptyText",
   "dragHint",
   "closeButton",
@@ -794,11 +798,12 @@ const descriptors: Record<OverlayLayoutKind, OverlayDescriptor> = {
   killPace: {
     kind: "killPace",
     titleKey: "overlay.killPace.title",
-    canvas: { width: 310, height: 64 },
+    canvas: { width: 420, height: 64 },
     fields: killPaceFields,
     labels: fieldLabels(killPaceFields),
     variants: [
       { value: "summary", key: "overlayEditor.preview.summary" },
+      { value: "shared", key: "overlayEditor.preview.shared" },
       { value: "client", key: "overlayEditor.preview.client" },
     ],
     defaultSelectedField: "kpmValue",

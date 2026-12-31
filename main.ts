@@ -125,6 +125,7 @@ import * as tradeWorkflow from "./ipc/tradeWorkflow";
 import * as tradeWorkbenchIpc from "./ipc/tradeWorkbenchIpc";
 import * as tradeLedgerIpc from "./ipc/tradeLedgerIpc";
 import * as popoutIpc from "./ipc/popoutIpc";
+import * as squadShareIpc from "./ipc/squadShareIpc";
 import * as trayIpc from "./ipc/trayIpc";
 import { isQuitting, markQuitting, shouldHideOnClose } from "./services/appLifecycle";
 import { applyMainWindowZoom } from "./ipc/mainWindowZoom";
@@ -554,6 +555,7 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
   popoutIpc.register();
   inventorySelectionIpc.register();
   missionRewardsIpc.register();
+  squadShareIpc.register();
   // Arbitration runs take their Vitus from mission tracking: rewards read after the
   // run was saved here, those read before it when it saves, and past ones at start.
   missionRewardsIpc.setSummaryListener((summary) => {
@@ -929,6 +931,7 @@ app.on("before-quit", (event) => {
   overlayIpc.disposeOverlayHotkeys();
   arbiScheduleIpc.shutdown();
   adversaryAlertsIpc.shutdown();
+  squadShareIpc.shutdown();
   disposeLinuxStreamCapture();
   // Exiting while the DBWIN worker sits in a koffi wait, or with a koffi game-memory
   // read in flight, is a fatal napi error; hold quit until both are done (bounded).

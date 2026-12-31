@@ -119,12 +119,16 @@ describe("live KPM overlay", () => {
     state.mission = mission();
     tick();
     expect(state.create).toHaveBeenCalledOnce();
-    expect(state.send).toHaveBeenLastCalledWith(KILL_PACE_DATA, PACE);
+    expect(state.send).toHaveBeenLastCalledWith(KILL_PACE_DATA, { ...PACE, via: null });
 
     state.mission = mission({ pace: { ...PACE, recentKpm: 300 } });
     tick();
     expect(state.create).toHaveBeenCalledOnce();
-    expect(state.send).toHaveBeenLastCalledWith(KILL_PACE_DATA, { ...PACE, recentKpm: 300 });
+    expect(state.send).toHaveBeenLastCalledWith(KILL_PACE_DATA, {
+      ...PACE,
+      recentKpm: 300,
+      via: null,
+    });
 
     state.mission = null;
     tick();
@@ -137,7 +141,7 @@ describe("live KPM overlay", () => {
     state.mission = spy();
     tick();
     state.mission = mission();
-    state.arbi = {};
+    state.arbi = { hostTelemetry: true };
     state.settings = { killPaceOverlayEnabled: true, arbiLiveOverlayEnabled: true };
     tick();
     expect(state.create).not.toHaveBeenCalled();

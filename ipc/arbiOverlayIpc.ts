@@ -24,9 +24,8 @@ import {
   type ArbiLiveTabPayload,
   type ArbiSummaryPayload,
 } from "../config/shared/arbiSummary";
-import { getLiveArbiStats } from "../services/arbiRunTracker";
 import { getArbiTierMap } from "../services/arbiTiers";
-import { liveMission } from "../services/missionStats";
+import { squadArbiStats, squadMission } from "../services/squadMission";
 import type { ArbiLiveStats, ArbiRunRecord } from "../config/shared/arbiTypes";
 import {
   ARBI_LIVE_UPDATED,
@@ -153,7 +152,7 @@ function livePayloadFor(stats: ArbiLiveStats | null): ArbiLiveTabPayload | null 
 
 function tickArbiLive(): void {
   const watching = liveWatchers.size > 0;
-  const stats = getLiveArbiStats(watching);
+  const stats = squadArbiStats(watching);
   if (isArbiLiveOverlayEnabled(ctx.overlaySettings)) showLiveOverlay(stats);
   if (!watching) return;
   const payload = livePayloadFor(stats);
@@ -187,7 +186,12 @@ function showLiveOverlay(stats: ArbiLiveStats | null): void {
     arbiSummaryWindowsController.clearOverlayAutoHideTimer();
     arbiSummaryWindowsController.createOverlayWindow();
   }
-  sendLivePayload({ ...payload, recentKpm: liveMission()?.pace?.recentKpm ?? null });
+  const mission = squadMission();
+  sendLivePayload({
+    ...payload,
+    recentKpm: mission?.pace?.recentKpm ?? null,
+    via: mission?.via ?? null,
+  });
 }
 
 function sendLivePayload(payload: ArbiSummaryPayload): void {
@@ -268,7 +272,7 @@ function setLiveWatch(
   liveWatchers.set(sender.id, sender);
   watchersToldIdle = false;
   syncArbiLiveOverlay();
-  return livePayloadFor(getLiveArbiStats(true));
+  return livePayloadFor(squadArbiStats(true));
 }
 
 /** The summary setting turned off: a finished run's card goes, a live one stays. */

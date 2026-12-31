@@ -27,10 +27,10 @@ const MAX_ENTRIES = 4_000;
 /** "Logged in <name>" from the start of a log, for an app started after the game. */
 export function loggedInPlayer(text: string): string | null {
   const name = LOGGED_IN.exec(text)?.[1];
-  return name ? playerName(name) : null;
+  return name ? cleanPlayerName(name) : null;
 }
 
-function playerName(raw: string): string {
+export function cleanPlayerName(raw: string): string {
   return raw.replace(NAME_GLYPHS, "");
 }
 
@@ -50,22 +50,22 @@ export function createAvatarOwners() {
     if (!line.includes("Sys [Info]: ") && !line.includes("Game [Info]: ")) return;
     const loggedIn = LOGGED_IN.exec(line);
     if (loggedIn) {
-      localPlayer = playerName(loggedIn[1]);
+      localPlayer = cleanPlayerName(loggedIn[1]);
       return;
     }
     const avatar = NEW_AVATAR.exec(line);
     if (avatar) {
-      remember(playerOfAvatar, avatar[2], playerName(avatar[1]));
+      remember(playerOfAvatar, avatar[2], cleanPlayerName(avatar[1]));
       return;
     }
     const player = NEW_PLAYER.exec(line);
     if (player) {
-      remember(playerOfAvatar, player[1], playerName(player[2]));
+      remember(playerOfAvatar, player[1], cleanPlayerName(player[2]));
       return;
     }
     const ownerPlayer = OWNER_PLAYER.exec(line);
     if (ownerPlayer) {
-      remember(playerOfAvatar, ownerPlayer[1], playerName(ownerPlayer[2]));
+      remember(playerOfAvatar, ownerPlayer[1], cleanPlayerName(ownerPlayer[2]));
       return;
     }
     const ownerAvatar = OWNER_AVATAR.exec(line);

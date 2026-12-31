@@ -17,6 +17,7 @@
   import CustomCssSection from "../components/settings/CustomCssSection.svelte";
   import SidebarTabsSection from "../components/settings/SidebarTabsSection.svelte";
   import WorkspaceSection from "../components/settings/WorkspaceSection.svelte";
+  import SquadShareSection from "../components/settings/SquadShareSection.svelte";
   import SettingsSection from "../components/settings/SettingsSection.svelte";
   import SettingsRow from "../components/settings/SettingsRow.svelte";
   import OverlayOpacityControl from "../components/settings/OverlayOpacityControl.svelte";
@@ -1424,6 +1425,8 @@
               </SettingsRow>
             </div>
           </SettingsSection>
+
+          <SquadShareSection />
 
           <SettingsSection
             title={$tr("settings.detectionTitle")}
