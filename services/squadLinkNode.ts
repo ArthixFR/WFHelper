@@ -19,6 +19,7 @@ interface SquadLinkOptions {
   /** Tests run on a network of their own. */
   bootstrap?: DHT.Address[];
   retryMs?: readonly number[];
+  helloTimeoutMs?: number;
 }
 
 interface Link {
@@ -55,6 +56,7 @@ function outcomeOf(code: string | undefined): LinkOutcome {
 export function createSquadLinkNode(options: SquadLinkOptions) {
   const { onEvent } = options;
   const retryMs = options.retryMs ?? RETRY_MS;
+  const helloTimeoutMs = options.helloTimeoutMs ?? HELLO_TIMEOUT_MS;
   const keyPair = DHT.keyPair(options.seed);
   const self = keyPair.publicKey.toString("hex");
   const links = new Set<Link>();
@@ -137,7 +139,9 @@ export function createSquadLinkNode(options: SquadLinkOptions) {
     const greet = (): void => {
       socket.setTimeout(SILENCE_TIMEOUT_MS);
       socket.write(encodeMessage({ type: "hello", version: PROTOCOL_VERSION }));
-      helloTimer = setTimeout(() => socket.destroy(), HELLO_TIMEOUT_MS);
+      helloTimer = setTimeout(() => {
+        if (!link.ready) socket.destroy();
+      }, helloTimeoutMs);
     };
     // The server only hands over sockets that are open already.
     if (initiator) socket.on("open", greet);

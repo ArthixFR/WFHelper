@@ -36,6 +36,8 @@ const MISSION_STALE_MS = 10_000;
 /** A weapon can go past the cap many times a second. */
 const HIT_BATCH_MS = 250;
 const MAX_WAITING_HITS = 200;
+/** A link that drops is mostly back within seconds; until then its friend still counts. */
+const GRACE_MS = 30_000;
 
 export interface SharedMission extends MissionMessage {
   /** The friend who hosts. */
@@ -63,7 +65,10 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
   let running = false;
   let linkRunning = false;
   let hosting = false;
-  let waitingHits: SharedHit[] = [];
+  /** When the link of a friend dropped; none while it holds or once their app is gone. */
+  const lostAt = new Map<string, number>();
+  /** Own hits on their way to each friend. */
+  const waitingHits = new Map<string, { at: number; hit: SharedHit }[]>();
   let hitTimer: ReturnType<typeof setTimeout> | null = null;
 
   function current(): SquadShareConfig {
@@ -90,6 +95,16 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
 
   function linkedFriends(): StoredFriend[] {
     return activeFriends().filter(isLinked);
+  }
+
+  /** Linked, or between two links. */
+  function isNear(friend: StoredFriend): boolean {
+    const lost = lostAt.get(friend.key);
+    return isLinked(friend) || (inSquad(friend) && lost !== undefined && now() - lost <= GRACE_MS);
+  }
+
+  function nearFriends(): StoredFriend[] {
+    return activeFriends().filter(isNear);
   }
 
   function state(): SquadShareState {
@@ -129,6 +144,7 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     for (const key of [...statuses.keys()]) {
       if (keys.includes(key)) continue;
       statuses.delete(key);
+      lostAt.delete(key);
       missions.delete(key);
     }
     // Without a friend there is nobody to be found by, so nothing goes on the network.
@@ -155,8 +171,10 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     const friend = activeFriends().find(({ key }) => key === event.key);
     if (!friend) return;
     if (event.type === "status") {
+      if (event.status === "connected" || event.status === "offline") lostAt.delete(friend.key);
+      else if (statuses.get(friend.key) === "connected") lostAt.set(friend.key, now());
       statuses.set(friend.key, event.status);
-      if (event.status !== "connected") missions.delete(friend.key);
+      if (event.status === "connected") flushHits();
       if (inSquad(friend)) {
         log.info(`[SquadShare] ${friend.name}: ${event.status}`);
         changed();
@@ -180,12 +198,18 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     for (const friend of linkedFriends()) link.send(friend.key, message);
   }
 
+  /** Sends what waits for the linked friends; the rest waits for its friend's link. */
   function flushHits(): void {
-    hitTimer = null;
-    const hits = waitingHits;
-    waitingHits = [];
-    for (let at = 0; at < hits.length; at += MAX_HITS_PER_MESSAGE) {
-      broadcast({ type: "hits", hits: hits.slice(at, at + MAX_HITS_PER_MESSAGE) });
+    const near = nearFriends();
+    for (const [key, waiting] of waitingHits) {
+      const friend = near.find((candidate) => candidate.key === key);
+      if (friend && !isLinked(friend)) continue;
+      waitingHits.delete(key);
+      if (!friend) continue;
+      const hits = waiting.filter(({ at }) => now() - at <= GRACE_MS).map(({ hit }) => hit);
+      for (let from = 0; from < hits.length; from += MAX_HITS_PER_MESSAGE) {
+        link.send(key, { type: "hits", hits: hits.slice(from, from + MAX_HITS_PER_MESSAGE) });
+      }
     }
   }
 
@@ -305,9 +329,16 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     },
 
     publishHit(hit: SharedHit): void {
-      if (linkedFriends().length === 0 || waitingHits.length >= MAX_WAITING_HITS) return;
-      waitingHits.push(toSharedHit(hit));
-      hitTimer ??= setTimeout(flushHits, HIT_BATCH_MS);
+      const entry = { at: now(), hit: toSharedHit(hit) };
+      for (const { key } of nearFriends()) {
+        const waiting = waitingHits.get(key) ?? [];
+        if (waiting.length < MAX_WAITING_HITS) waitingHits.set(key, [...waiting, entry]);
+      }
+      if (waitingHits.size === 0) return;
+      hitTimer ??= setTimeout(() => {
+        hitTimer = null;
+        flushHits();
+      }, HIT_BATCH_MS);
     },
 
     /** This player hosts, as far as the log tells. */
@@ -316,12 +347,12 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     /** The app of this player sends their hits, so the host's log must not count them too. */
     sendsOwnHits(player: string): boolean {
       const name = player.toLowerCase();
-      return linkedFriends().some((friend) => friend.name.toLowerCase() === name);
+      return nearFriends().some((friend) => friend.name.toLowerCase() === name);
     },
 
     /** The host's figures for the mission this player is in; null without fresh ones. */
     sharedMission(missionType: string): SharedMission | null {
-      for (const friend of linkedFriends()) {
+      for (const friend of nearFriends()) {
         const shared = missions.get(friend.key);
         if (!shared || now() - shared.at > MISSION_STALE_MS) continue;
         if (shared.message.missionType !== missionType || !squad.mayHost(friend.name)) continue;

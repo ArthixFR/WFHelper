@@ -71,9 +71,11 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
   const feed = (...lines: string[]) => lines.forEach((line) => share.onLines([line]));
   const connect = (friend: { key: string }) =>
     emit({ type: "status", key: friend.key, status: "connected" });
+  const drop = (friend: { key: string }, status: "unreachable" | "offline" = "unreachable") =>
+    emit({ type: "status", key: friend.key, status });
   const receive = (friend: { key: string }, message: SquadMessage) =>
     emit({ type: "message", key: friend.key, message });
-  return { share, link, onChange, onHits, feed, connect, receive, saved: () => saved };
+  return { share, link, onChange, onHits, feed, connect, drop, receive, saved: () => saved };
 }
 
 /** In a squad bossip hosts, with Kai, both linked. */
@@ -217,10 +219,50 @@ describe("sharing with friends", () => {
     const sizes = link.send.mock.calls.map(([key, message]) => [key, message.hits.length]);
     expect(sizes).toEqual([
       [BOSSIP.key, 20],
-      [KAI.key, 20],
       [BOSSIP.key, 5],
+      [KAI.key, 20],
       [KAI.key, 5],
     ]);
+  });
+
+  it("keeps the host's figures on screen while the link comes back", () => {
+    const { share, receive, drop, connect } = inBossipsSquad();
+    receive(BOSSIP, MISSION);
+    drop(BOSSIP);
+    vi.advanceTimersByTime(5_000);
+    expect(share.sharedMission("MT_SURVIVAL")).toMatchObject({ from: "bossip" });
+    // Without new ones they go: a frozen pace is worse than none.
+    vi.advanceTimersByTime(5_001);
+    expect(share.sharedMission("MT_SURVIVAL")).toBeNull();
+    connect(BOSSIP);
+    receive(BOSSIP, MISSION);
+    expect(share.sharedMission("MT_SURVIVAL")).toMatchObject({ from: "bossip" });
+  });
+
+  it("holds its hits for a friend between two links", () => {
+    const { share, link, drop, connect } = inBossipsSquad();
+    drop(BOSSIP);
+    share.publishHit(HIT);
+    vi.advanceTimersByTime(1_000);
+    expect(link.send.mock.calls.map(([key]) => key)).toEqual([KAI.key]);
+    // Theirs are on the way too, so the host's log still must not count them.
+    expect(share.sendsOwnHits("bossip")).toBe(true);
+    connect(BOSSIP);
+    expect(link.send).toHaveBeenLastCalledWith(BOSSIP.key, { type: "hits", hits: [HIT] });
+    expect(link.send).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets go of a friend whose link stays down or whose app is gone", () => {
+    const { share, link, drop, connect } = inBossipsSquad();
+    drop(BOSSIP);
+    share.publishHit(HIT);
+    vi.advanceTimersByTime(30_001);
+    expect(share.sendsOwnHits("bossip")).toBe(false);
+    connect(BOSSIP);
+    drop(KAI);
+    drop(KAI, "offline");
+    expect(share.sendsOwnHits("Kai")).toBe(false);
+    expect(link.send.mock.calls.map(([key]) => key)).toEqual([KAI.key]);
   });
 
   it("says once that its own mission is over", () => {

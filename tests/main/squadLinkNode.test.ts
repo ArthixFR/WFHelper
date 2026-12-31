@@ -34,6 +34,7 @@ async function player(): Promise<Player> {
     bootstrap: testnet.bootstrap,
     onEvent: (event) => events.push(event),
     retryMs: [150],
+    helloTimeoutMs: 400,
   });
   await node.start();
   const made: Player = {
@@ -83,8 +84,10 @@ describe("squad link", () => {
       expect(a.statuses().at(-1)).toBe("connected");
       expect(b.statuses().at(-1)).toBe("connected");
     });
-    // Past the time the other side would have dialed too.
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // Past the time the other side would have dialed too, and past the one to say hello in.
+    const before = [a.statuses().length, b.statuses().length];
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    expect([a.statuses().length, b.statuses().length]).toEqual(before);
     a.node.send(b.key, OVER);
     b.node.send(a.key, OVER);
     await vi.waitFor(() => {
@@ -141,10 +144,13 @@ describe("squad link", () => {
     expect(b.messages()).toEqual([]);
   });
 
-  it("cuts off a friend's app that skips the hello, sends junk or floods", async () => {
+  it("cuts off a friend's app that keeps silent, skips the hello, sends junk or floods", async () => {
     const [victim, rogue] = [await player(), await player()];
     victim.node.setFriends([rogue.key]);
     const hello = encodeMessage({ type: "hello", version: 1 });
+
+    const mute = await rogueLink(rogue, victim);
+    await closed(mute);
 
     const rude = await rogueLink(rogue, victim);
     rude.write(encodeMessage(OVER));
