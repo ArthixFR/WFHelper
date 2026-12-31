@@ -95,14 +95,15 @@ export function groupDamageCapRows(
     }
     const key = `${hit.sourceLabel}\u0000${hit.mine === false ? (hit.player ?? "") : ""}`;
     const group = groups.get(key);
+    const times = hit.times ?? 1;
     if (group) {
-      group.count += 1;
+      group.count += times;
       if (mission) group.names.add(mission);
     } else {
       groups.set(key, {
         hit,
         mission: null,
-        count: 1,
+        count: times,
         missions: 0,
         names: new Set(mission ? [mission] : []),
       });

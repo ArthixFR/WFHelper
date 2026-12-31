@@ -47,6 +47,16 @@ export interface SharedMission extends MissionMessage {
   from: string;
 }
 
+/** Capped hits a friend's app told of. */
+export interface HitReport {
+  /** The friend. */
+  from: string;
+  /** Who dealt them: the friend, or a teammate or this player when the friend hosts. */
+  player: string;
+  mine: boolean;
+  hits: SharedHit[];
+}
+
 interface SquadShareDeps {
   store: SquadShareStore;
   createLink: (deps: { onEvent: (event: LinkEvent) => void }) => SquadLink;
@@ -55,7 +65,7 @@ interface SquadShareDeps {
 
 interface Listeners {
   onChange: (state: SquadShareState) => void;
-  onHits: (player: string, hits: SharedHit[]) => void;
+  onHits: (report: HitReport) => void;
   onResult: (result: SharedMissionStats) => void;
 }
 
@@ -71,8 +81,8 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
   let hosting = false;
   /** When the link of a friend dropped; none while it holds or once their app is gone. */
   const lostAt = new Map<string, number>();
-  /** Own hits on their way to each friend. */
-  const waitingHits = new Map<string, { at: number; hit: SharedHit }[]>();
+  /** Hits on their way to each friend; a teammate's come with their name. */
+  const waitingHits = new Map<string, { at: number; hit: SharedHit; player: string | null }[]>();
   let hitTimer: ReturnType<typeof setTimeout> | null = null;
   /** The last mission this player hosted, and the friends it still has to reach. */
   let result: Omit<SharedMissionStats, "from"> | null = null;
@@ -196,13 +206,24 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
 
   function onMessage(friend: StoredFriend, message: SquadMessage): void {
     if (message.type === "hits") {
-      if (current().showFriendHits) listeners?.onHits(friend.name, message.hits);
+      onHits(friend, friend.name, message.hits);
+    } else if (message.type === "squad-hits") {
+      if (squad.mayHost(friend.name)) onHits(friend, message.player, message.hits);
     } else if (message.type === "mission") {
       if (squad.mayHost(friend.name)) missions.set(friend.key, { at: now(), message });
     } else if (message.type === "result") {
       if (squad.mayHost(friend.name)) onResult(friend, message);
     } else {
       missions.delete(friend.key);
+    }
+  }
+
+  function onHits(friend: StoredFriend, player: string, hits: SharedHit[]): void {
+    const name = player.toLowerCase();
+    const mine = squad.self()?.toLowerCase() === name;
+    const known = nearFriends().some((other) => other.name.toLowerCase() === name);
+    if (mine || (known && current().showFriendHits)) {
+      listeners?.onHits({ from: friend.name, player, mine, hits });
     }
   }
 
@@ -227,9 +248,13 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       if (friend && !isLinked(friend)) continue;
       waitingHits.delete(key);
       if (!friend) continue;
-      const hits = waiting.filter(({ at }) => now() - at <= GRACE_MS).map(({ hit }) => hit);
-      for (let from = 0; from < hits.length; from += MAX_HITS_PER_MESSAGE) {
-        link.send(key, { type: "hits", hits: hits.slice(from, from + MAX_HITS_PER_MESSAGE) });
+      const fresh = waiting.filter(({ at }) => now() - at <= GRACE_MS);
+      for (const player of new Set(fresh.map((entry) => entry.player))) {
+        const all = fresh.filter((entry) => entry.player === player).map(({ hit }) => hit);
+        for (let from = 0; from < all.length; from += MAX_HITS_PER_MESSAGE) {
+          const hits = all.slice(from, from + MAX_HITS_PER_MESSAGE);
+          link.send(key, player ? { type: "squad-hits", player, hits } : { type: "hits", hits });
+        }
       }
     }
   }
@@ -369,8 +394,9 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       flushResult();
     },
 
-    publishHit(hit: SharedHit): void {
-      const entry = { at: now(), hit: toSharedHit(hit) };
+    /** A hit of this player's, or one of `player`'s that only the host's log has. */
+    publishHit(hit: SharedHit, player: string | null = null): void {
+      const entry = { at: now(), hit: toSharedHit(hit), player };
       for (const { key } of nearFriends()) {
         const waiting = waitingHits.get(key) ?? [];
         if (waiting.length < MAX_WAITING_HITS) waitingHits.set(key, [...waiting, entry]);
@@ -385,7 +411,9 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     /** This player hosts, as far as the log tells. */
     isSelfHost: () => squad.isSelfHost(),
 
-    /** The app of this player sends their hits, so the host's log must not count them too. */
+    showsFriendHits: () => current().showFriendHits,
+
+    /** The app of this player sends the hits their own log has. */
     sendsOwnHits(player: string): boolean {
       const name = player.toLowerCase();
       return nearFriends().some((friend) => friend.name.toLowerCase() === name);

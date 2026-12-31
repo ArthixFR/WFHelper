@@ -2,8 +2,9 @@
 
 /** The int32 ceiling the game clamps a hit to. */
 export const DAMAGE_CAP = 2_147_483_647;
-/** Hits kept per mission; the count and the record still cover every hit. */
-export const DAMAGE_CAP_HITS_PER_MISSION = 50;
+/** Hits with a real amount kept per mission, the strongest ones; the count and the record
+ *  still cover every hit. */
+export const DAMAGE_CAP_EXACT_HITS = 100;
 /** Missions with capped hits kept in the history. */
 export const DAMAGE_CAP_HISTORY_LIMIT = 100;
 
@@ -24,8 +25,10 @@ export interface DamageCapHit {
   player: string | null;
   /** True for the local player's hits, false for a teammate's, null when unknown. */
   mine: boolean | null;
-  /** Sent by that teammate's own app, not read from this player's log. */
+  /** Sent by a friend's app, not read from this player's log. */
   shared?: true;
+  /** Hits this one stands for, once older ones without an amount are folded together. */
+  times?: number;
 }
 
 export interface DamageCapMission {
@@ -40,7 +43,8 @@ export interface DamageCapMission {
   count: number;
   /** Highest real damage of the mission. */
   maxBase: number;
-  /** Newest first, at most DAMAGE_CAP_HITS_PER_MISSION. */
+  /** Newest first. Older ones without an amount read the same, so they are one per source
+   *  and player; of those with one, DAMAGE_CAP_EXACT_HITS stay. */
   hits: DamageCapHit[];
 }
 

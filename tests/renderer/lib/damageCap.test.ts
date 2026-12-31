@@ -89,4 +89,11 @@ describe("grouping hits without a real amount", () => {
       ["Nokko", "Oxysifyy", 1, "Mot", 1],
     ]);
   });
+
+  it("counts what a folded hit stands for", () => {
+    const folded = { ...hit("Nokko", 2147483647, false), times: 12 };
+    expect(groupDamageCapRows([{ hit: folded }])[0]?.count).toBe(12);
+    const both = [{ hit: folded }, { hit: hit("Nokko", 2147483647, false) }];
+    expect(groupDamageCapRows(both)[0]?.count).toBe(13);
+  });
 });

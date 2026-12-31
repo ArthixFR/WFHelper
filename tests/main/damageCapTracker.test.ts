@@ -126,13 +126,101 @@ describe("damage cap tracker, hits without a real amount", () => {
     const tracker = createDamageCapTracker({ store });
     tracker.missionStart("A", null);
     tracker.hit(hit(3e9), { player: "Oxysifyy", mine: false });
-    tracker.hit(hit(4e9), { player: "bossip", mine: false, shared: true });
+    tracker.hit(hit(4e9), { player: "bossip", mine: false, from: "bossip" });
     tracker.missionEnd();
     const revived = reviveDamageCapHistory(JSON.parse(JSON.stringify(saved)));
     expect(revived?.missions[0]?.hits.map(({ player, shared }) => [player, shared])).toEqual([
       ["bossip", true],
       ["Oxysifyy", undefined],
     ]);
+  });
+
+  it("keeps every hit of a long mission: one row per source without an amount, the strongest of the rest", () => {
+    const store = memoryStore();
+    let t = 0;
+    const tracker = createDamageCapTracker({ store, now: () => t++ });
+    tracker.missionStart("A", null);
+    const past = { ...hit(0), base: null };
+    // A teammate's hits early on, then far more of the player's own.
+    for (let i = 0; i < 5; i++)
+      tracker.hit(past, { player: "bossip", mine: false, from: "bossip" });
+    for (let i = 1; i <= 130; i++) tracker.hit(hit(3e9 + i), { player: "Me", mine: true });
+    for (let i = 0; i < 60; i++) tracker.hit(past, { player: "Me", mine: true });
+    // The card still gets the latest ones one by one.
+    expect(
+      tracker
+        .current()
+        ?.hits.slice(0, 20)
+        .every((h) => !h.times),
+    ).toBe(true);
+    tracker.missionEnd();
+    const mission = reviveDamageCapHistory(JSON.parse(JSON.stringify(store.read())))!.missions[0]!;
+    expect(mission.count).toBe(195);
+    const inexact = mission.hits.filter((h) => !h.exact).map((h) => [h.player, h.times]);
+    expect(inexact).toEqual([
+      ["Me", 60],
+      ["bossip", 5],
+    ]);
+    const exact = mission.hits.filter((h) => h.exact).map((h) => h.base);
+    expect(exact).toHaveLength(100);
+    expect(Math.min(...exact)).toBe(3e9 + 31);
+  });
+
+  describe("one hit two PCs tell of", () => {
+    // From two real logs of one mission: the enemy was alive for the player who hit it and
+    // already dead for the host.
+    const own = {
+      ...hit(0, "NovaPrime"),
+      base: null,
+      damageType: null,
+      target: "InfestedRunner1999Avatar211",
+    };
+    const hosts = {
+      ...hit(1.883e10, "/Lotus/Powersuits/AntiMatter/NovaPrime"),
+      damageType: "DT_FIRE",
+      target: "InfestedRunner1999Avatar211",
+    };
+    const theirs = { player: "bossip", mine: false, from: "bossip" };
+    const logged = { player: "bossip", mine: false };
+    const setup = () => {
+      const clock = { t: 1_000 };
+      const tracker = createDamageCapTracker({ now: () => clock.t });
+      tracker.missionStart("A", null);
+      return { tracker, clock };
+    };
+
+    it("counts once and has the host's amount, whichever comes first", () => {
+      for (const friendFirst of [true, false]) {
+        const { tracker, clock } = setup();
+        const tell = (fromFriend: boolean) =>
+          fromFriend ? tracker.hit(own, theirs) : tracker.hit(hosts, logged);
+        tell(friendFirst);
+        clock.t += 400;
+        const mission = tell(!friendFirst);
+        expect(mission).toMatchObject({ count: 1, maxBase: 1.883e10 });
+        expect(mission.hits).toHaveLength(1);
+        expect(mission.hits[0]).toMatchObject({ base: 1.883e10, exact: true, damageType: "fire" });
+      }
+    });
+
+    it("pairs one with one: more pellets on the same enemy count on their own", () => {
+      const { tracker } = setup();
+      tracker.hit(own, theirs);
+      for (let i = 0; i < 3; i++) tracker.hit(hosts, logged);
+      expect(tracker.current()?.count).toBe(3);
+    });
+
+    it("keeps apart another enemy, weapon, player or moment, and one PC's own lines", () => {
+      const { tracker, clock } = setup();
+      tracker.hit(own, theirs);
+      tracker.hit({ ...hosts, target: "InfestedRunner1999Avatar212" }, logged);
+      tracker.hit({ ...hosts, sourceType: "/Lotus/Weapons/BioWeapon" }, logged);
+      tracker.hit(hosts, { player: "Kai", mine: false });
+      tracker.hit(hosts, theirs);
+      clock.t += 5_001;
+      tracker.hit(hosts, logged);
+      expect(tracker.current()?.count).toBe(6);
+    });
   });
 
   it("records them at the cap and marks them as not exact", () => {

@@ -5,6 +5,7 @@
 import { DAMAGE_CAP } from "../config/shared/damageCapTypes";
 import type { MissionRunStats } from "../config/shared/missionStatsTypes";
 import { asRecord } from "../config/shared/objectValidation";
+import { isPlayerName } from "./friendCode";
 import { reviveMissionStats } from "./missionStatsRecord";
 
 /** 2: finished missions, and messages of a kind not known here are skipped. */
@@ -24,6 +25,8 @@ const MISSION_TYPE = /^MT_[A-Z0-9_]{1,40}$/;
 const DAMAGE_TYPE = /^DT_[A-Z_]{1,32}$/;
 /** A game path, or only its last segment. */
 const WEAPON = /^[\w/]{1,200}$/;
+/** An enemy as the logs of the whole squad name it: "InfestedRunner1999Avatar211". */
+const TARGET = /^\w{1,100}$/;
 
 interface SharedPace {
   kills: number;
@@ -49,6 +52,7 @@ export interface SharedHit {
   /** "DT_EXPLOSION" and the like. */
   damageType: string | null;
   sourceType: string | null;
+  target: string | null;
 }
 
 interface HelloMessage {
@@ -75,6 +79,14 @@ interface HitsMessage {
   hits: SharedHit[];
 }
 
+/** A teammate's hits, from the host's log: it alone has the ones on enemies already dead,
+ *  with their real amount. */
+interface SquadHitsMessage {
+  type: "squad-hits";
+  player: string;
+  hits: SharedHit[];
+}
+
 /** A mission the sender hosted, once it is over. */
 export interface ResultMessage {
   type: "result";
@@ -85,7 +97,12 @@ export interface ResultMessage {
   stats: MissionRunStats;
 }
 
-export type SquadMessage = MissionMessage | MissionOverMessage | HitsMessage | ResultMessage;
+export type SquadMessage =
+  | MissionMessage
+  | MissionOverMessage
+  | HitsMessage
+  | SquadHitsMessage
+  | ResultMessage;
 
 /** From a later version of the app, which knows more kinds of messages. */
 interface UnknownMessage {
@@ -154,7 +171,16 @@ function readHit(raw: unknown): SharedHit {
     base: orNull(hit.base, (value) => numberIn(value, MAX_DAMAGE, DAMAGE_CAP)),
     damageType: orNull(hit.damageType, (value) => text(value, DAMAGE_TYPE)),
     sourceType: orNull(hit.sourceType, (value) => text(value, WEAPON)),
+    // Missing from the messages of the first test versions.
+    target: orNull(hit.target ?? null, (value) => text(value, TARGET)),
   };
+}
+
+function readHits(raw: unknown): SharedHit[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_HITS_PER_MESSAGE) {
+    throw new InvalidMessage();
+  }
+  return raw.map(readHit);
 }
 
 function readStats(raw: unknown): MissionRunStats {
@@ -189,13 +215,11 @@ function readMessage(raw: unknown): IncomingMessage {
       };
     case "mission-over":
       return { type: "mission-over" };
-    case "hits": {
-      const { hits } = message;
-      if (!Array.isArray(hits) || hits.length === 0 || hits.length > MAX_HITS_PER_MESSAGE) {
-        throw new InvalidMessage();
-      }
-      return { type: "hits", hits: hits.map(readHit) };
-    }
+    case "hits":
+      return { type: "hits", hits: readHits(message.hits) };
+    case "squad-hits":
+      if (!isPlayerName(message.player)) throw new InvalidMessage();
+      return { type: "squad-hits", player: message.player, hits: readHits(message.hits) };
     case "result":
       return {
         type: "result",
@@ -225,10 +249,11 @@ export function encodeMessage(message: HelloMessage | SquadMessage): Buffer {
 
 /** A hit as another app will take it: a field it would refuse is left out, not sent. */
 export function toSharedHit(hit: SharedHit): SharedHit {
-  const { base, damageType, sourceType } = hit;
+  const { base, damageType, sourceType, target } = hit;
   return {
     base: base !== null && base >= DAMAGE_CAP && base <= MAX_DAMAGE ? base : null,
     damageType: damageType && DAMAGE_TYPE.test(damageType) ? damageType : null,
     sourceType: sourceType && WEAPON.test(sourceType) ? sourceType : null,
+    target: target && TARGET.test(target) ? target : null,
   };
 }

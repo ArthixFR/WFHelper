@@ -8,13 +8,18 @@ import { formatFriendCode, parseFriendCode, publicKeyOfSeed } from "../../servic
 import type { LinkEvent } from "../../services/squadLinkNode";
 import type { SharedHit, SquadMessage } from "../../services/squadProtocol";
 import type { SharedMissionStats } from "../../services/missionStats";
-import { createSquadShare } from "../../services/squadShare";
+import { createSquadShare, type HitReport } from "../../services/squadShare";
 import type { SquadShareConfig } from "../../services/squadShareStore";
 
 const SEED = "11".repeat(32);
 const BOSSIP = { key: publicKeyOfSeed(Buffer.alloc(32, 2)), name: "bossip" };
 const KAI = { key: publicKeyOfSeed(Buffer.alloc(32, 3)), name: "Kai" };
-const HIT: SharedHit = { base: 5e9, damageType: "DT_FIRE", sourceType: "TazronWeapon" };
+const HIT: SharedHit = {
+  base: 5e9,
+  damageType: "DT_FIRE",
+  sourceType: "TazronWeapon",
+  target: "InfestedRunner1999Avatar211",
+};
 const FIGURES = {
   missionType: "MT_SURVIVAL",
   fighting: true,
@@ -76,7 +81,7 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
     now: () => Date.now(),
   });
   const onChange = vi.fn<(state: SquadShareState) => void>();
-  const onHits = vi.fn<(player: string, hits: SharedHit[]) => void>();
+  const onHits = vi.fn<(report: HitReport) => void>();
   const onResult = vi.fn<(result: SharedMissionStats) => void>();
   share.init({ onChange, onHits, onResult });
   const feed = (...lines: string[]) => lines.forEach((line) => share.onLines([line]));
@@ -216,7 +221,7 @@ describe("sharing with friends", () => {
   it("takes hits from any friend in the squad, in their own name", () => {
     const { share, receive, onHits, feed } = inBossipsSquad();
     receive(KAI, { type: "hits", hits: [HIT] });
-    expect(onHits).toHaveBeenCalledWith("Kai", [HIT]);
+    expect(onHits).toHaveBeenCalledWith({ from: "Kai", player: "Kai", mine: false, hits: [HIT] });
     share.setShowFriendHits(false);
     receive(KAI, { type: "hits", hits: [HIT] });
     share.setShowFriendHits(true);
@@ -285,6 +290,35 @@ describe("sharing with friends", () => {
     drop(KAI, "offline");
     expect(share.sendsOwnHits("Kai")).toBe(false);
     expect(link.send.mock.calls.map(([key]) => key)).toEqual([KAI.key]);
+  });
+
+  it("passes on a teammate's hits under their name, apart from its own", () => {
+    const { share, link, connect, feed } = setup();
+    feed(login, add("ArthixFR", 1), add("bossip", 2));
+    connect(BOSSIP);
+    share.publishHit(HIT);
+    share.publishHit(HIT, "bossip");
+    vi.advanceTimersByTime(250);
+    expect(link.send.mock.calls.map(([, message]) => message)).toEqual([
+      { type: "hits", hits: [HIT] },
+      { type: "squad-hits", player: "bossip", hits: [HIT] },
+    ]);
+  });
+
+  it("takes a teammate's hits from the host alone, about itself or a friend", () => {
+    const { share, receive, onHits } = inBossipsSquad();
+    const about = (player: string): SquadMessage => ({ type: "squad-hits", player, hits: [HIT] });
+    receive(KAI, about("ArthixFR"));
+    receive(BOSSIP, about("Stranger"));
+    expect(onHits).not.toHaveBeenCalled();
+    receive(BOSSIP, about("ArthixFR"));
+    receive(BOSSIP, about("Kai"));
+    share.setShowFriendHits(false);
+    receive(BOSSIP, about("Kai"));
+    expect(onHits.mock.calls.map(([report]) => [report.from, report.player, report.mine])).toEqual([
+      ["bossip", "ArthixFR", true],
+      ["bossip", "Kai", false],
+    ]);
   });
 
   it("says once that its own mission is over", () => {

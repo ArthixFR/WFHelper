@@ -42,7 +42,7 @@ import {
 } from "../config/shared/damageCapTypes";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import { createAvatarOwners, loggedInPlayer } from "../services/avatarOwners";
-import { createDamageCapParser } from "../services/damageCapParser";
+import { createDamageCapParser, type CappedHit } from "../services/damageCapParser";
 import { createDamageCapTracker, reviveDamageCapHistory } from "../services/damageCapTracker";
 import { addLineListener } from "../services/eeLogMonitor";
 import { resolveEeLogPath } from "../services/eeLogPath";
@@ -54,8 +54,7 @@ import { getAllItems, lookupItem } from "../services/itemDatabase";
 import { createJsonCache } from "../services/jsonCache";
 import { withScope } from "../services/logger";
 import { loadRegionTranslation, nodeLabel } from "../services/regionNames";
-import type { SharedHit } from "../services/squadProtocol";
-import { squadShare } from "../services/squadShare";
+import { squadShare, type HitReport } from "../services/squadShare";
 import { hardenBrowserWindowNavigation } from "../services/windowSecurity";
 
 const log = withScope("damageCapOverlay");
@@ -286,9 +285,10 @@ function onEeLogLine(line: string, source: "dbwin" | "file"): void {
   const hit = damageParser.feedLine(line);
   if (!hit) return;
   const owner = hitOwner(hit.source);
-  // Friends' apps send their own hits, the ones on living enemies included. Counting this
-  // log's as well would count some twice.
-  if (owner.mine === false && owner.player && squadShare.sendsOwnHits(owner.player)) return;
+  if (owner.mine === false && owner.player && squadShare.sendsOwnHits(owner.player)) {
+    onLinkedFriendHit(hit, owner.player);
+    return;
+  }
   // A client's log only has its own hits, so there an unknown owner is the player too.
   if (owner.mine ?? !squadShare.isSelfHost()) squadShare.publishHit(hit);
   const described = `${hit.base === null ? "past the cap" : hit.base.toExponential(3)} ${hit.damageType ?? "?"} from ${hit.sourceType ?? "?"} (${owner.player ?? "unknown player"})`;
@@ -302,19 +302,30 @@ function onEeLogLine(line: string, source: "dbwin" | "file"): void {
   showCard(mission);
 }
 
+/** A linked friend's hit in the host's own log. Their app sends the ones on living enemies;
+ *  the ones on enemies already dead are here alone, so they go to the friends from here. */
+function onLinkedFriendHit(hit: CappedHit, player: string): void {
+  if (hit.base === null) return;
+  squadShare.publishHit(hit, player);
+  if (!squadShare.showsFriendHits()) return;
+  const mission = tracker.hit(hit, { player, mine: false });
+  log.info(`[DamageCap] ${hit.base.toExponential(3)} from ${hit.sourceType ?? "?"} (${player})`);
+  showCard(mission);
+}
+
 /** Hits a friend's app sent, shown as the squad's hits in a host's own log are. */
-export function addFriendHits(player: string, hits: readonly SharedHit[]): void {
+export function addFriendHits({ from, player, mine, hits }: HitReport): void {
   // Their mission can go on after this player left it.
   if (!tracker.current()) return;
   let mission: DamageCapMission | null = null;
   for (const hit of hits) {
     mission = tracker.hit(
-      { ...hit, uptime: null, applied: DAMAGE_CAP, source: null, target: null },
-      { player, mine: false, shared: true },
+      { ...hit, uptime: null, applied: DAMAGE_CAP, source: null },
+      { player, mine, from },
     );
   }
   if (!mission) return;
-  log.info(`[DamageCap] ${hits.length} capped hit(s) shared by ${player}`);
+  log.info(`[DamageCap] ${hits.length} capped hit(s) of ${player} shared by ${from}`);
   showCard(mission);
 }
 

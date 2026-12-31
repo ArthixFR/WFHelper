@@ -4,8 +4,8 @@
 
 import {
   DAMAGE_CAP,
+  DAMAGE_CAP_EXACT_HITS,
   DAMAGE_CAP_HISTORY_LIMIT,
-  DAMAGE_CAP_HITS_PER_MISSION,
   type DamageCapHit,
   type DamageCapMission,
   type DamageCapState,
@@ -17,6 +17,12 @@ const HISTORY_VERSION = 1;
 const MAX_LABEL_CHARS = 120;
 const MAX_ID_CHARS = 256;
 const MAX_PLAYER_CHARS = 64;
+/** Far more than a mission's exact hits and its sources together. */
+const MAX_STORED_HITS = 400;
+/** Kept one by one while the mission runs, for the card and for a late twin. */
+const RECENT_HITS = 20;
+/** Two PCs tell of the same hit within this: a batch, the ping and a late log line. */
+const SAME_HIT_MS = 5_000;
 
 interface StoredHistory {
   version: number;
@@ -31,7 +37,16 @@ export interface DamageCapStore {
 interface HitOwner {
   player: string | null;
   mine: boolean | null;
-  shared?: true;
+  /** The friend whose app told of the hit; none when this player's log did. */
+  from?: string;
+}
+
+/** A hit another PC may tell of too. */
+interface RecentHit {
+  entry: DamageCapHit;
+  target: string;
+  from: string | undefined;
+  at: number;
 }
 
 interface DamageCapTrackerDeps {
@@ -68,6 +83,9 @@ function reviveHit(raw: unknown): DamageCapHit | null {
     // Hits saved before the owner was tracked were the player's own or unknown.
     mine: typeof record.mine === "boolean" ? record.mine : null,
     ...(record.shared === true ? { shared: true } : {}),
+    ...(Number.isInteger(record.times) && (record.times as number) > 1
+      ? { times: record.times as number }
+      : {}),
   };
 }
 
@@ -80,7 +98,7 @@ function reviveMission(raw: unknown): DamageCapMission | null {
   }
   const hits = Array.isArray(record.hits)
     ? record.hits
-        .slice(0, DAMAGE_CAP_HITS_PER_MISSION)
+        .slice(0, MAX_STORED_HITS)
         .map(reviveHit)
         .filter((hit): hit is DamageCapHit => !!hit)
     : [];
@@ -111,11 +129,40 @@ export function reviveDamageCapHistory(raw: unknown): StoredHistory | null {
   };
 }
 
+/** Folds the hits past the first `single` that have no amount, and drops the weakest of the
+ *  others when there are too many. */
+function compacted(hits: readonly DamageCapHit[], single: number): DamageCapHit[] {
+  const folded = new Map<string, DamageCapHit>();
+  let exact: DamageCapHit[] = [];
+  for (const hit of hits.slice(single)) {
+    if (hit.exact) {
+      exact.push(hit);
+      continue;
+    }
+    const key = [hit.sourceLabel, hit.player, hit.mine, hit.shared].join("\u0000");
+    const newer = folded.get(key);
+    folded.set(
+      key,
+      newer ? { ...newer, times: (newer.times ?? 1) + (hit.times ?? 1) } : { ...hit },
+    );
+  }
+  if (exact.length > DAMAGE_CAP_EXACT_HITS) {
+    exact = exact.sort((a, b) => b.base - a.base).slice(0, DAMAGE_CAP_EXACT_HITS);
+  }
+  const older = [...exact, ...folded.values()].sort((a, b) => b.at - a.at);
+  return [...hits.slice(0, single), ...older];
+}
+
+function leafOf(sourceType: string | null): string {
+  return sourceType?.slice(sourceType.lastIndexOf("/") + 1) ?? "";
+}
+
 export function createDamageCapTracker(deps: DamageCapTrackerDeps = {}) {
   const now = deps.now ?? Date.now;
   let current: DamageCapMission | null = null;
   let history: DamageCapMission[] | null = null;
   let sequence = 0;
+  let recent: RecentHit[] = [];
 
   function loadedHistory(): DamageCapMission[] {
     history ??= deps.store?.read()?.missions ?? [];
@@ -152,11 +199,31 @@ export function createDamageCapTracker(deps: DamageCapTrackerDeps = {}) {
     current = null;
     if (!done) return false;
     if (done.count === 0) return false;
+    done.hits = compacted(done.hits, 0);
     done.endedAt = now();
     const missions = [done, ...loadedHistory()].slice(0, DAMAGE_CAP_HISTORY_LIMIT);
     history = missions;
     deps.store?.write({ version: HISTORY_VERSION, missions });
     return true;
+  }
+
+  /** The same hit as another PC told of it. The player's own log has it without an amount
+   *  when the enemy was still alive there; the host's has the amount when the enemy was
+   *  already dead there. Both number the enemies alike, and one PC logs a hit once. */
+  function takeTwin(hit: CappedHit, owner: HitOwner): DamageCapHit | null {
+    const since = now() - SAME_HIT_MS;
+    recent = recent.filter(({ at }) => at >= since);
+    const twin = recent.find(
+      ({ entry, target, from }) =>
+        target === hit.target &&
+        from !== owner.from &&
+        entry.exact === (hit.base === null) &&
+        entry.player?.toLowerCase() === owner.player?.toLowerCase() &&
+        leafOf(entry.sourceType) === leafOf(hit.sourceType),
+    );
+    if (!twin) return null;
+    recent = recent.filter((other) => other !== twin);
+    return twin.entry;
   }
 
   return {
@@ -182,6 +249,16 @@ export function createDamageCapTracker(deps: DamageCapTrackerDeps = {}) {
     /** Records a capped hit and who dealt it; returns the mission it now belongs to. */
     hit(hit: CappedHit, owner: HitOwner = { player: null, mine: null }): DamageCapMission {
       current ??= newMission(null, null);
+      const twin = takeTwin(hit, owner);
+      if (twin && hit.base === null) return current;
+      if (twin && hit.base !== null) {
+        twin.base = hit.base;
+        twin.exact = true;
+        twin.damageType = damageTypeKey(hit.damageType);
+        current.maxBase = Math.max(current.maxBase, twin.base);
+        deps.onChange?.();
+        return current;
+      }
       const entry: DamageCapHit = {
         at: now(),
         base: hit.base ?? DAMAGE_CAP,
@@ -191,11 +268,14 @@ export function createDamageCapTracker(deps: DamageCapTrackerDeps = {}) {
         sourceType: hit.sourceType,
         player: owner.player ? owner.player.slice(0, MAX_PLAYER_CHARS) : null,
         mine: owner.mine,
-        ...(owner.shared ? { shared: true } : {}),
+        ...(owner.from ? { shared: true } : {}),
       };
+      if (hit.target && entry.player) {
+        recent.push({ entry, target: hit.target, from: owner.from, at: entry.at });
+      }
       current.count += 1;
       current.maxBase = Math.max(current.maxBase, entry.base);
-      current.hits = [entry, ...current.hits].slice(0, DAMAGE_CAP_HITS_PER_MISSION);
+      current.hits = compacted([entry, ...current.hits], RECENT_HITS);
       deps.onChange?.();
       return current;
     },

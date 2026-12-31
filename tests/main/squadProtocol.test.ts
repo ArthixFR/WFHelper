@@ -40,7 +40,12 @@ const RESULT: ResultMessage = {
     relics: [],
   },
 };
-const HIT = { base: 8.6e9, damageType: "DT_EXPLOSION", sourceType: "TazronWeapon" };
+const HIT = {
+  base: 8.6e9,
+  damageType: "DT_EXPLOSION",
+  sourceType: "TazronWeapon",
+  target: "InfestedRunner1999Avatar211",
+};
 const read = (value: unknown) => decodeMessage(Buffer.from(JSON.stringify(value)));
 
 describe("squad protocol", () => {
@@ -51,7 +56,11 @@ describe("squad protocol", () => {
       { ...MISSION, arbitration: null },
       { type: "mission-over" } as const,
       RESULT,
-      { type: "hits" as const, hits: [HIT, { base: null, damageType: null, sourceType: null }] },
+      {
+        type: "hits" as const,
+        hits: [HIT, { base: null, damageType: null, sourceType: null, target: null }],
+      },
+      { type: "squad-hits" as const, player: "bossip", hits: [HIT] },
     ]) {
       expect(decodeMessage(encodeMessage(message))).toEqual(message);
     }
@@ -69,6 +78,14 @@ describe("squad protocol", () => {
     const relics = [{ item: "/Lotus/StoreItems/Types/Recipes/Forma", openedAfterSec: 30 }];
     const stats = { ...RESULT.stats, relics, sharedBy: "Someone" };
     expect(read({ ...RESULT, stats })).toEqual(RESULT);
+  });
+
+  it("takes hits from the versions that did not name the enemy yet", () => {
+    const { target: _target, ...old } = HIT;
+    expect(read({ type: "hits", hits: [old] })).toEqual({
+      type: "hits",
+      hits: [{ ...old, target: null }],
+    });
   });
 
   it("skips a kind of message only a later version knows", () => {
@@ -106,6 +123,9 @@ describe("squad protocol", () => {
       hits({ base: 1e300 }),
       hits({ damageType: "fire" }),
       hits({ sourceType: "Free platinum at evil.example" }),
+      hits({ target: "<b>enemy</b>" }),
+      { type: "squad-hits", hits: [HIT] },
+      { type: "squad-hits", player: "a b", hits: [HIT] },
       { type: "hits", hits: [] },
       { type: "hits", hits: Array(MAX_HITS_PER_MESSAGE + 1).fill(HIT) },
     ]) {
@@ -120,9 +140,14 @@ describe("squad protocol", () => {
   });
 
   it("only sends hits the other side will take", () => {
-    const odd = { base: DAMAGE_CAP - 127, damageType: "DT_1", sourceType: "/Lotus/A B" };
+    const odd = {
+      base: DAMAGE_CAP - 127,
+      damageType: "DT_1",
+      sourceType: "/Lotus/A B",
+      target: "Some one",
+    };
     const sent = toSharedHit(odd);
-    expect(sent).toEqual({ base: null, damageType: null, sourceType: null });
+    expect(sent).toEqual({ base: null, damageType: null, sourceType: null, target: null });
     expect(read({ type: "hits", hits: [sent, toSharedHit(HIT)] })).not.toBeNull();
   });
 });

@@ -152,12 +152,19 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
     await expect(own.locator("#shared")).toBeHidden();
 
     // Each player's hits reach the other one, under the name of whoever dealt them.
-    // The host's log has some of the guest's too; only the guest's app is listened to.
-    fs.appendFileSync(host.log, squadHit(229, "GuestTenno"));
+    // The guest's app tells of one on a living enemy. The host's log alone has one on a dead
+    // enemy, with its real amount: it counts here and goes back to the guest.
     fs.appendFileSync(guest.log, overflow(230));
     const hostCap = await overlayWindow(host.harness, "damage-cap-overlay.html");
     await expect(hostCap.locator(".hit-player")).toHaveText(["GuestTenno"]);
     await expect(hostCap.locator("#count")).toHaveText("Capped hits: 1");
+    const guestCap = await overlayWindow(guest.harness, "damage-cap-overlay.html");
+    await expect(guestCap.locator("#count")).toHaveText("Capped hits: 1");
+    fs.appendFileSync(host.log, squadHit(230.5, "GuestTenno"));
+    for (const cap of [hostCap, guestCap]) {
+      await expect(cap.locator("#count")).toHaveText("Capped hits: 2");
+      await expect(cap.locator(".hit-damage").first()).toHaveText("5B");
+    }
     fs.appendFileSync(
       host.log,
       line(
@@ -165,11 +172,10 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
         "Sys [Info]: LotusSentinelAvatar SentinelAvatar1618 setting owner player to HostTenno",
       ) + overflow(231),
     );
-    const guestCap = await overlayWindow(guest.harness, "damage-cap-overlay.html");
     await expect(guestCap.locator(".hit-player")).toHaveText(["HostTenno"]);
-    await expect(guestCap.locator("#count")).toHaveText("Capped hits: 2");
+    await expect(guestCap.locator("#count")).toHaveText("Capped hits: 3");
     await expect(guestCap.locator(".shared-mark")).toHaveCount(1);
-    await expect(hostCap.locator("#count")).toHaveText("Capped hits: 2");
+    await expect(hostCap.locator("#count")).toHaveText("Capped hits: 3");
     await guestCap.screenshot({ path: test.info().outputPath("share-damage-cap.png") });
 
     // The mission ends for both. The guest's history has it without kills, as for any client.
