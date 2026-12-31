@@ -936,8 +936,6 @@
             </div>
           </SettingsSection>
 
-          <SquadShareSection />
-
           <SettingsSection title={$tr("settings.creditHelp")}>
             <div class="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-2" data-settings-actions>
               <button class="btn-secondary btn-sm" data-tour-restart on:click={() => startTour()}
@@ -1040,6 +1038,8 @@
               </SettingsRow>
             </div>
           </SettingsSection>
+
+          <SquadShareSection />
 
           <SettingsSection
             title={$tr("common.reset")}
