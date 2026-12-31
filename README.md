@@ -1,10 +1,16 @@
-# WFHelper
+# WFHelper (ArthixFR fork)
 
 Unofficial Warframe companion app for Windows and Linux. It reads your
-inventory, prices it with live warframe.market data, scans relic rewards on
-screen and tracks your arbitration runs straight from EE.log.
+inventory, prices it with live warframe.market data, scans relic rewards and
+rivens on screen, and follows your missions and arbitration runs from EE.log.
 
-**[wfhelper.com](https://wfhelper.com)**: download, the full feature tour, and FAQ.
+This is a fork of [WFHelper](https://github.com/WFHelper/WFHelper). It adds a
+French translation, support for game clients that are not in English, a riven
+roll planner, mission stats and more in-game overlays.
+
+**[Download the latest release](https://github.com/ArthixFR/WFHelper/releases/latest)**.
+The app then updates from this fork. [wfhelper.com](https://wfhelper.com) is the
+original project's site: its download is the original app, not this one.
 
 ![WFHelper inventory with live warframe.market prices](.github/screenshots/inventory.png)
 
@@ -18,41 +24,90 @@ In the app:
   equipment tab for weapons and frames
 - Relics: the relics you own with their contents, drop sources and rewards
 - Foundry: crafting requirements down to every component
-- Mastery: what you have not mastered yet, what you could build, and the rank and
-  valence bonus of your Kuva, Tenet and Coda weapons
-- Rivens: your rivens compared with the market, plus a riven finder
-- Market: manage your warframe.market orders in the app (sign-in optional)
+- Mastery: what you have not mastered yet, and a roadmap that gives the next step
+  for each item and the rank you can reach. Filter it by source (easy, relics,
+  platinum, liches), family and type
+- Lich weapons: the rank, element and valence bonus of your Kuva, Tenet and Coda
+  weapons, with optional alerts when Ergo Glast or Eleanor sells a better bonus
+- Rivens: your rivens compared with the market, a riven finder, and a roll
+  planner that gives the steps, the odds and the expected rolls and Kuva
+- Market: manage your warframe.market orders and riven listings in the app, show
+  or hide each one, and see where your price stands among the other sellers, with
+  one click to match or beat the best one (sign-in optional)
+- Analytics: your trade ledger, and the most traded items on warframe.market
+- Missions: the rewards of each mission with its duration, stages, objectives,
+  kills and kills per minute. Turn on "Track mission rewards" in Settings >
+  General. Kills are an estimate, and need you to play solo, host, or have the
+  host share them (see [Share with friends](#share-with-friends))
 - Arbitrations: each run analyzed from EE.log (kills, drones, rotations and
-  vitus luck against the expected drop rates), plus the schedule with desktop
-  notifications for favorited nodes
-- World: cycles, fissures, invasions, bounties and circuit rotations
+  vitus luck against the expected drop rates), live stats, node tiers from
+  arbi.guide, and the schedule with desktop notifications
+- Profit-Taker: the time of each phase, run by run, with comparisons
+- Syndicates: a page for each one with its ranks and their costs, its offerings
+  and its vendor, including Fornax Alliance and Cleaving Glaive
+- World: cycles, fissures, invasions, bounties and circuit rotations, plus a
+  daily and weekly checklist with Simaris' target and Natahgasa's wares
 - Stats: daily platinum, credits and endo, plus your trade history
 - Wiki: item drop locations and relic reward tables
 - Themes: preset looks, or build your own
 
 In-game overlays (Warframe in Borderless mode):
 
-- Relic rewards: prices every reward when your squad's relics crack
+- Relic rewards: prices every reward when your squad's relics crack. You choose
+  what makes a reward the best pick
 - Relic planner: ranks the relics you own on the relic selection screen
-- Riven scanner: reads the rolls and compares old and new stats while you reroll
+- Riven scanner: reads the rolls, compares old and new stats, shows each stat's
+  roll range and follows your roll plan
+- Mission loot: what the mission can drop, then each rotation as it pays out
+- Simaris target: where to find the synthesis target when you accept it
 - Arbitration summary: your run stats as soon as the mission ends
-- Share with friends (off by default): while a friend in your squad hosts, their
-  app sends yours the live kills and arbitration figures your log lacks, then the
-  kills of the finished mission, or the whole arbitration or Profit-Taker run, and
-  you see each other's hits past the damage cap. Settings > General; both of you
-  add the other's friend code
 
-Notifications: in-game whispers, warframe.market DMs and arbitration windows can
-show desktop notifications while you play.
+Off by default, turn them on in Settings:
 
-> **Set Warframe's interface language to English.** Relic and riven scans only
-> read English item names. WFHelper's own display language is separate and can
-> be changed in Settings.
+- Live arbitration stats
+- Live kills per minute, in the modes where you kill a lot or in every mission
+- Hits past the 2.1 billion damage cap
+- The whole app over the game
+
+Default hotkeys, all changeable in Settings: F6 rescans a riven, F7 makes the
+overlays clickable, F8 scans relic rewards, F9 gives +1 reputation after a sale,
+F10 shows the app over the game (off by default), F11 shows or hides the live KPM.
+
+Notifications: in-game whispers, warframe.market DMs, arbitration windows,
+fissures, world cycles and lich weapon shops can show desktop notifications
+while you play.
+
+### Share with friends
+
+The game only logs kills, arbitration and Profit-Taker figures for the host. When
+a friend in your squad hosts, their app can send them to yours:
+
+- during the mission: live kills, arbitration figures, and the waves and conduits
+  shown on the mission loot card
+- at the end: the mission's kills, or the whole arbitration or Profit-Taker run,
+  saved in your history with an icon that marks it as shared
+- hits past the damage cap, both ways, whoever hosts
+
+It is off by default. Turn it on in Settings > General, under Advanced; both of
+you need WFHelper and must add the other's friend code.
+
+### Languages
+
+The app is available in English, French, German and Simplified Chinese.
+
+Item names are a separate setting: **set "Item names" to the language Warframe
+runs in**, because the relic and riven scans read the game in that language.
+
+- The scans are tested with the game in English and French. The other game
+  languages can be selected but are untested.
+- On Windows, the scans need the Windows OCR language pack for the game's
+  language. Without it they read in English and miss names.
+- Trades are only recorded when the game is in English or French.
 
 ## Install
 
 Download the latest `WFHelper-<version>-Setup.exe` from
-[Releases](https://github.com/WFHelper/WFHelper/releases) and run it.
+[Releases](https://github.com/ArthixFR/WFHelper/releases) and run it.
 
 Windows SmartScreen may warn you the first time because the installer is not
 code-signed: click "More info", then "Run anyway".
@@ -60,7 +115,7 @@ code-signed: click "More info", then "Run anyway".
 ### Linux
 
 Download `WFHelper-<version>.AppImage` from
-[Releases](https://github.com/WFHelper/WFHelper/releases), make it executable
+[Releases](https://github.com/ArthixFR/WFHelper/releases), make it executable
 and run it:
 
 ```
@@ -154,13 +209,14 @@ imports and the overlays never do.
 ## Privacy
 
 Inventory snapshots, captured arbitration logs and stats stay on your PC. The
-app talks to its own caching backend for warframe.market prices, icons and new
-relic data, to the public game-data sources listed below, and to GitHub for
-updates. The app has no crash reporting or telemetry. Each backend request
-leaves a record of its route, status, timing and item slug in Cloudflare and
-Grafana, and the backend keeps an anonymous count of daily active users.
-The installed app checks for updates when it starts and every 6 hours; you
-choose when to download and install one.
+app talks to the original project's caching backend (`api.wfhelper.com` and
+`assets.wfhelper.com`) for warframe.market prices, icons and new relic data, to
+the public game-data sources listed below, and to GitHub for updates. This fork
+does not run that backend. The app has no crash reporting or telemetry. Each
+backend request leaves a record of its route, status, timing and item slug in
+Cloudflare and Grafana, and the backend keeps an anonymous count of daily active
+users. The installed app checks for updates when it starts and every 6 hours;
+you choose when to download and install one.
 
 Sharing with friends is off until you turn it on and add a friend. It then links
 your PC and your friend's directly, encrypted, while you are in the same squad:
@@ -181,6 +237,8 @@ pnpm run dist:win   # build the Windows installer (NSIS)
 
 ## Credits
 
+- [WFHelper](https://github.com/WFHelper/WFHelper): the original app this fork
+  is based on, with thanks to lumurkfox and takoeats for the syndicate pages
 - [warframe.market](https://warframe.market): prices and order data
 - Digital Extremes' Public Export: item data and images
 - [WFCD](https://github.com/WFCD) community projects: the item database
@@ -189,15 +247,18 @@ pnpm run dist:win   # build the Windows installer (NSIS)
 - [browse.wf](https://browse.wf): extra item icons
 - [sves' arbi analyzer](https://svesk.github.io/arbi/): the arbitration stats
   model this app's analyzer is ported from
+- [arbi.guide](https://arbi.guide): the arbitration node tier list
+- [Warframe Wiki](https://wiki.warframe.com): Simaris target locations,
+  Natahgasa's wares, lich weapon shops and the Tau syndicates' rank costs
 - [Sainan/warframe-api-helper](https://github.com/Sainan/warframe-api-helper):
   the original inventory snapshot tool the built-in reader is based on
 - AlecaFrame: the `lastData.dat` format the import reads
 
 ## Support
 
-WFHelper is free and open source, with no ads or accounts. If it saves you
-plat, [Patreon](https://www.patreon.com/WFHelper) helps pay for the Cloudflare
-hosting it runs on. Supporters get a Discord role and a thank-you in the app.
+This fork is free and open source, with no ads or accounts. The
+[Patreon](https://www.patreon.com/WFHelper) belongs to the original project and
+helps pay for the hosting this fork also uses.
 
 ## Disclaimer
 
