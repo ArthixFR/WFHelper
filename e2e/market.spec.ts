@@ -144,7 +144,7 @@ test.describe("Market tab (fixture mode)", () => {
     await row.getByRole("button", { name: "Increase quantity" }).click();
     await expect(qtyValue).toHaveValue("4");
 
-    await expect(page.getByRole("heading", { name: "Market Listings" })).toHaveCount(0);
+    await expect(page.locator("[data-orderbook-panel]")).toHaveCount(0);
 
     const apply = row.getByRole("button", { name: "Apply changes" });
     await apply.click();
@@ -183,11 +183,10 @@ test.describe("Market tab (fixture mode)", () => {
     await setLayoutViewport(page, 1280, 820);
     // Card centers can land on a stepper arrow, which swallows clicks - use the title.
     await page.locator('[title="Fixture Item 2"]').first().click();
-    const heading = page.getByRole("heading", { name: "Market Listings" });
-    await expect(heading).toBeVisible();
+    const aside = page.locator("[data-orderbook-panel]");
+    await expect(aside).toBeVisible();
     await expect(page.getByText("Fixture Item 2", { exact: true }).first()).toBeVisible();
 
-    const aside = page.locator("aside", { has: heading });
     const styles = await aside.evaluate((node) => {
       const computed = getComputedStyle(node);
       return { maxHeight: computed.maxHeight, position: computed.position, top: computed.top };

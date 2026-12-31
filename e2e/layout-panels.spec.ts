@@ -228,7 +228,7 @@ test.describe("Panels hold their layout on a small window at a raised text scale
       for (const size of LAYOUT_SIZES) {
         await setWindowSize(harness, size.width, size.height);
         await openView(page, "market");
-        const panel = page.getByRole("heading", { name: "Market Listings" });
+        const panel = page.locator("[data-orderbook-panel]");
         await expect(page.locator("[data-order-actions]").first()).toBeVisible({ timeout: 30_000 });
         for (const withPanel of [false, true]) {
           if (withPanel && !(await panel.isVisible())) {

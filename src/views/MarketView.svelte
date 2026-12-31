@@ -111,6 +111,7 @@
     invalidateRivenContractsRefresh,
   } from "../lib/marketContractsSync.js";
   import { invalidateMarketOrdersRefresh, refreshMarketOrders } from "../lib/marketOrdersSync.js";
+  import { updateMarketOrder } from "../lib/marketOrderUpdate.js";
   import { refreshWfmPresence } from "../lib/wfm/presence.js";
   import { bulkSellOpen } from "../stores/inventorySelection.js";
   import { workbenchState } from "../lib/tradeWorkbench/workbenchState.js";
@@ -368,7 +369,7 @@
   let ordersError = "";
   let contractsLoading = false;
   let contractsError = "";
-  let selectedOrderItemKey: string | null = null;
+  let selectedOrderId: string | null = null;
   let repriceOpen = false;
   let syncingQuantities = false;
   let orderBookPanelOpen = false;
@@ -863,28 +864,13 @@
     orderModalState.set({ mode: "edit", order, hint: hint ?? null });
   }
 
-  /** Patch in place - a refetch would resort the list mid-edit. */
   async function inlineUpdateOrder(
     order: WfmOrder,
     updates: { platinum?: number; quantity?: number; visible?: boolean },
   ): Promise<boolean> {
-    if (!tryLockOrders([order.id])) return false;
-    try {
-      const result = await tradeInvoke("wfmUpdateOrder", order.id, updates);
-      if (hasError(result)) {
-        alert($tr("market.updateFailed", { error: result.error }));
-        return false;
-      }
-      // A list read sent before this write would put the old values back.
-      invalidateMarketOrdersRefresh();
-      marketOrders.update((state) => ({
-        sell: state.sell.map((entry) => (entry.id === order.id ? { ...entry, ...updates } : entry)),
-        buy: state.buy.map((entry) => (entry.id === order.id ? { ...entry, ...updates } : entry)),
-      }));
-      return true;
-    } finally {
-      unlockOrders([order.id]);
-    }
+    const outcome = await updateMarketOrder(order, updates);
+    if (outcome.status === "error") alert($tr("market.updateFailed", { error: outcome.error }));
+    return outcome.status === "ok";
   }
 
   function toggleOrderVisible(order: WfmOrder): void {
@@ -892,13 +878,12 @@
   }
 
   function selectOrder(order: WfmOrder): void {
-    const item = marketOrderItemsByOrderId.get(order.id);
-    selectedOrderItemKey = item?.internalName ?? null;
+    selectedOrderId = order.id;
     orderBookPanelOpen = true;
   }
 
   function closeOrderBookPanel(): void {
-    selectedOrderItemKey = null;
+    selectedOrderId = null;
     orderBookPanelOpen = false;
   }
 
@@ -970,8 +955,8 @@
   $: marketOrderItemsByOrderId = new Map(
     marketOrderViewItems.map((item) => [item.sourceOrderId, item]),
   );
-  $: selectedOrderItem = selectedOrderItemKey
-    ? (marketOrderViewItems.find((item) => item.internalName === selectedOrderItemKey) ?? null)
+  $: selectedOrderItem = selectedOrderId
+    ? (marketOrderItemsByOrderId.get(selectedOrderId) ?? null)
     : null;
   $: if (
     !isRivensTab &&
@@ -1360,7 +1345,11 @@
               {/if}
             </div>
             {#if !isRivensTab && orderBookPanelOpen}
-              <InventoryOrderBookPanel item={selectedOrderItem} onClose={closeOrderBookPanel} />
+              <InventoryOrderBookPanel
+                item={selectedOrderItem}
+                initialSide={$marketViewState.typeTab === "buy" ? "buy" : "sell"}
+                onClose={closeOrderBookPanel}
+              />
             {/if}
           </div>
         {/if}

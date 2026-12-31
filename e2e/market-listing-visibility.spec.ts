@@ -167,7 +167,7 @@ test.describe("Market listings and their visibility (fixture mode)", () => {
     await expect(eye).toHaveAttribute("title", "Invisible on warframe.market. Click to show.");
     expect(await savedVisibility("sell", SHOWN)).toBe(false);
     expect(await savedVisibility("sell", RANKED)).toBe(true);
-    await expect(page.getByRole("heading", { name: "Market Listings" })).toHaveCount(0);
+    await expect(page.locator("[data-orderbook-panel]")).toHaveCount(0);
 
     await eye.click();
     await expect(eye).toHaveAttribute("data-order-visible", "true");
@@ -201,7 +201,7 @@ test.describe("Market listings and their visibility (fixture mode)", () => {
   test("the name button opens the order book from the keyboard", async () => {
     await rowOf(RANKED).getByRole("button", { name: "Primed Continuity" }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "Market Listings" })).toBeVisible();
+    await expect(page.locator("[data-orderbook-panel]")).toBeVisible();
     await page.screenshot({
       animations: "disabled",
       path: test.info().outputPath("market-orders-panel.png"),

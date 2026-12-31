@@ -229,7 +229,7 @@ test.describe("Shared view layout", () => {
   test("Inventory starts without an empty listings panel", async () => {
     await setLayoutViewport(page, 900, 600);
     await openView(page, "inventory");
-    await expect(page.getByRole("heading", { name: "Market Listings" })).toHaveCount(0);
+    await expect(page.locator("[data-orderbook-panel]")).toHaveCount(0);
     expect(
       await page.locator("#content").evaluate((node) => node.scrollWidth <= node.clientWidth),
     ).toBe(true);

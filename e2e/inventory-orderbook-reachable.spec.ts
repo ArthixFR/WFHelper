@@ -203,16 +203,12 @@ test.describe("Inventory order book stays reachable while scrolled", () => {
     await page.locator(".item-card").first().click();
     await expect(page.locator("[data-orderbook-panel]")).toBeVisible({ timeout: 30_000 });
 
+    await page.locator('[data-orderbook-side="buy"]').click();
     const bulkPrice = page.locator("[data-orderbook-unit-plat='16.17']");
     await expect(bulkPrice).toHaveCount(1, { timeout: 30_000 });
     await expect(page.locator("[data-orderbook-per-trade='6']")).toBeVisible();
-    await expect(page.locator("[data-orderbook-best-buy]")).toHaveAttribute(
-      "data-orderbook-best-buy",
-      "16.17",
-    );
-    await expect(page.locator("[data-orderbook-spread]")).toHaveAttribute(
-      "data-orderbook-spread",
-      "13.83",
-    );
+    await expect(
+      page.locator('[data-orderbook-side="buy"] [data-orderbook-best="16.17"]'),
+    ).toBeVisible();
   });
 });
