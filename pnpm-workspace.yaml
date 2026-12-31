@@ -14,8 +14,8 @@ minimumReleaseAgeExclude:
   - warframe-public-export-plus
 
 overrides:
-  # electron-updater pins ^4.1.0; 4.3.2 closes the merge-key CPU advisory.
-  js-yaml: "^4.3.2"
+  # electron-updater pins ^4.1.0; 4.3.3 closes the resource-exhaustion DoS (GHSA-2xrw-5p2q-h55j).
+  js-yaml: "^4.3.3"
   # 0.6.1 closes the declared-uncompressed-size DoS (GHSA-7q85-xj36-vmfc).
   adm-zip: ^0.6.1
   esbuild: ^0.28.1
