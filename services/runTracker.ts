@@ -72,6 +72,12 @@ interface RunTrackerSpec<TParsed extends ParsedRunTiming, TReason, TRecord> {
   createParser(): RunParser<TParsed, TReason>;
   /** Why a parsed run should not be indexed, or null when it should be. */
   skipReason(parsed: TParsed): string | null;
+  /** Hears of a live run that was not indexed; its capture is gone. */
+  onSkipped?(
+    run: { id: string; startedAt: number },
+    parsed: TParsed,
+    endReason: RunReason<TReason>,
+  ): void;
   /** True when a persisted index entry has the shape the feature needs; the
    * tracker has already checked the id. */
   isRecord(raw: object): boolean;
@@ -110,6 +116,10 @@ interface RunTracker<TParsed, TReason, TRecord> {
   processLine(line: string, source: "dbwin" | "file"): void;
   /** A run is being captured right now. */
   isCapturing(): boolean;
+  /** The run is known to go on although its log is quiet. */
+  keepAlive(): void;
+  /** Indexes a run made without a capture; false when its id is taken. */
+  addRecord(record: TRecord): boolean;
   /** Full opt-out: ignore EE.log lines and drop any in-progress capture. */
   setTrackingEnabled(enabled: boolean): void;
   /** EE.log was truncated or unlinked (game restart) - finalize with what we have. */
@@ -389,6 +399,10 @@ export function createRunTracker<
         // nothing flushed yet -> no file
       }
       log.info(`${L} Run not saved (${skip})`);
+      if (!sync) {
+        const startedAt = _startedAtFor(run, parsed);
+        spec.onSkipped?.({ id: run.id, startedAt }, parsed, endReason);
+      }
       return;
     }
 
@@ -724,6 +738,14 @@ export function createRunTracker<
     init,
     processLine,
     isCapturing: () => _active !== null,
+    keepAlive: () => {
+      if (_active) _active.lastCombatAt = Date.now();
+    },
+    addRecord: (record) => {
+      if (_runs.some((run) => run.id === record.id) || _reservedIds.has(record.id)) return false;
+      _addRecord(record);
+      return true;
+    },
     setTrackingEnabled,
     notifyEeLogReset,
     shutdown,

@@ -9,6 +9,7 @@
   import { arbiTiers } from "../../stores/arbiTiers.js";
   import { arbiTierFor } from "../../../config/shared/arbiTiers.js";
   import ArbiTierBadge from "./ArbiTierBadge.svelte";
+  import SharedMark from "../SharedMark.svelte";
   import RunList from "./RunList.svelte";
 
   interface Props {
@@ -56,6 +57,10 @@
       size="xs"
       class="mr-1 align-[1px]"
     />{run.node}
+    {#if run.sharedBy}<SharedMark
+        name={run.sharedBy}
+        class="ml-1 align-text-bottom text-accent"
+      />{/if}
     {#if run.source === "imported"}
       <span
         class="ml-1.5 rounded border border-border px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-text-muted"

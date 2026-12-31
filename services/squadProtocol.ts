@@ -4,19 +4,28 @@
 
 import { DAMAGE_CAP } from "../config/shared/damageCapTypes";
 import type { MissionRunStats } from "../config/shared/missionStatsTypes";
-import { asRecord } from "../config/shared/objectValidation";
 import { isPlayerName } from "./friendCode";
 import { reviveMissionStats } from "./missionStatsRecord";
+import { readSharedArbiRun, type SharedArbiRun } from "./sharedArbiRun";
+import {
+  count,
+  InvalidMessage,
+  list,
+  numberIn,
+  orNull,
+  percent,
+  rate,
+  record,
+  seconds,
+  text,
+} from "./squadFields";
 
 /** 2: finished missions, and messages of a kind not known here are skipped. */
 export const PROTOCOL_VERSION = 2;
-/** Room for the stats of a very long mission; most messages are under 1 KB. */
-export const MAX_MESSAGE_BYTES = 64 * 1024;
+/** Room for a very long arbitration; most messages are under 1 KB. */
+export const MAX_MESSAGE_BYTES = 256 * 1024;
 export const MAX_HITS_PER_MESSAGE = 20;
 
-const MAX_COUNT = 1_000_000;
-const MAX_RATE = 100_000;
-const MAX_SECONDS = 7 * 24 * 3_600;
 /** The game writes its log late, and a dropped link takes a moment to come back. */
 export const MAX_ENDED_AGO_SEC = 120;
 /** The largest number the game's own floats hold. */
@@ -97,12 +106,19 @@ export interface ResultMessage {
   stats: MissionRunStats;
 }
 
+/** An arbitration the sender hosted, once it is over. */
+interface ArbitrationRunMessage {
+  type: "arbitration-run";
+  run: SharedArbiRun;
+}
+
 export type SquadMessage =
   | MissionMessage
   | MissionOverMessage
   | HitsMessage
   | SquadHitsMessage
-  | ResultMessage;
+  | ResultMessage
+  | ArbitrationRunMessage;
 
 /** From a later version of the app, which knows more kinds of messages. */
 interface UnknownMessage {
@@ -110,38 +126,6 @@ interface UnknownMessage {
 }
 
 type IncomingMessage = HelloMessage | SquadMessage | UnknownMessage;
-
-class InvalidMessage extends Error {}
-
-function numberIn(value: unknown, max: number, min = 0): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
-    throw new InvalidMessage();
-  }
-  return value;
-}
-
-function count(value: unknown): number {
-  const read = numberIn(value, MAX_COUNT);
-  if (!Number.isInteger(read)) throw new InvalidMessage();
-  return read;
-}
-
-function orNull<T>(value: unknown, read: (value: unknown) => T): T | null {
-  return value === null ? null : read(value);
-}
-
-function text(value: unknown, pattern: RegExp): string {
-  if (typeof value !== "string" || !pattern.test(value)) throw new InvalidMessage();
-  return value;
-}
-
-function record(value: unknown): Record<string, unknown> {
-  const read = asRecord(value);
-  if (!read) throw new InvalidMessage();
-  return read;
-}
-
-const rate = (value: unknown): number => numberIn(value, MAX_RATE);
 
 function readPace(raw: unknown): SharedPace {
   const pace = record(raw);
@@ -155,13 +139,13 @@ function readPace(raw: unknown): SharedPace {
 function readArbitration(raw: unknown): SharedArbitration {
   const run = record(raw);
   return {
-    elapsedSec: numberIn(run.elapsedSec, MAX_SECONDS),
+    elapsedSec: seconds(run.elapsedSec),
     drones: count(run.drones),
     totalEnemies: count(run.totalEnemies),
     expectedVitusMean: orNull(run.expectedVitusMean, rate),
     expectedVitusStd: orNull(run.expectedVitusStd, rate),
-    avgDroneIntervalSec: orNull(run.avgDroneIntervalSec, (value) => numberIn(value, MAX_SECONDS)),
-    saturationPct: orNull(run.saturationPct, (value) => numberIn(value, 100)),
+    avgDroneIntervalSec: orNull(run.avgDroneIntervalSec, seconds),
+    saturationPct: orNull(run.saturationPct, percent),
   };
 }
 
@@ -177,23 +161,22 @@ function readHit(raw: unknown): SharedHit {
 }
 
 function readHits(raw: unknown): SharedHit[] {
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_HITS_PER_MESSAGE) {
-    throw new InvalidMessage();
-  }
-  return raw.map(readHit);
+  const hits = list(raw, MAX_HITS_PER_MESSAGE, readHit);
+  if (hits.length === 0) throw new InvalidMessage();
+  return hits;
 }
 
 function readStats(raw: unknown): MissionRunStats {
   const stats = reviveMissionStats({ ...record(raw), relics: [], sharedBy: undefined });
   if (!stats) throw new InvalidMessage();
   count(stats.kills);
-  numberIn(stats.durationSec, MAX_SECONDS);
+  seconds(stats.durationSec);
   if (stats.curve) {
-    numberIn(stats.curve.toSec, MAX_SECONDS);
+    seconds(stats.curve.toSec);
     stats.curve.kills.forEach(count);
   }
   for (const wave of stats.waves) {
-    numberIn(wave.durationSec, MAX_SECONDS);
+    seconds(wave.durationSec);
     orNull(wave.kills, count);
   }
   return stats;
@@ -227,6 +210,8 @@ function readMessage(raw: unknown): IncomingMessage {
         endedAgoSec: numberIn(message.endedAgoSec, MAX_ENDED_AGO_SEC),
         stats: readStats(message.stats),
       };
+    case "arbitration-run":
+      return { type: "arbitration-run", run: readSharedArbiRun(message.run) };
     default:
       if (typeof message.type !== "string") throw new InvalidMessage();
       return { type: "unknown" };

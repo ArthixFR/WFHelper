@@ -19,6 +19,7 @@
   import { arbiTiers } from "../../stores/arbiTiers.js";
   import { arbiTierFor } from "../../../config/shared/arbiTiers.js";
   import ArbiTierBadge from "./ArbiTierBadge.svelte";
+  import SharedMark from "../SharedMark.svelte";
   import type { ArbiRunRecord } from "../../types/ipc.js";
   import { deleteArbiRun, updateArbiNotes, updateArbiTags } from "../../stores/arbiRuns.js";
   import { formatDuration, formatRunDate, missionKindLabel } from "../../lib/arbi/arbiChartData.js";
@@ -290,6 +291,7 @@
         <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span class="text-lg font-bold leading-tight text-text-primary">{run.node}</span>
           <ArbiTierBadge tier={arbiTierFor($arbiTiers, run.solNode)} size="md" />
+          {#if run.sharedBy}<SharedMark name={run.sharedBy} class="text-accent" />{/if}
         </span>
         <span class="text-xs text-text-muted">
           {formatRunDate(run.startedAt)} · {typeLabel} · {endReasonLabel}

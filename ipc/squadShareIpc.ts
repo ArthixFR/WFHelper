@@ -20,11 +20,13 @@ import {
   SQUAD_SHARE_UPDATED,
 } from "../config/shared/ipcChannels";
 import type { AddFriendResult, TestFriendResult } from "../config/shared/squadShareTypes";
-import { getLiveArbiStats } from "../services/arbiRunTracker";
+import type { ArbiRunRecord } from "../config/shared/arbiTypes";
+import { addSharedRun, getLiveArbiStats, keepArbiRunAlive } from "../services/arbiRunTracker";
 import { addLineListener, addLogResetListener } from "../services/eeLogMonitor";
 import { resolveEeLogPath } from "../services/eeLogPath";
 import { withScope } from "../services/logger";
 import { liveMission, setFinishedListener } from "../services/missionStats";
+import { toSharedArbiRun } from "../services/sharedArbiRun";
 import type { SharedArbitration } from "../services/squadProtocol";
 import { squadShare } from "../services/squadShare";
 import { isSquadLine } from "../services/squadTracker";
@@ -106,6 +108,9 @@ function tick(): void {
   }
   if (!squadShare.hasLinkedFriend()) return;
   const mission = liveMission();
+  if (mission && !mission.pace && squadShare.sharedMission(mission.missionType)?.arbitration) {
+    keepArbiRunAlive();
+  }
   squadShare.publishMission(
     mission?.pace
       ? {
@@ -134,6 +139,14 @@ function text(value: unknown, max: number): string {
   return typeof value === "string" && value.length <= max ? value : "";
 }
 
+/** A saved arbitration: goes to the friends in the squad when this player hosted it. */
+export function shareArbiRun(run: ArbiRunRecord): void {
+  if (run.source !== "live" || run.sharedBy) return;
+  const shared = toSharedArbiRun(run);
+  if (shared) squadShare.publishArbitrationRun(shared);
+  else log.warn(`[SquadShare] run ${run.id} has figures no other app would take`);
+}
+
 export function register(): void {
   addLineListener(onEeLogLine);
   addLogResetListener(() => squadShare.onSquadOver());
@@ -141,6 +154,7 @@ export function register(): void {
     onChange: (state) => broadcastToRenderers(SQUAD_SHARE_UPDATED, state),
     onHits: damageCapOverlayIpc.addFriendHits,
     onResult: addSharedStats,
+    onArbitrationRun: addSharedRun,
   });
   setFinishedListener(({ missionType, endedAt, stats }) => {
     // Only the host's log has the kills, and a friend's are not this player's to pass on.

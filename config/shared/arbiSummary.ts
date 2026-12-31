@@ -38,7 +38,7 @@ export interface ArbiSummaryPayload {
   interaction?: { interactive: boolean; hotkey: string };
   /** Live card only: kills per minute over the last minute; null while unknown. */
   recentKpm?: number | null;
-  /** Live card only: the friend whose app shares these figures; null for the player's own. */
+  /** The friend whose app shares these figures; null for the player's own. */
   via?: string | null;
   /** Percent of sampled combat time with 15+ enemies alive (0-100); null when unknown. */
   pctTimeAt15Plus: number | null;
@@ -143,6 +143,7 @@ export function buildArbiSummaryPayload(
     players,
     squadSize: players.length || null,
     endReason: run.endReason,
+    via: run.sharedBy ?? null,
     pctTimeAt15Plus: Math.round(pct * 10) / 10,
   };
 }

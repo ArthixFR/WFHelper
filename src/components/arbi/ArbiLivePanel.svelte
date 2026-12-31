@@ -133,7 +133,9 @@
       <ArbiClearMap {stats} missionType={overview.missionType} />
     {:else}
       <ThemedPanel className="p-5">
-        <p class="m-0 text-sm text-text-muted">{$tr("arbi.live.noCharts")}</p>
+        <p class="m-0 text-sm text-text-muted">
+          {$tr(overview.via ? "arbi.live.sharedCharts" : "arbi.live.noCharts")}
+        </p>
       </ThemedPanel>
     {/if}
   {:else}

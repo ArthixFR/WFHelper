@@ -12,6 +12,7 @@ import type {
 import { formatFriendCode, isPlayerName, parseFriendCode, publicKeyOfSeed } from "./friendCode";
 import { withScope } from "./logger";
 import type { SharedMissionStats } from "./missionStats";
+import type { SharedArbiRun } from "./sharedArbiRun";
 import { createSquadLink, type SquadLink } from "./squadLink";
 import type { LinkEvent } from "./squadLinkNode";
 import {
@@ -67,6 +68,7 @@ interface Listeners {
   onChange: (state: SquadShareState) => void;
   onHits: (report: HitReport) => void;
   onResult: (result: SharedMissionStats) => void;
+  onArbitrationRun: (run: SharedArbiRun, from: string) => void;
 }
 
 export function createSquadShare({ store, createLink, now = Date.now }: SquadShareDeps) {
@@ -84,9 +86,9 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
   /** Hits on their way to each friend; a teammate's come with their name. */
   const waitingHits = new Map<string, { at: number; hit: SharedHit; player: string | null }[]>();
   let hitTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The last mission this player hosted, and the friends it still has to reach. */
-  let result: Omit<SharedMissionStats, "from"> | null = null;
-  let resultOwedTo: string[] = [];
+  /** What each friend gets once, even between two links: the last message of each kind,
+   *  and the friends it still has to reach. */
+  const owed = new Map<SquadMessage["type"], { make: () => SquadMessage; to: string[] }>();
 
   function current(): SquadShareConfig {
     config ??= store.load();
@@ -193,7 +195,7 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       statuses.set(friend.key, event.status);
       if (event.status === "connected") {
         flushHits();
-        flushResult();
+        flushOwed();
       }
       if (inSquad(friend)) {
         log.info(`[SquadShare] ${friend.name}: ${event.status}`);
@@ -213,6 +215,8 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       if (squad.mayHost(friend.name)) missions.set(friend.key, { at: now(), message });
     } else if (message.type === "result") {
       if (squad.mayHost(friend.name)) onResult(friend, message);
+    } else if (message.type === "arbitration-run") {
+      if (squad.mayHost(friend.name)) listeners?.onArbitrationRun(message.run, friend.name);
     } else {
       missions.delete(friend.key);
     }
@@ -259,17 +263,23 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     }
   }
 
-  function flushResult(): void {
+  function flushOwed(): void {
     const near = nearFriends();
-    resultOwedTo = resultOwedTo.filter((key) => {
-      const friend = near.find((candidate) => candidate.key === key);
-      if (!friend || !result) return false;
-      if (!isLinked(friend)) return true;
-      const { missionType, endedAt, stats } = result;
-      const endedAgoSec = Math.min(MAX_ENDED_AGO_SEC, Math.max(0, now() - endedAt) / 1_000);
-      link.send(key, { type: "result", missionType, endedAgoSec, stats });
-      return false;
-    });
+    for (const [type, message] of owed) {
+      message.to = message.to.filter((key) => {
+        const friend = near.find((candidate) => candidate.key === key);
+        if (!friend) return false;
+        if (!isLinked(friend)) return true;
+        link.send(key, message.make());
+        return false;
+      });
+      if (message.to.length === 0) owed.delete(type);
+    }
+  }
+
+  function owe(type: SquadMessage["type"], make: () => SquadMessage): void {
+    owed.set(type, { make, to: nearFriends().map(({ key }) => key) });
+    flushOwed();
   }
 
   function squadChanged(): void {
@@ -388,10 +398,18 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     },
 
     /** A mission this player hosted is over. */
-    publishResult(finished: Omit<SharedMissionStats, "from">): void {
-      result = { ...finished, stats: { ...finished.stats, relics: [] } };
-      resultOwedTo = nearFriends().map(({ key }) => key);
-      flushResult();
+    publishResult({ missionType, endedAt, stats }: Omit<SharedMissionStats, "from">): void {
+      const shared = { ...stats, relics: [] };
+      owe("result", () => {
+        const agoSec = Math.max(0, now() - endedAt) / 1_000;
+        const endedAgoSec = Math.min(MAX_ENDED_AGO_SEC, agoSec);
+        return { type: "result", missionType, endedAgoSec, stats: shared };
+      });
+    },
+
+    /** An arbitration this player hosted is over. */
+    publishArbitrationRun(run: SharedArbiRun): void {
+      owe("arbitration-run", () => ({ type: "arbitration-run", run }));
     },
 
     /** A hit of this player's, or one of `player`'s that only the host's log has. */

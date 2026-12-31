@@ -154,6 +154,8 @@ export interface ArbiRunRecord {
   notes?: string;
   /** Id of the richer record this one duplicates; absent when the run is unique. */
   duplicateOf?: string;
+  /** The friend who hosted and whose app sent the figures; such a run has no raw log. */
+  sharedBy?: string;
 }
 
 export interface ArbiRunsPayload {

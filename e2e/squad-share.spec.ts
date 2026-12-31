@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 import createTestnet from "hyperdht/testnet";
@@ -270,6 +271,86 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
       .toBe(false);
     await openSharing(guest);
     await expect(friend).toContainText("In your squad");
+  } finally {
+    for (const { harness } of apps) await closeElectronTestHarness(harness);
+    await testnet.destroy();
+  }
+});
+
+test("a joined arbitration is saved with the host's figures and charts", async () => {
+  const testnet = await createTestnet(3);
+  const apps: PlayerApp[] = [];
+  const launch = async (name: string): Promise<PlayerApp> => {
+    const log = test.info().outputPath(`EE-${name}.log`);
+    fs.writeFileSync(log, line(0.1, "Sys [Diag]: Build Label: test") + login(name));
+    const harness = await launchElectronTestHarness(`wfh-share-arbi-${name}-`, {
+      env: {
+        WFHELPER_EE_LOG: log,
+        WFHELPER_SQUAD_BOOTSTRAP: `127.0.0.1:${testnet.bootstrap[0].port}`,
+      },
+    });
+    const app = { harness, log };
+    apps.push(app);
+    return app;
+  };
+  try {
+    const [host, guest] = await Promise.all([launch("HostTenno"), launch("GuestTenno")]);
+    const codes: string[] = [];
+    for (const { harness } of [host, guest]) {
+      await harness.page.evaluate(() => window.api.setSquadShareEnabled(true));
+      const code = () => harness.page.evaluate(async () => (await window.api.getSquadShare()).code);
+      await expect.poll(code).toMatch(/^WFH1-/);
+      codes.push((await code())!);
+    }
+    await host.harness.page.evaluate((code) => window.api.addSquadFriend(code), codes[1]);
+    await guest.harness.page.evaluate((code) => window.api.addSquadFriend(code), codes[0]);
+    fs.appendFileSync(host.log, member("HostTenno", 1) + member("GuestTenno", 2));
+    fs.appendFileSync(
+      guest.log,
+      line(2, "Net [Info]: JoinSquadSessionCallback. Session id=6a5f, host name=HostTenno") +
+        member("GuestTenno", 1) +
+        member("HostTenno", 2),
+    );
+    await expect
+      .poll(
+        () =>
+          guest.harness.page.evaluate(
+            async () => (await window.api.getSquadShare()).friends[0]?.status,
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe("connected");
+
+    // A real defense from its host's log; the guest's has neither its enemies nor its waves.
+    const fixture = path.resolve(__dirname, "../tests/fixtures/arbi/stoefler-defense-ee.log");
+    const lines = fs.readFileSync(fixture, "utf8").split(/\r?\n/).slice(3);
+    fs.appendFileSync(host.log, lines.join("\r\n"));
+    fs.appendFileSync(
+      guest.log,
+      lines.filter((text) => !/AI \[Info\]|WaveDefend\.lua/.test(text)).join("\r\n"),
+    );
+    const { page } = guest.harness;
+    const latest = () =>
+      page.evaluate(async () => {
+        const [run] = (await window.api.getArbiRuns()).runs;
+        return run && [run.node, run.sharedBy, run.drones, run.stats?.waves?.length, run.logFile];
+      });
+    await expect
+      .poll(latest, { timeout: 30_000 })
+      .toEqual(["Stöfler (Lua)", "HostTenno", 3, 6, null]);
+
+    const card = await overlayWindow(guest.harness, "arbi-overlay.html");
+    await expect(card.locator("#panel-label")).toHaveText("Arbitration Complete");
+    await expect(card.locator("#kpi-drones")).toHaveText("3");
+    await expect(card.locator("#shared .shared-mark")).toBeVisible();
+
+    await page.locator('#sidebar [data-view="arbi"]').click();
+    const row = page.locator("tbody tr").first();
+    await expect(row.locator("[data-shared-by]")).toHaveAttribute("title", "Shared by HostTenno");
+    await page.screenshot({ path: test.info().outputPath("share-run-list.png") });
+    await row.click();
+    await expect(page.locator("[data-shared-by]").first()).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("share-run-detail.png"), fullPage: true });
   } finally {
     for (const { harness } of apps) await closeElectronTestHarness(harness);
     await testnet.destroy();

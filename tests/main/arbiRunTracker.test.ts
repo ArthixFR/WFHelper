@@ -5,6 +5,7 @@ import zlib from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ArbiRunRecord } from "../../config/shared/arbiTypes";
+import type { SharedArbiRun } from "../../services/sharedArbiRun";
 
 let tmpDir: string;
 
@@ -224,6 +225,79 @@ describe("arbiRunTracker", () => {
     const logsDir = path.join(tmpDir, "arbi-logs");
     const leftovers = fs.existsSync(logsDir) ? fs.readdirSync(logsDir) : [];
     expect(leftovers).toEqual([]);
+  });
+
+  describe("a run a friend hosted", () => {
+    const FIGURES: SharedArbiRun = {
+      missionType: "defense",
+      missionTypeRaw: "MT_DEFENSE",
+      solNode: null,
+      durationSec: 612,
+      rotations: 3,
+      drones: 21,
+      totalEnemies: 480,
+      stats: null,
+    };
+    /** The player's own log of it: names and rewards, no enemies. */
+    const join = (tracker: Tracker, from = 100, name = "Arbitration: Casta Defense (Ceres)") => {
+      tracker.processArbiLine(missionLine(from, name), "file");
+      tracker.processArbiLine(rewardLine(from + 300), "file");
+      tracker.processArbiLine(rewardLine(from + 400), "file");
+      tracker.processArbiLine(eomLine(from + 600), "file");
+    };
+
+    it.each([true, false])(
+      "is saved with the friend's figures, theirs coming first: %s",
+      async (friendFirst) => {
+        const tracker = await freshTracker();
+        const saved = waitForRun(tracker);
+        if (friendFirst) tracker.addSharedRun(FIGURES, "bossip");
+        join(tracker);
+        if (!friendFirst) tracker.addSharedRun(FIGURES, "bossip");
+        expect(await saved).toMatchObject({
+          node: "Casta Defense (Ceres)",
+          sharedBy: "bossip",
+          drones: 21,
+          totalEnemies: 480,
+          rotations: 3,
+          durationSec: 612,
+          source: "live",
+          endReason: "mission-end",
+          logFile: null,
+        });
+        expect(tracker.getRuns()).toHaveLength(1);
+      },
+    );
+
+    it("stays apart from another mission and from one long over", async () => {
+      vi.useFakeTimers({ now: 1_800_000_000_000 });
+      const tracker = await freshTracker();
+      tracker.processArbiLine(
+        "90.000 Script [Info]: ThemedSquadOverlay.lua: Pending mission: SolNode149_EliteAlert",
+        "file",
+      );
+      join(tracker);
+      tracker.addSharedRun({ ...FIGURES, solNode: "SolNode305" }, "bossip");
+      expect(tracker.getRuns()).toHaveLength(0);
+      vi.advanceTimersByTime(200_000);
+      join(tracker, 1_000);
+      vi.advanceTimersByTime(121_000);
+      tracker.addSharedRun(FIGURES, "bossip");
+      expect(tracker.getRuns()).toHaveLength(0);
+    });
+
+    it("goes on past ten quiet minutes while the friend's app says so", async () => {
+      vi.useFakeTimers({ now: 1_800_000_000_000 });
+      const tracker = await freshTracker();
+      tracker.processArbiLine(missionLine(100, "Arbitration: Casta Defense (Ceres)"), "file");
+      for (let i = 0; i < 15; i++) {
+        vi.advanceTimersByTime(60_000);
+        tracker.keepArbiRunAlive();
+      }
+      expect(tracker.getLiveArbiStats()).not.toBeNull();
+      vi.advanceTimersByTime(12 * 60_000);
+      expect(tracker.getLiveArbiStats()).toBeNull();
+    });
   });
 
   it("starts a back-to-back arbitration from the ending mission line", async () => {

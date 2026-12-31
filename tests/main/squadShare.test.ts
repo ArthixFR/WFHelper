@@ -8,6 +8,7 @@ import { formatFriendCode, parseFriendCode, publicKeyOfSeed } from "../../servic
 import type { LinkEvent } from "../../services/squadLinkNode";
 import type { SharedHit, SquadMessage } from "../../services/squadProtocol";
 import type { SharedMissionStats } from "../../services/missionStats";
+import type { SharedArbiRun } from "../../services/sharedArbiRun";
 import { createSquadShare, type HitReport } from "../../services/squadShare";
 import type { SquadShareConfig } from "../../services/squadShareStore";
 
@@ -83,7 +84,8 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
   const onChange = vi.fn<(state: SquadShareState) => void>();
   const onHits = vi.fn<(report: HitReport) => void>();
   const onResult = vi.fn<(result: SharedMissionStats) => void>();
-  share.init({ onChange, onHits, onResult });
+  const onArbitrationRun = vi.fn<(run: SharedArbiRun, from: string) => void>();
+  share.init({ onChange, onHits, onResult, onArbitrationRun });
   const feed = (...lines: string[]) => lines.forEach((line) => share.onLines([line]));
   const connect = (friend: { key: string }) =>
     emit({ type: "status", key: friend.key, status: "connected" });
@@ -97,6 +99,7 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
     onChange,
     onHits,
     onResult,
+    onArbitrationRun,
     feed,
     connect,
     drop,
@@ -372,6 +375,37 @@ describe("sharing with friends", () => {
       stats: STATS,
       from: "bossip",
     });
+  });
+
+  it("shares a finished arbitration beside the mission's result, from the host alone", () => {
+    const run: SharedArbiRun = {
+      missionType: "defense",
+      missionTypeRaw: "MT_DEFENSE",
+      solNode: "SolNode149",
+      durationSec: 612,
+      rotations: 3,
+      drones: 21,
+      totalEnemies: 480,
+      stats: null,
+    };
+    const { share, link, drop, connect, receive, onArbitrationRun } = inBossipsSquad();
+    drop(KAI);
+    share.publishResult({ missionType: "MT_DEFENSE", endedAt: Date.now(), stats: STATS });
+    share.publishArbitrationRun(run);
+    const kinds = () => link.send.mock.calls.map(([key, { type }]) => [key, type]);
+    expect(kinds()).toEqual([
+      [BOSSIP.key, "result"],
+      [BOSSIP.key, "arbitration-run"],
+    ]);
+    connect(KAI);
+    expect(kinds().slice(2)).toEqual([
+      [KAI.key, "result"],
+      [KAI.key, "arbitration-run"],
+    ]);
+    receive(KAI, { type: "arbitration-run", run });
+    expect(onArbitrationRun).not.toHaveBeenCalled();
+    receive(BOSSIP, { type: "arbitration-run", run });
+    expect(onArbitrationRun).toHaveBeenCalledWith(run, "bossip");
   });
 
   it("sends nothing once it is turned off", () => {

@@ -706,6 +706,7 @@ function initGameMonitoring(profileStage: ProfileStage): void {
       arbiRunTracker.applyTrackedVitus(recentSummaries(MISSION_REWARDS_RECENT_LIMIT));
       popoutIpc.broadcastToRenderers(ARBI_RUN_SAVED, run);
       arbiOverlayIpc.maybeShowArbiSummary(run);
+      squadShareIpc.shareArbiRun(run);
     },
     onPtRunSaved: (run) => popoutIpc.broadcastToRenderers(PT_RUN_SAVED, run),
   });

@@ -5,7 +5,13 @@
 import DHT from "hyperdht";
 
 import type { FriendLinkStatus, TestFriendResult } from "../config/shared/squadShareTypes";
-import { decodeMessage, encodeMessage, PROTOCOL_VERSION, type SquadMessage } from "./squadProtocol";
+import {
+  decodeMessage,
+  encodeMessage,
+  MAX_MESSAGE_BYTES,
+  PROTOCOL_VERSION,
+  type SquadMessage,
+} from "./squadProtocol";
 
 type LinkOutcome = Exclude<FriendLinkStatus, "idle" | "connecting">;
 
@@ -253,8 +259,12 @@ export function createSquadLinkNode(options: SquadLinkOptions) {
 
     send(key: string, message: SquadMessage): void {
       const link = readyLink(key);
-      if (!link || link.congested) return;
-      link.congested = !link.socket.write(encodeMessage(message));
+      if (!link) return;
+      // Figures come again in 2 s; what comes once is worth waiting for a slow link.
+      if (link.congested && message.type === "mission") return;
+      const data = encodeMessage(message);
+      if (data.byteLength > MAX_MESSAGE_BYTES) return;
+      link.congested = !link.socket.write(data);
     },
 
     /** Tries the friend now, whatever the squad. */

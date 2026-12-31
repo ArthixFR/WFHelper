@@ -10,6 +10,7 @@ import { ARBI_SPAWN_DATA_VERSION } from "../config/shared/arbiTypes";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import type { MissionRewardSummary } from "../config/shared/missionRewardsTypes";
 import { findRunForSummary, vitusFromSummary } from "./arbiVitusLink";
+import type { SharedArbiRun } from "./sharedArbiRun";
 
 const log = withScope("arbiRunTracker");
 
@@ -18,9 +19,53 @@ const MIN_SAVED_ROTATIONS = 2;
 /** Stored logs re-read per launch for cadence intervals; the rest wait for the
  * next start rather than holding a large index's startup. */
 const MAX_CADENCE_BACKFILL = 200;
+/** Two logs of one run reach their end within this; the shortest saved run takes longer. */
+const SAME_RUN_MS = 120_000;
 
 /** The parser the tracker feeds, kept for its mid-run snapshot. */
 let liveParser: ReturnType<typeof createArbiParser> | null = null;
+
+/** A run this player joined: their own log has its names and times, not its figures. */
+interface JoinedRun {
+  run: { id: string; startedAt: number };
+  parsed: ArbiParsedRun;
+  endReason: ArbiRunEndReason;
+  at: number;
+}
+
+let joined: JoinedRun | null = null;
+let shared: { run: SharedArbiRun; from: string; at: number } | null = null;
+
+function recordOf(
+  run: { id: string; startedAt: number },
+  parsed: ArbiParsedRun,
+  endReason: ArbiRunEndReason,
+  logSizeBytes: number,
+): ArbiRunRecord {
+  const endSec = parsed.runEndSec ?? parsed.lastActivitySec;
+  const gameElapsedMs = Math.max(0, (endSec - parsed.runStartSec) * 1000);
+  return {
+    id: run.id,
+    startedAt: run.startedAt,
+    endedAt: run.startedAt + gameElapsedMs,
+    missionName: parsed.missionName,
+    node: parsed.node,
+    missionType: parsed.missionType,
+    missionTypeRaw: parsed.missionTypeRaw,
+    solNode: parsed.solNode,
+    durationSec: parsed.durationSec,
+    rotations: parsed.rotations,
+    drones: parsed.drones,
+    totalEnemies: parsed.totalEnemies,
+    vitusActual: null,
+    logFile: logSizeBytes > 0 ? `${run.id}.log.gz` : null,
+    logSizeBytes,
+    endReason,
+    source: "live",
+    stats: parsed.stats,
+    players: parsed.players,
+  };
+}
 
 const tracker = createRunTracker<ArbiParsedRun, ArbiRunEndReason, ArbiRunRecord>({
   log,
@@ -33,35 +78,17 @@ const tracker = createRunTracker<ArbiParsedRun, ArbiRunEndReason, ArbiRunRecord>
     if (parsed.rotations < MIN_SAVED_ROTATIONS) return `${parsed.rotations} rotation(s)`;
     return null;
   },
-  isRecord: () => true,
-  buildRecord(run, parsed, endReason, logSizeBytes) {
-    const endSec = parsed.runEndSec ?? parsed.lastActivitySec;
-    const gameElapsedMs = Math.max(0, (endSec - parsed.runStartSec) * 1000);
-    return {
-      id: run.id,
-      startedAt: run.startedAt,
-      endedAt: run.startedAt + gameElapsedMs,
-      missionName: parsed.missionName,
-      node: parsed.node,
-      missionType: parsed.missionType,
-      missionTypeRaw: parsed.missionTypeRaw,
-      solNode: parsed.solNode,
-      durationSec: parsed.durationSec,
-      rotations: parsed.rotations,
-      drones: parsed.drones,
-      totalEnemies: parsed.totalEnemies,
-      vitusActual: null,
-      logFile: logSizeBytes > 0 ? `${run.id}.log.gz` : null,
-      logSizeBytes,
-      endReason,
-      source: "live",
-      stats: parsed.stats,
-      players: parsed.players,
-    };
+  onSkipped(run, parsed, endReason) {
+    if (parsed.hostTelemetry) return;
+    joined = { run, parsed, endReason, at: Date.now() };
+    saveSharedRun();
   },
+  isRecord: () => true,
+  buildRecord: recordOf,
   describe: (record) =>
     `${record.node} (${record.missionType}), ` +
-    `${record.rotations} rotations, ${record.drones} drones, end=${record.endReason}`,
+    `${record.rotations} rotations, ${record.drones} drones, end=${record.endReason}` +
+    (record.sharedBy ? `, shared by ${record.sharedBy}` : ""),
   sameTarget: (a, b) => a.node === b.node,
   // Full stats beat none.
   richness: (record) => (record.stats !== null ? 1 : 0),
@@ -72,6 +99,52 @@ const tracker = createRunTracker<ArbiParsedRun, ArbiRunEndReason, ArbiRunRecord>
     }
   },
 });
+
+function isSameMission(own: ArbiParsedRun, theirs: SharedArbiRun): boolean {
+  if (own.solNode && theirs.solNode) return own.solNode === theirs.solNode;
+  if (own.missionTypeRaw && theirs.missionTypeRaw) {
+    return own.missionTypeRaw === theirs.missionTypeRaw;
+  }
+  return true;
+}
+
+/** Saves the joined run once both this player's log and the host's app are through with it,
+ *  whichever comes first. */
+function saveSharedRun(): void {
+  if (!joined || !shared) return;
+  if (Math.abs(joined.at - shared.at) > SAME_RUN_MS || !isSameMission(joined.parsed, shared.run)) {
+    // The older one belongs to a run the other side never told of.
+    if (joined.at < shared.at) joined = null;
+    else shared = null;
+    return;
+  }
+  const { run, parsed, endReason } = joined;
+  const figures = shared.run;
+  const record = recordOf(
+    run,
+    {
+      ...parsed,
+      ...figures,
+      missionTypeRaw: figures.missionTypeRaw ?? parsed.missionTypeRaw,
+      solNode: figures.solNode ?? parsed.solNode,
+    },
+    endReason,
+    0,
+  );
+  record.sharedBy = shared.from;
+  joined = null;
+  shared = null;
+  tracker.addRecord(record);
+}
+
+/** A run a friend hosted, from their app. */
+export function addSharedRun(run: SharedArbiRun, from: string): void {
+  shared = { run, from, at: Date.now() };
+  saveSharedRun();
+}
+
+/** For a run this player joined: some modes leave a client's log quiet for a long time. */
+export const keepArbiRunAlive = tracker.keepAlive;
 
 export const processArbiLine = tracker.processLine;
 
@@ -225,6 +298,8 @@ export function initArbiTracker(): void {
 export function __resetArbiTrackerForTest(): void {
   tracker.resetForTest();
   liveParser = null;
+  joined = null;
+  shared = null;
   _backfillPromise = Promise.resolve();
 }
 
