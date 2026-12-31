@@ -75,6 +75,13 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
           damageCapOverlayEnabled: true,
           damageCapOnlyMine: false,
           arbiLiveOverlayEnabled: true,
+          // The name of whoever dealt a hit, recoloured and moved in the overlay editor.
+          overlayLayouts: {
+            damageCap: {
+              version: 1,
+              fields: { hitPlayer: { x: 4, y: 0, scale: 1, color: "#a1a1a1", hidden: false } },
+            },
+          },
         },
       },
     });
@@ -175,7 +182,16 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
     );
     await expect(guestCap.locator(".hit-player")).toHaveText(["HostTenno"]);
     await expect(guestCap.locator("#count")).toHaveText("Capped hits: 3");
-    await expect(guestCap.locator(".shared-mark")).toHaveCount(1);
+    // The mark goes with the name, as the player has it.
+    const mark = guestCap.locator(".hit-player .shared-mark");
+    await expect(mark).toHaveCount(1);
+    await expect(mark).toHaveCSS("background-color", "rgb(161, 161, 161)");
+    const gap = await mark.evaluate((element) => {
+      const name = element.parentElement!.querySelector(".hit-player-name")!;
+      return element.getBoundingClientRect().left - name.getBoundingClientRect().right;
+    });
+    expect(gap).toBeGreaterThan(3);
+    expect(gap).toBeLessThan(7);
     await expect(hostCap.locator("#count")).toHaveText("Capped hits: 3");
     await guestCap.screenshot({ path: test.info().outputPath("share-damage-cap.png") });
 
@@ -248,8 +264,8 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
     const { page } = guest.harness;
     await page.locator('#sidebar [data-view="arbi"]').click();
     await page.locator('[data-tour-tab="live"]').click();
-    const mark = page.locator("[data-arbi-live] [data-shared-by]");
-    await expect(mark).toHaveAttribute("title", "Shared by HostTenno");
+    const liveMark = page.locator("[data-arbi-live] [data-shared-by]");
+    await expect(liveMark).toHaveAttribute("title", "Shared by HostTenno");
     await page
       .locator("[data-arbi-live]")
       .screenshot({ path: test.info().outputPath("share-live-tab.png") });

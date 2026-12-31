@@ -107,13 +107,17 @@ function render() {
       const player = document.createElement("span");
       player.className = "hit-player";
       player.dataset.rewardField = "hitPlayer";
-      player.textContent = hit.player;
-      who.append(player);
+      const name = document.createElement("span");
+      name.className = "hit-player-name";
+      name.textContent = hit.player;
+      player.append(name);
       if (hit.shared) {
+        // Inside the field, so it takes the colour, size and place given to the name.
         const mark = document.createElement("i");
         mark.className = "shared-mark";
-        who.append(mark);
+        player.append(mark);
       }
+      who.append(player);
     }
     const type = document.createElement("span");
     type.className = "hit-type";
@@ -151,6 +155,7 @@ function previewPayload() {
         sourceLabel: "Nova Prime",
         player: "Teammate",
         mine: false,
+        shared: true,
       },
       { at: now - 2, base: 344416000000, damageType: "electricity", sourceLabel: "Nautilus Prime" },
     ],
