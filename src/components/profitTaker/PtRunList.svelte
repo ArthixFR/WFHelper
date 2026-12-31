@@ -69,7 +69,6 @@
           title={$t("pt.badge.buggedHint")}>{$t("pt.badge.bugged")}</span
         >
       {/if}
-      {#if run.sharedBy}<SharedMark name={run.sharedBy} class="self-center text-accent" />{/if}
       {#if bestRunIds.has(run.id)}
         <span
           data-pt-pb
@@ -103,6 +102,7 @@
           >{tag}</span
         >
       {/each}
+      {#if run.sharedBy}<SharedMark name={run.sharedBy} class="self-center text-accent" />{/if}
     </span>
   </td>
 {/snippet}
