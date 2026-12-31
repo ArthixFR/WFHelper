@@ -6,7 +6,9 @@ import { DAMAGE_CAP } from "../config/shared/damageCapTypes";
 import type { MissionRunStats } from "../config/shared/missionStatsTypes";
 import { isPlayerName } from "./friendCode";
 import { reviveMissionStats } from "./missionStatsRecord";
+import type { NextMilestone, RewardRotation } from "./endlessRotationParser";
 import { readSharedArbiRun, type SharedArbiRun } from "./sharedArbiRun";
+import type { SharedPayout } from "./squadPayout";
 import {
   count,
   InvalidMessage,
@@ -30,6 +32,9 @@ export const MAX_HITS_PER_MESSAGE = 20;
 export const MAX_ENDED_AGO_SEC = 120;
 /** The largest number the game's own floats hold. */
 const MAX_DAMAGE = 3.5e38;
+const ROTATIONS: readonly RewardRotation[] = ["A", "B", "C"];
+const MILESTONE_UNITS: readonly NextMilestone["unit"][] = ["minute", "wave", "round", "excavator"];
+const MAX_CONDUITS = 4;
 const MISSION_TYPE = /^MT_[A-Z0-9_]{1,40}$/;
 const DAMAGE_TYPE = /^DT_[A-Z_]{1,32}$/;
 /** A game path, or only its last segment. */
@@ -106,6 +111,12 @@ export interface ResultMessage {
   stats: MissionRunStats;
 }
 
+/** A rotation or round the mission the sender hosts has just paid. */
+interface PayoutMessage {
+  type: "payout";
+  payout: SharedPayout;
+}
+
 /** An arbitration the sender hosted, once it is over. */
 interface ArbitrationRunMessage {
   type: "arbitration-run";
@@ -118,6 +129,7 @@ export type SquadMessage =
   | HitsMessage
   | SquadHitsMessage
   | ResultMessage
+  | PayoutMessage
   | ArbitrationRunMessage;
 
 /** From a later version of the app, which knows more kinds of messages. */
@@ -182,6 +194,32 @@ function readStats(raw: unknown): MissionRunStats {
   return stats;
 }
 
+function rotation(value: unknown): RewardRotation {
+  const known = ROTATIONS.find((name) => name === value);
+  if (!known) throw new InvalidMessage();
+  return known;
+}
+
+function readMilestone(raw: unknown): NextMilestone {
+  const { unit, value } = record(raw);
+  const known = MILESTONE_UNITS.find((name) => name === unit);
+  if (!known) throw new InvalidMessage();
+  return { unit: known, value: count(value) };
+}
+
+function readPayout(raw: unknown): SharedPayout {
+  const payout = record(raw);
+  return {
+    missionType: text(payout.missionType, MISSION_TYPE),
+    completed: count(payout.completed),
+    finished: rotation(payout.finished),
+    next: rotation(payout.next),
+    nextMilestone: orNull(payout.nextMilestone, readMilestone),
+    conduits: orNull(payout.conduits, (value) => numberIn(value, MAX_CONDUITS)),
+    nextByConduits: orNull(payout.nextByConduits, (value) => list(value, MAX_CONDUITS, rotation)),
+  };
+}
+
 function readMessage(raw: unknown): IncomingMessage {
   const message = record(raw);
   switch (message.type) {
@@ -210,6 +248,8 @@ function readMessage(raw: unknown): IncomingMessage {
         endedAgoSec: numberIn(message.endedAgoSec, MAX_ENDED_AGO_SEC),
         stats: readStats(message.stats),
       };
+    case "payout":
+      return { type: "payout", payout: readPayout(message.payout) };
     case "arbitration-run":
       return { type: "arbitration-run", run: readSharedArbiRun(message.run) };
     default:

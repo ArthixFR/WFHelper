@@ -62,6 +62,21 @@ body {
   border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
 }
 
+#label-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+#shared {
+  display: flex;
+  color: var(--warn);
+}
+
+#shared[hidden] {
+  display: none;
+}
+
 #panel-label {
   font-family: var(--font-display, "Rajdhani", sans-serif);
   font-size: 0.75rem;

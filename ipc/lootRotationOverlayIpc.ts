@@ -54,6 +54,8 @@ import {
   loadRegionTranslation,
   nodeLabel,
 } from "../services/regionNames";
+import { createPayoutMerger, payoutToShare, type SharedPayout } from "../services/squadPayout";
+import { squadShare } from "../services/squadShare";
 import { createSynthesisAnnouncer } from "../services/synthesisTargets";
 import { hardenBrowserWindowNavigation } from "../services/windowSecurity";
 import { fetchPriceBySlug, getCachedPriceBySlug } from "../services/wfmStatsPrice";
@@ -347,6 +349,7 @@ function onParserEvent(event: EndlessParserEvent): void {
         `[LootRotation] mission start node=${event.nodeId ?? "?"} name="${event.missionName ?? ""}"`,
       );
       synthesis.onMissionStart();
+      payouts.reset();
       // Warm the drop tables while the mission loads, not at the first payout.
       void dropData.ensureLoaded().catch(() => {});
       return;
@@ -356,27 +359,47 @@ function onParserEvent(event: EndlessParserEvent): void {
     case "mission-ready":
       // Before the overlay check: the mission history names the node from it too.
       learnNodeLabel(event);
+      payouts.reset(event);
       void onMissionReady(event).catch((err) =>
         log.warn("[LootRotation] could not show the mission table:", normalizeErrorMessage(err)),
       );
       return;
     case "mission-end":
       log.info(`[LootRotation] mission end (${event.reason})`);
+      payouts.reset();
       hideLootRotation(`mission-${event.reason}`);
       return;
     case "diagnostic":
       // Excavation markers are unconfirmed; these lines are what to pin them on.
       log.info(`[LootRotation] excavation line: ${event.message}`);
       return;
-    case "rotation-complete":
-      log.info(
-        `[LootRotation] ${event.kind} payout #${event.completed} via ${event.trigger}: rotation ${event.finished ?? "?"} done, next ${event.next}` +
-          (event.conduits !== null ? ` (${event.conduits} conduit(s))` : ""),
-      );
-      void onRotationComplete(event).catch((err) =>
-        log.warn("[LootRotation] could not show the rotation:", normalizeErrorMessage(err)),
-      );
+    case "rotation-complete": {
+      const payout = payoutToShare(event);
+      if (payout) squadShare.publishPayout(payout);
+      if (payouts.own(event)) presentRotation(event);
+    }
   }
+}
+
+const payouts = createPayoutMerger();
+
+function presentRotation(event: EndlessRotationEvent): void {
+  log.info(
+    `[LootRotation] ${event.kind} payout #${event.completed} via ${event.trigger}: rotation ${event.finished ?? "?"} done, next ${event.next}` +
+      (event.conduits !== null ? ` (${event.conduits} conduit(s))` : ""),
+  );
+  void onRotationComplete(event).catch((err) =>
+    log.warn("[LootRotation] could not show the rotation:", normalizeErrorMessage(err)),
+  );
+}
+
+/** A payout from the app of the friend who hosts: it completes the card this player's own
+ *  log brought up, or brings it up where that log says nothing. */
+export function addSharedPayout(payout: SharedPayout, from: string): void {
+  const shared = payouts.shared(payout, from);
+  // A card closed in the meantime stays closed.
+  if (!shared || (shared.completes && !isLootRotationShown())) return;
+  presentRotation(shared.event);
 }
 
 const parser = createEndlessRotationParser();

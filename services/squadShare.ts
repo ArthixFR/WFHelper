@@ -13,6 +13,7 @@ import { formatFriendCode, isPlayerName, parseFriendCode, publicKeyOfSeed } from
 import { withScope } from "./logger";
 import type { SharedMissionStats } from "./missionStats";
 import type { SharedArbiRun } from "./sharedArbiRun";
+import type { SharedPayout } from "./squadPayout";
 import { createSquadLink, type SquadLink } from "./squadLink";
 import type { LinkEvent } from "./squadLinkNode";
 import {
@@ -68,6 +69,7 @@ interface Listeners {
   onChange: (state: SquadShareState) => void;
   onHits: (report: HitReport) => void;
   onResult: (result: SharedMissionStats) => void;
+  onPayout: (payout: SharedPayout, from: string) => void;
   onArbitrationRun: (run: SharedArbiRun, from: string) => void;
 }
 
@@ -215,6 +217,8 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       if (squad.mayHost(friend.name)) missions.set(friend.key, { at: now(), message });
     } else if (message.type === "result") {
       if (squad.mayHost(friend.name)) onResult(friend, message);
+    } else if (message.type === "payout") {
+      if (squad.mayHost(friend.name)) listeners?.onPayout(message.payout, friend.name);
     } else if (message.type === "arbitration-run") {
       if (squad.mayHost(friend.name)) listeners?.onArbitrationRun(message.run, friend.name);
     } else {
@@ -395,6 +399,11 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       if (mission) broadcast({ type: "mission", ...mission });
       else if (hosting) broadcast({ type: "mission-over" });
       hosting = mission !== null;
+    },
+
+    /** The mission this player hosts has paid a rotation or round. */
+    publishPayout(payout: SharedPayout): void {
+      broadcast({ type: "payout", payout });
     },
 
     /** A mission this player hosted is over. */

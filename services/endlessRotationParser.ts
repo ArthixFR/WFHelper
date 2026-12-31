@@ -27,7 +27,7 @@ export type MissionKind =
   | "disruption"
   | "other";
 
-type RewardRotation = "A" | "B" | "C";
+export type RewardRotation = "A" | "B" | "C";
 
 /** Endless modes pay out A, A, B, C, then the cycle starts over. */
 const ROTATION_CYCLE: readonly RewardRotation[] = ["A", "A", "B", "C"];
@@ -142,6 +142,8 @@ export interface EndlessRotationEvent {
   nextByConduits: RewardRotation[] | null;
   /** The line that triggered it, for the log. */
   trigger: string;
+  /** The friend who hosts, when their app told of it. */
+  via?: string;
 }
 
 export type EndlessParserEvent =

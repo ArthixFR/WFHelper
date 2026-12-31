@@ -6,6 +6,7 @@ import readline from "node:readline";
 
 import * as damageCapOverlayIpc from "./damageCapOverlayIpc";
 import { assertMainRendererSender, handleAuthorized } from "./ipcSecurity";
+import { addSharedPayout } from "./lootRotationOverlayIpc";
 import { addSharedStats } from "./missionRewardsIpc";
 import { broadcastToRenderers } from "./popoutIpc";
 import { normalizeErrorMessage } from "../config/shared/errors";
@@ -154,6 +155,7 @@ export function register(): void {
     onChange: (state) => broadcastToRenderers(SQUAD_SHARE_UPDATED, state),
     onHits: damageCapOverlayIpc.addFriendHits,
     onResult: addSharedStats,
+    onPayout: addSharedPayout,
     onArbitrationRun: addSharedRun,
   });
   setFinishedListener(({ missionType, endedAt, stats }) => {

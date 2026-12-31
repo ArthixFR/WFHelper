@@ -9,6 +9,7 @@ import type { LinkEvent } from "../../services/squadLinkNode";
 import type { SharedHit, SquadMessage } from "../../services/squadProtocol";
 import type { SharedMissionStats } from "../../services/missionStats";
 import type { SharedArbiRun } from "../../services/sharedArbiRun";
+import type { SharedPayout } from "../../services/squadPayout";
 import { createSquadShare, type HitReport } from "../../services/squadShare";
 import type { SquadShareConfig } from "../../services/squadShareStore";
 
@@ -85,7 +86,8 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
   const onHits = vi.fn<(report: HitReport) => void>();
   const onResult = vi.fn<(result: SharedMissionStats) => void>();
   const onArbitrationRun = vi.fn<(run: SharedArbiRun, from: string) => void>();
-  share.init({ onChange, onHits, onResult, onArbitrationRun });
+  const onPayout = vi.fn<(payout: SharedPayout, from: string) => void>();
+  share.init({ onChange, onHits, onResult, onPayout, onArbitrationRun });
   const feed = (...lines: string[]) => lines.forEach((line) => share.onLines([line]));
   const connect = (friend: { key: string }) =>
     emit({ type: "status", key: friend.key, status: "connected" });
@@ -99,6 +101,7 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
     onChange,
     onHits,
     onResult,
+    onPayout,
     onArbitrationRun,
     feed,
     connect,
@@ -375,6 +378,26 @@ describe("sharing with friends", () => {
       stats: STATS,
       from: "bossip",
     });
+  });
+
+  it("passes payouts on while linked, and takes them from the host alone", () => {
+    const payout: SharedPayout = {
+      missionType: "MT_ARTIFACT",
+      completed: 2,
+      finished: "B",
+      next: "C",
+      nextMilestone: { unit: "round", value: 3 },
+      conduits: 3,
+      nextByConduits: ["A", "B", "B", "C"],
+    };
+    const { share, link, drop, receive, onPayout } = inBossipsSquad();
+    drop(KAI);
+    share.publishPayout(payout);
+    expect(link.send.mock.calls).toEqual([[BOSSIP.key, { type: "payout", payout }]]);
+    receive(KAI, { type: "payout", payout });
+    expect(onPayout).not.toHaveBeenCalled();
+    receive(BOSSIP, { type: "payout", payout });
+    expect(onPayout).toHaveBeenCalledWith(payout, "bossip");
   });
 
   it("shares a finished arbitration beside the mission's result, from the host alone", () => {

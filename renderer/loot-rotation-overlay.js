@@ -137,6 +137,7 @@ function missionList(missions) {
 
 function renderSynthesis(target) {
   el("panel-label").textContent = t("syndicates.synthesisTarget");
+  el("shared").hidden = true;
   el("node").textContent = target.name;
   el("meta").textContent = t("overlay.synthesis.scans", { count: target.scansRequired });
   for (const id of ["rotation-done", "round-map", "next-rotation", "next-milestone"]) {
@@ -155,6 +156,8 @@ function render() {
     return;
   }
   el("panel-label").textContent = t("overlay.loot.title");
+  // Told by the app of the friend who hosts, not by this player's own log.
+  el("shared").hidden = !data.shared;
   el("empty").textContent = t("overlay.loot.noTable");
   el("node").textContent = data.node || t("overlay.arbi.unknownNode");
   const kindKey = KIND_KEYS[data.kind];
@@ -255,6 +258,7 @@ function previewPayload(variant) {
       conduits: 3,
       nextByConduits: ["A", "B", "B", "C"],
       nextMilestone: { unit: "round", value: 3 },
+      shared: true,
       sections: [
         { rotation: "A", rewards: PREVIEW_REWARDS.slice(0, 2) },
         { rotation: "B", rewards: PREVIEW_REWARDS.slice(2, 4) },

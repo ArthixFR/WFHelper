@@ -58,6 +58,8 @@ export interface LootRotationPayload {
   /** Disruption: the rotation the coming round pays for 1, 2, 3 or 4 conduits. */
   nextByConduits: DropRotation[] | null;
   sections: LootSection[];
+  /** The app of the friend who hosts told of this payout. */
+  shared?: true;
 }
 
 export { stripMissionNameDecorations };
@@ -223,6 +225,7 @@ export function buildLootRotationPayload(
     conduits: event.conduits,
     nextByConduits: event.nextByConduits,
     sections: sectionsFor(table, upcoming, deps),
+    ...(event.via ? { shared: true } : {}),
   };
 }
 

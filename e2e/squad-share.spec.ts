@@ -293,7 +293,7 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
   }
 });
 
-test("a joined arbitration is saved with the host's figures and charts", async () => {
+test("a guest gets the host's payouts, then the arbitration with its charts", async () => {
   const testnet = await createTestnet(3);
   const apps: PlayerApp[] = [];
   const launch = async (name: string): Promise<PlayerApp> => {
@@ -337,14 +337,46 @@ test("a joined arbitration is saved with the host's figures and charts", async (
       )
       .toBe("connected");
 
+    // A disruption round: only the host's log has the conduits, and so the rotation it paid.
+    const load =
+      line(10, "Script [Info]: ThemedSquadOverlay.lua: Mission name: Ur (Uranus)") +
+      line(
+        12,
+        "Sys [Info]: SyncAutoPopulatedConsumables for mission MT_ARTIFACT with location ClanNode16",
+      );
+    const disruption = (t: number, text: string) =>
+      line(t, `Script [Info]: SentientArtifactMission.lua: Disruption: ${text}`);
+    fs.appendFileSync(
+      host.log,
+      load +
+        disruption(20, "State change: ARTIFACT_ROUND") +
+        disruption(80, "State change: ARTIFACT_ROUND_DONE") +
+        disruption(80, "Total artifacts complete this round: 4"),
+    );
+    fs.appendFileSync(guest.log, load + disruption(80, "Endless mission reward given (client)"));
+    const rewards = await overlayWindow(guest.harness, "loot-rotation-overlay.html");
+    await expect(rewards.locator("#rotation-done")).toHaveText(
+      "Rotation B complete · 4/4 conduits defended",
+    );
+    await expect(rewards.locator("#shared .shared-mark")).toBeVisible();
+    await rewards.screenshot({ path: test.info().outputPath("share-payout.png") });
+    const over = line(100, "Sys [Info]: EOM missionLocationUnlocked=1");
+    fs.appendFileSync(host.log, over);
+    fs.appendFileSync(guest.log, over);
+
     // A real defense from its host's log; the guest's has neither its enemies nor its waves.
     const fixture = path.resolve(__dirname, "../tests/fixtures/arbi/stoefler-defense-ee.log");
     const lines = fs.readFileSync(fixture, "utf8").split(/\r?\n/).slice(3);
-    fs.appendFileSync(host.log, lines.join("\r\n"));
-    fs.appendFileSync(
-      guest.log,
-      lines.filter((text) => !/AI \[Info\]|WaveDefend\.lua/.test(text)).join("\r\n"),
-    );
+    const play = (part: string[]): void => {
+      const seen = part.filter((text) => !/AI \[Info\]|WaveDefend\.lua/.test(text));
+      fs.appendFileSync(host.log, part.join("\r\n") + "\r\n");
+      fs.appendFileSync(guest.log, seen.join("\r\n") + "\r\n");
+    };
+    const paid = lines.findIndex((text) => /Created \S*DefenseReward\.swf/.test(text)) + 1;
+    play(lines.slice(0, paid));
+    await expect(rewards.locator("#next-milestone")).toContainText("6");
+    await expect(rewards.locator("#shared .shared-mark")).toBeVisible();
+    play(lines.slice(paid));
     const { page } = guest.harness;
     const latest = () =>
       page.evaluate(async () => {

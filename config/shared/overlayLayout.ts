@@ -621,6 +621,7 @@ const tradeNotificationFields = [
 ] as const;
 const lootRotationFields = [
   "panelLabel",
+  "shareSource",
   "node",
   "missionType",
   "closeButton",
