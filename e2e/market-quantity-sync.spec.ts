@@ -192,7 +192,7 @@ test.describe("Market quantity sync", () => {
         );
       },
       {
-        appPath: await app.evaluate(({ app: instance }) => instance.getAppPath()),
+        appPath: await evaluateInMain(app, ({ app: instance }) => instance.getAppPath()),
         itemDbChannel: DB_GET_ITEM_DATABASE,
         ordersChannel: WFM_GET_ORDERS,
         updateChannel: WFM_UPDATE_ORDER,
