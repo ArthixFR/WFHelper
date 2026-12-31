@@ -168,7 +168,7 @@
   </span>
 
   <div role="cell" class="order-item">
-    <MarketThumb src={order.itemThumb} class="order-thumb h-[3.2rem] w-[3.2rem]" />
+    <MarketThumb src={order.itemThumb} class="order-thumb h-[2.6rem] w-[2.6rem]" />
     <div class="grid min-w-0 gap-0.5">
       <button type="button" class="order-name" title={order.itemName}>{order.itemName}</button>
       <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -182,12 +182,12 @@
         {#if order.modRank != null}
           <span class="order-chip">R{order.modRank}</span>
         {/if}
-        <span class="whitespace-nowrap text-[0.93rem] text-text-secondary"
+        <span class="whitespace-nowrap text-[0.78rem] text-text-secondary"
           >{$tr("market.ownedCount", { count: ownedCount })}</span
         >
         {#if warning}
           <span
-            class="text-[0.93rem] font-medium text-danger"
+            class="text-[0.78rem] font-medium text-danger"
             data-order-warning
             title={warning.title}>{warning.label}</span
           >
@@ -197,7 +197,7 @@
   </div>
 
   <div role="cell" class="order-price" title={$tr("common.pricePlatinum")}>
-    <img src={PLATINUM_ICON_URL} alt="" class="h-[1.35rem] w-[1.35rem] shrink-0 object-contain" />
+    <img src={PLATINUM_ICON_URL} alt="" class="h-[1.1rem] w-[1.1rem] shrink-0 object-contain" />
     <OrderStepper
       value={draftPlatinum}
       min={1}
@@ -287,7 +287,7 @@
     grid-template-columns: subgrid;
     align-items: center;
     border-top: 1px solid var(--border-subtle);
-    padding: 0.7rem 1rem;
+    padding: 0.55rem 0.8rem;
     cursor: pointer;
     transition: background-color 0.12s;
   }
@@ -315,7 +315,7 @@
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: 0.8rem;
+    gap: 0.65rem;
   }
   .order-name {
     min-width: 0;
@@ -324,7 +324,7 @@
     padding: 0;
     color: var(--text-primary);
     font-family: var(--font-display);
-    font-size: 1.2rem;
+    font-size: 0.9rem;
     font-weight: 700;
     line-height: 1.15;
     overflow-wrap: anywhere;
@@ -334,35 +334,35 @@
   .order-chip {
     border-radius: var(--radius-sm);
     background: var(--accent-glow);
-    padding: 0.05rem 0.45rem;
+    padding: 0.04rem 0.4rem;
     color: var(--accent-bright);
     font-family: var(--font-display);
-    font-size: 0.93rem;
+    font-size: 0.78rem;
     font-weight: 700;
   }
   .order-price,
   .order-actions {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
 
   .order-button {
-    height: 2.4rem;
+    height: 1.95rem;
     flex: none;
-    padding: 0 0.8rem;
-    font-size: 1rem;
+    padding: 0 0.65rem;
+    font-size: 0.8rem;
     white-space: nowrap;
   }
   .order-button.btn-secondary {
     color: var(--text-primary);
   }
   .order-button-icon {
-    width: 2.4rem;
+    width: 1.95rem;
     padding: 0;
   }
   .order-button-main {
-    min-width: 5.9rem;
+    min-width: 4.8rem;
   }
   .order-button-off {
     display: inline-flex;
@@ -389,17 +389,17 @@
     border-color: var(--danger);
   }
 
-  @container market-orders (max-width: 55rem) {
+  @container market-orders (max-width: 47rem) {
     .order-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.6rem 0.9rem;
+      gap: 0.5rem 0.75rem;
     }
     .order-row:first-of-type {
       border-top: 0;
     }
     .order-item {
-      flex: 1 1 13rem;
+      flex: 1 1 10.5rem;
     }
     .order-market {
       order: 1;

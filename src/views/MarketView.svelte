@@ -1249,8 +1249,8 @@
               : ''}"
           >
             <div
-              class="grid min-w-0 gap-3.5 {isRivensTab
-                ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,27rem),1fr))]'
+              class="grid min-w-0 gap-3 {isRivensTab
+                ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]'
                 : ''}"
             >
               {#if isRivensTab}

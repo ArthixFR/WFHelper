@@ -36,7 +36,7 @@
     display: grid;
     width: max-content;
     grid-template-columns: auto auto;
-    gap: 0.1rem 0.6rem;
+    gap: 0.09rem 0.5rem;
   }
   .market-summary-line {
     display: grid;
@@ -47,13 +47,13 @@
   }
   .market-summary-line small {
     color: var(--text-secondary);
-    font-size: 0.93rem;
+    font-size: 0.78rem;
     line-height: 1.2;
   }
   .market-summary-line strong {
     color: var(--text-primary);
     font-family: var(--font-display);
-    font-size: 1.2rem;
+    font-size: 0.95rem;
     line-height: 1.15;
   }
 </style>

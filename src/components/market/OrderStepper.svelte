@@ -43,7 +43,7 @@
     value={String(value)}
     aria-label={$tr("market.listedLabel", { label })}
     style="width: {Math.max(String(value).length, accent ? 4 : 3) + 1.5}ch"
-    class="h-[2.4rem] rounded-[var(--radius-md)] border border-border-subtle bg-bg-base p-0 text-center font-display text-[1.3rem] font-bold leading-none outline-none
+    class="h-[1.95rem] rounded-[var(--radius-md)] border border-border-subtle bg-bg-base p-0 text-center font-display text-[1.05rem] font-bold leading-none outline-none
            hover:border-border-strong focus:border-accent
            [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none
            [&::-webkit-outer-spin-button]:appearance-none
@@ -71,8 +71,8 @@
 <style>
   .stepper-arrow {
     display: flex;
-    width: 1.55rem;
-    height: 1.12rem;
+    width: 1.3rem;
+    height: 0.9rem;
     align-items: center;
     justify-content: center;
     border: 0;
@@ -87,8 +87,8 @@
     color: var(--accent-bright);
   }
   .stepper-arrow svg {
-    width: 0.85rem;
-    height: 0.85rem;
+    width: 0.7rem;
+    height: 0.7rem;
     fill: none;
     stroke: currentColor;
     stroke-width: 2.4;

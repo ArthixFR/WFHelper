@@ -76,11 +76,11 @@
   data-contract-card={contract.id}
   onclick={() => onEdit(contract)}
 >
-  <header class="flex items-center gap-3 px-3.5 py-3">
+  <header class="flex items-center gap-2.5 px-3 py-2.5">
     <MarketThumb
       src={contract.itemThumb}
       fallback={RIVEN_TEMPLATE_URL}
-      class="contract-thumb h-[3.8rem] w-[3.8rem]"
+      class="contract-thumb h-[3.1rem] w-[3.1rem]"
     />
     <div class="grid min-w-0 flex-1 gap-1">
       <button type="button" class="contract-name" title={contract.itemName}
@@ -88,7 +88,7 @@
             class="font-medium text-text-secondary">{title.suffix}</span
           >{/if}</button
       >
-      <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.93rem] text-text-secondary">
+      <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.78rem] text-text-secondary">
         {#if contract.modRank != null}
           <span class="contract-chip">R{contract.modRank}</span>
         {/if}
@@ -98,7 +98,7 @@
         {/if}
         <RivenPolarityIcon
           polarity={contract.polarity}
-          size={17}
+          size={15}
           className="object-contain [filter:drop-shadow(0_0_5px_rgba(146,104,255,0.65))]"
         />
         {#if contract.rerolls != null}
@@ -110,26 +110,26 @@
     </div>
     {#if grade !== undefined}
       <div
-        class="flex min-w-[4.2rem] shrink-0 flex-col items-center gap-1"
+        class="flex min-w-[3.4rem] shrink-0 flex-col items-center gap-1"
         data-contract-grade={contract.id}
       >
         {#if grade?.overallGrade}
           <span
-            class="font-display text-[2.1rem] font-bold leading-none"
+            class="font-display text-[1.7rem] font-bold leading-none"
             style="color: {gradeColor(grade.overallGrade)}"
             data-riven-grade={grade.overallGrade}>{grade.overallGrade}</span
           >
         {/if}
         {#if attrGradeKey}
           <span
-            class="text-[0.87rem] font-medium leading-none"
+            class="text-[0.75rem] font-medium leading-none"
             style="color: {attrGradeColor(attrGrade)}"
             title={$tr("rivens.sort.attributeGrade")}
             data-riven-attr-grade={attrGrade}>{$tr(attrGradeKey)}</span
           >
         {:else}
           <span
-            class="text-[0.87rem] font-medium leading-none text-text-muted"
+            class="text-[0.75rem] font-medium leading-none text-text-muted"
             title={$tr("rivens.detail.noGoodRollData")}
             data-riven-attr-grade="?">{$tr("rivens.grade.unrated")}</span
           >
@@ -138,21 +138,21 @@
     {/if}
   </header>
 
-  <div class="flex flex-1 items-center gap-3.5 border-t border-border-subtle px-3.5 py-3">
+  <div class="flex flex-1 items-center gap-3 border-t border-border-subtle px-3 py-2.5">
     <div class="grid min-w-0 flex-1 gap-0.5">
       {#each stats as stat, index (index)}
         <div class="flex min-w-0 items-baseline gap-2.5" data-contract-stat>
           <strong
-            class="w-[5.2rem] shrink-0 text-right font-display text-[1.27rem] font-bold leading-tight tabular-nums {stat.positive
+            class="w-[4.2rem] shrink-0 text-right font-display text-[1.05rem] font-bold leading-tight tabular-nums {stat.positive
               ? 'text-success'
               : 'text-danger'}">{stat.value}</strong
           >
-          <span class="min-w-0 text-text-primary">{stat.label}</span>
+          <span class="min-w-0 text-[0.85rem] text-text-primary">{stat.label}</span>
         </div>
       {/each}
       {#if warning}
         <span
-          class="mt-1 text-[0.93rem] font-medium text-danger"
+          class="mt-1 text-[0.78rem] font-medium text-danger"
           data-contract-warning
           title={warning.title}>{warning.label}</span
         >
@@ -160,12 +160,12 @@
     </div>
     <div class="grid shrink-0 justify-items-end gap-0.5">
       <span class="flex items-center gap-2" title={$tr("common.platinum")}>
-        <img src={PLATINUM_ICON_URL} alt="" class="h-[1.6rem] w-[1.6rem] object-contain" />
-        <span class="font-display text-[2rem] font-bold leading-none text-accent-bright"
+        <img src={PLATINUM_ICON_URL} alt="" class="h-[1.3rem] w-[1.3rem] object-contain" />
+        <span class="font-display text-[1.6rem] font-bold leading-none text-accent-bright"
           >{contract.platinum}</span
         >
       </span>
-      <span class="text-[0.93rem] text-text-secondary">{$tr(saleTypeKey)}</span>
+      <span class="text-[0.78rem] text-text-secondary">{$tr(saleTypeKey)}</span>
     </div>
   </div>
 
@@ -252,7 +252,7 @@
     padding: 0;
     color: var(--text-primary);
     font-family: var(--font-display);
-    font-size: 1.33rem;
+    font-size: 1.1rem;
     font-weight: 700;
     line-height: 1.15;
     overflow-wrap: anywhere;
@@ -262,7 +262,7 @@
   .contract-chip {
     border-radius: var(--radius-sm);
     background: var(--accent-glow);
-    padding: 0.05rem 0.45rem;
+    padding: 0.04rem 0.4rem;
     color: var(--accent-bright);
     font-family: var(--font-display);
     font-weight: 700;
@@ -271,16 +271,16 @@
   .contract-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.35rem;
     border-top: 1px solid var(--border-subtle);
     background: color-mix(in oklab, var(--bg-base) 55%, transparent);
-    padding: 0.65rem 0.8rem;
+    padding: 0.55rem 0.65rem;
   }
   .contract-button {
-    height: 2.4rem;
-    gap: 0.45rem;
-    padding: 0 0.8rem;
-    font-size: 1rem;
+    height: 1.95rem;
+    gap: 0.4rem;
+    padding: 0 0.65rem;
+    font-size: 0.8rem;
     white-space: nowrap;
   }
   .contract-button.btn-secondary {

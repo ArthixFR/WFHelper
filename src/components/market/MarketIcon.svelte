@@ -46,7 +46,7 @@
   stroke-width="2"
   stroke-linecap="round"
   stroke-linejoin="round"
-  class="h-[1.15rem] w-[1.15rem] shrink-0"
+  class="h-[0.95rem] w-[0.95rem] shrink-0"
   aria-hidden="true"
 >
   {#each PATHS[name] as path (path)}

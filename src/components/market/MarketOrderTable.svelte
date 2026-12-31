@@ -29,7 +29,7 @@
   .order-table {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) repeat(4, auto);
-    column-gap: 1.2rem;
+    column-gap: 0.95rem;
     overflow: hidden;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xl);
@@ -40,17 +40,17 @@
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
-    padding: 0.55rem 1rem;
+    padding: 0.45rem 0.8rem;
     background: var(--bg-raised);
     color: var(--text-secondary);
     font-family: var(--font-display);
-    font-size: 0.93rem;
+    font-size: 0.78rem;
     font-weight: 600;
     letter-spacing: 0.03em;
   }
 
   /* Beside the open order book the columns no longer fit, so each order takes two lines. */
-  @container market-orders (max-width: 55rem) {
+  @container market-orders (max-width: 47rem) {
     .order-table {
       display: block;
     }

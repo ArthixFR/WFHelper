@@ -479,11 +479,11 @@
   aria-label={$tr("orderbook.title")}
   class="inventory-orderbook-panel sticky flex flex-col rounded-[var(--radius-xl)] border border-border-strong bg-bg-surface min-[1101px]:overflow-y-auto max-[1100px]:fixed max-[1100px]:right-2.5 max-[1100px]:top-[calc(var(--titlebar-height)+0.625rem)] max-[1100px]:bottom-[calc(var(--statusbar-height)+0.625rem)] max-[1100px]:z-40 max-[1100px]:w-[min(360px,calc(100vw-5rem))] max-[1100px]:overflow-y-auto"
 >
-  <header class="sticky top-0 z-10 grid gap-1.5 bg-bg-surface px-[0.93rem] pb-2 pt-3">
+  <header class="sticky top-0 z-10 grid gap-1.5 bg-bg-surface px-[0.78rem] pb-2 pt-3">
     <div class="flex items-start gap-3">
       {#if item}
         <div
-          class="flex h-[3.7rem] w-[3.7rem] shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-lg)] bg-bg-deep"
+          class="flex h-[3rem] w-[3rem] shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-lg)] bg-bg-deep"
         >
           <ItemImage
             src={item.displayImageUrl}
@@ -494,7 +494,7 @@
         </div>
         <div class="grid min-w-0 flex-1 gap-1">
           <h3
-            class="m-0 font-display text-[1.4rem] font-bold leading-[1.1] text-text-primary [overflow-wrap:anywhere]"
+            class="m-0 font-display text-[1.15rem] font-bold leading-[1.1] text-text-primary [overflow-wrap:anywhere]"
           >
             {itemLabel(item)}
           </h3>
@@ -510,13 +510,13 @@
                 {/each}
               </select>
             {/if}
-            <span class="whitespace-nowrap text-[0.93rem] text-text-secondary"
+            <span class="whitespace-nowrap text-[0.78rem] text-text-secondary"
               >{$tr("market.ownedCount", { count: item.amount })}</span
             >
             {#if parentEntry?.name}
               <button
                 type="button"
-                class="cursor-pointer border-0 bg-transparent p-0 text-left text-[0.93rem] text-accent hover:text-accent-bright hover:underline"
+                class="cursor-pointer border-0 bg-transparent p-0 text-left text-[0.78rem] text-accent hover:text-accent-bright hover:underline"
                 title={$tr("common.open", { name: itemLabel(parentEntry) })}
                 on:click={openParentItem}
               >
@@ -526,7 +526,7 @@
           </div>
         </div>
       {:else}
-        <h3 class="m-0 min-w-0 flex-1 font-display text-[1.2rem] font-bold text-text-primary">
+        <h3 class="m-0 min-w-0 flex-1 font-display text-[0.95rem] font-bold text-text-primary">
           {$tr("orderbook.title")}
         </h3>
       {/if}
@@ -543,7 +543,7 @@
     </div>
     {#if currentSlug}
       <div class="flex items-center gap-0.5">
-        <span class="min-w-0 flex-1 text-[0.93rem] text-text-secondary">
+        <span class="min-w-0 flex-1 text-[0.78rem] text-text-secondary">
           {#if orderBook && !loading && !errorMessage && !noData}
             {formatUpdatedLabel($tr, orderBook.timestamp ?? null, nowTimestamp)}
           {/if}
@@ -590,7 +590,7 @@
     <p class="panel-note">{$tr("orderbook.noActiveListings")}</p>
   {:else}
     <div
-      class="grid grid-cols-2 gap-2 px-[0.93rem]"
+      class="grid grid-cols-2 gap-2 px-[0.78rem]"
       role="group"
       aria-label={$tr("orderbook.title")}
     >
@@ -603,16 +603,16 @@
           on:click={() => (side = tab.key)}
         >
           <span class="flex w-full items-center justify-between gap-2">
-            <span class="font-display text-[1.07rem] font-semibold">{$tr(tab.labelKey)}</span>
-            <span class="text-[0.87rem] text-text-secondary">{tab.count}</span>
+            <span class="font-display text-[0.85rem] font-semibold">{$tr(tab.labelKey)}</span>
+            <span class="text-[0.75rem] text-text-secondary">{tab.count}</span>
           </span>
           <span
-            class="flex items-center gap-1.5 font-display text-[1.8rem] font-bold leading-none text-accent-bright"
+            class="flex items-center gap-1.5 font-display text-[1.45rem] font-bold leading-none text-accent-bright"
             data-orderbook-best={tab.best != null ? formatUnitPlatinum(tab.best) : ""}
           >
             {#if tab.best != null}
               {formatUnitPlatinum(tab.best)}
-              <img src={PLATINUM_ICON_URL} alt="" class="h-[1.35rem] w-[1.35rem] object-contain" />
+              <img src={PLATINUM_ICON_URL} alt="" class="h-[1.1rem] w-[1.1rem] object-contain" />
             {:else}
               -
             {/if}
@@ -624,18 +624,18 @@
     {#if ownOrder && standing}
       <div class="own-price" data-orderbook-own-price={ownOrder.platinum}>
         <div class="flex items-center justify-between gap-2.5">
-          <span>{$tr("orderbook.ownPrice")}</span>
+          <span class="text-[0.85rem]">{$tr("orderbook.ownPrice")}</span>
           <span
-            class="flex items-center gap-1.5 font-display text-[1.53rem] font-bold leading-none text-accent-bright"
+            class="flex items-center gap-1.5 font-display text-[1.25rem] font-bold leading-none text-accent-bright"
             >{formatUnitPlatinum(standing.unitPlatinum)}
             <img
               src={PLATINUM_ICON_URL}
               alt=""
-              class="h-[1.2rem] w-[1.2rem] object-contain"
+              class="h-[0.95rem] w-[0.95rem] object-contain"
             /></span
           >
         </div>
-        <span class="text-[0.93rem] text-text-secondary" data-orderbook-own-standing>
+        <span class="text-[0.78rem] text-text-secondary" data-orderbook-own-standing>
           {#if standing.better === 0}
             {$tr("orderbook.ownBest")}
           {:else}
@@ -663,15 +663,15 @@
       </div>
     {/if}
 
-    <div class="flex items-center justify-between gap-2.5 px-[0.93rem] py-2.5">
+    <div class="flex items-center justify-between gap-2.5 px-[0.78rem] py-2.5">
       <label
-        class="inline-flex cursor-pointer select-none items-center gap-2 text-[0.93rem] text-text-secondary"
+        class="inline-flex cursor-pointer select-none items-center gap-2 text-[0.78rem] text-text-secondary"
       >
         <input type="checkbox" bind:checked={onlineIngameOnly} />
         <span>{$tr("common.onlineInGameOnly")}</span>
       </label>
       <select
-        class="inventory-orderbook-select max-w-[10rem] flex-[1_1_7rem]"
+        class="inventory-orderbook-select max-w-[8rem] flex-[1_1_5.5rem]"
         aria-label={$tr("common.sort")}
         value={sortMode}
         on:change={setSort}
@@ -694,20 +694,20 @@
         {:else if ownOrder && standing}
           <div class="own-row" data-orderbook-own-row>
             <span class="min-w-0 flex-1">
-              <span class="block font-display text-[1.13rem] font-bold text-accent-bright"
+              <span class="block font-display text-[0.9rem] font-bold text-accent-bright"
                 >{$tr("orderbook.ownOrder")}</span
               >
-              <span class="text-[0.87rem] text-text-secondary"
+              <span class="block leading-snug text-[0.75rem] text-text-secondary"
                 >{#if !ownOrder.visible}{$tr("common.invisible")} ·
                 {/if}×{ownOrder.quantity}</span
               >
             </span>
             <span
-              class="flex shrink-0 items-center gap-1.5 font-display text-[1.45rem] font-bold leading-none text-accent-bright"
+              class="flex shrink-0 items-center gap-1.5 font-display text-[1.15rem] font-bold leading-none text-accent-bright"
               >{formatUnitPlatinum(standing.unitPlatinum)}<img
                 src={PLATINUM_ICON_URL}
                 alt=""
-                class="h-[1.15rem] w-[1.15rem] object-contain"
+                class="h-[0.95rem] w-[0.95rem] object-contain"
               /></span
             >
             <span class="own-place"
@@ -730,11 +730,11 @@
 
     {#if !ownOrder}
       <footer
-        class="sticky bottom-0 border-t border-border-subtle bg-[color-mix(in_oklab,var(--bg-base)_55%,var(--bg-surface))] px-[0.93rem] py-2.5"
+        class="sticky bottom-0 border-t border-border-subtle bg-[color-mix(in_oklab,var(--bg-base)_55%,var(--bg-surface))] px-[0.78rem] py-2.5"
       >
         <button
           type="button"
-          class="btn-primary h-[2.5rem] w-full !py-0 text-[1.07rem]"
+          class="btn-primary h-[2.05rem] w-full !py-0 text-[0.85rem]"
           data-orderbook-post={side}
           on:click={() => void openPostOrder(side)}
           >{$tr(side === "sell" ? "orderbook.postSell" : "orderbook.postBuy")}</button
@@ -766,19 +766,19 @@
     border: 1px solid color-mix(in oklab, var(--accent) 42%, transparent);
     border-radius: var(--radius-md);
     background: color-mix(in oklab, var(--accent) 14%, var(--bg-surface));
-    padding: 0.44rem 0.55rem;
+    padding: 0.38rem 0.45rem;
     color: var(--accent-bright);
-    font-size: 0.93rem;
+    font-size: 0.78rem;
   }
   .inventory-orderbook-select {
     min-width: 0;
-    height: 2rem;
+    height: 1.6rem;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
     background: var(--ui-control-bg);
-    padding: 0 0.5rem;
+    padding: 0 0.45rem;
     color: var(--text-primary);
-    font-size: 0.93rem;
+    font-size: 0.78rem;
   }
   .inventory-orderbook-select:focus {
     outline: none;
@@ -787,8 +787,8 @@
   }
   .panel-tool {
     display: inline-flex;
-    width: 2.2rem;
-    height: 2.2rem;
+    width: 1.8rem;
+    height: 1.8rem;
     flex: none;
     align-items: center;
     justify-content: center;
@@ -804,9 +804,9 @@
   }
   .panel-note {
     margin: 0;
-    padding: 0.75rem 0.93rem;
+    padding: 0.6rem 0.78rem;
     color: var(--text-secondary);
-    font-size: 0.93rem;
+    font-size: 0.78rem;
   }
   .panel-note-error {
     color: var(--danger);
@@ -814,11 +814,11 @@
   .side-tab {
     display: grid;
     min-width: 0;
-    gap: 0.35rem;
+    gap: 0.3rem;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
     background: var(--bg-base);
-    padding: 0.6rem 0.8rem;
+    padding: 0.5rem 0.65rem;
     color: var(--text-secondary);
     text-align: left;
     cursor: pointer;
@@ -834,32 +834,32 @@
   }
   .own-price {
     display: grid;
-    gap: 0.55rem;
-    margin: 0.75rem 0.93rem 0;
+    gap: 0.45rem;
+    margin: 0.6rem 0.78rem 0;
     border-radius: var(--radius-lg);
     background: var(--bg-base);
-    padding: 0.75rem 0.8rem;
+    padding: 0.6rem 0.65rem;
   }
   .own-price-action {
-    min-height: 2.25rem;
-    flex: 1 1 8rem;
-    padding: 0.2rem 0.6rem;
+    min-height: 1.85rem;
+    flex: 1 1 6.5rem;
+    padding: 0.17rem 0.5rem;
     color: var(--text-primary);
-    font-size: 1rem;
+    font-size: 0.8rem;
   }
   .own-row {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.5rem;
     border-block: 1px solid var(--accent);
     background: color-mix(in srgb, var(--accent) 13%, var(--bg-base));
-    padding: 0.5rem 0.93rem;
+    padding: 0.45rem 0.78rem;
   }
   .own-place {
-    min-width: 5.1rem;
+    min-width: 4.2rem;
     flex: none;
     color: var(--text-secondary);
-    font-size: 0.93rem;
+    font-size: 0.78rem;
     text-align: center;
   }
 </style>

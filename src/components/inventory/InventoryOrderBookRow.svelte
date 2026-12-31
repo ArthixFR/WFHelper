@@ -51,7 +51,7 @@
       title="{entry.userName} - {$tr('orderbook.profile')}"
       onclick={() => openProfile(entry)}>{entry.userName}</button
     >
-    <span class="text-[0.87rem] leading-snug text-text-secondary">
+    <span class="text-[0.75rem] leading-snug text-text-secondary">
       {statusLabel} · ×{entry.quantity}
       {#if entry.perTrade > 1}
         <span
@@ -76,12 +76,12 @@
     </span>
   </div>
   <span
-    class="flex shrink-0 items-center gap-1.5 font-display text-[1.45rem] font-bold leading-none text-accent-bright"
+    class="flex shrink-0 items-center gap-1.5 font-display text-[1.15rem] font-bold leading-none text-accent-bright"
     data-orderbook-unit-plat={formatUnitPlatinum(entry.unitPlatinum)}
     >{formatUnitPlatinum(entry.unitPlatinum)}<img
       src={PLATINUM_ICON_URL}
       alt=""
-      class="h-[1.15rem] w-[1.15rem] object-contain"
+      class="h-[0.95rem] w-[0.95rem] object-contain"
     /></span
   >
   <button
@@ -104,16 +104,16 @@
   .book-row {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.5rem;
     border-top: 1px solid var(--border-subtle);
-    padding: 0.5rem 0.93rem;
+    padding: 0.45rem 0.78rem;
   }
   .book-row:hover {
     background: var(--bg-raised);
   }
   .book-dot {
-    width: 0.6rem;
-    height: 0.6rem;
+    width: 0.5rem;
+    height: 0.5rem;
     flex: none;
     border: 2px solid var(--text-muted);
     border-radius: 999px;
@@ -134,7 +134,7 @@
     background: none;
     padding: 0;
     color: var(--text-primary);
-    font-size: 1rem;
+    font-size: 0.8rem;
     font-weight: 500;
     line-height: 1.3;
     text-align: left;
@@ -147,8 +147,8 @@
     text-decoration: underline;
   }
   .book-button {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 1.85rem;
+    height: 1.85rem;
     flex: none;
     padding: 0;
   }
@@ -156,7 +156,7 @@
     color: var(--text-primary);
   }
   /* At a raised text size the name needs the room; it opens the profile as well. */
-  @container orderbook (max-width: 20rem) {
+  @container orderbook (max-width: 16rem) {
     .book-profile {
       display: none;
     }
