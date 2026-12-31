@@ -72,6 +72,8 @@ const PASSIVE_REHIDE_MS = 15_000;
 const MAX_PRICED_ITEMS = 12;
 
 let interactive = false;
+/** The player closed the last card before its time. */
+let dismissed = false;
 /** How long the card on screen was set to stay; 0 keeps it until the next one. */
 let currentHideAfterMs = 0;
 /** The loot card on screen; null while the window shows the synthesis card. */
@@ -194,6 +196,7 @@ function show(payload: LootRotationPayload | SynthesisCard, hideAfterMs: number)
   }
   currentPayload = payload.phase === "synthesis" ? null : payload;
   currentHideAfterMs = hideAfterMs;
+  dismissed = false;
   controller.createOverlayWindow();
   controller.sendOverlayEvent(LOOT_ROTATION_DATA, payload);
   pushInteraction();
@@ -397,8 +400,8 @@ function presentRotation(event: EndlessRotationEvent): void {
  *  log brought up, or brings it up where that log says nothing. */
 export function addSharedPayout(payout: SharedPayout, from: string): void {
   const shared = payouts.shared(payout, from);
-  // A card closed in the meantime stays closed.
-  if (!shared || (shared.completes && !isLootRotationShown())) return;
+  // A card the player closed in the meantime stays closed; one still on its way up does not.
+  if (!shared || (shared.completes && dismissed)) return;
   presentRotation(shared.event);
 }
 
@@ -438,6 +441,7 @@ export function register(): void {
     controller.markRendererReady(event.sender.id);
   });
   onAuthorized(LOOT_ROTATION_CLOSE, assertLootRotationSender, () => {
+    dismissed = true;
     hideLootRotation("close-button");
   });
 }

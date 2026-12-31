@@ -8,6 +8,7 @@ import { isPlayerName } from "./friendCode";
 import { reviveMissionStats } from "./missionStatsRecord";
 import type { NextMilestone, RewardRotation } from "./endlessRotationParser";
 import { readSharedArbiRun, type SharedArbiRun } from "./sharedArbiRun";
+import { readSharedPtRun, type SharedPtRun } from "./sharedPtRun";
 import type { SharedPayout } from "./squadPayout";
 import {
   count,
@@ -123,6 +124,12 @@ interface ArbitrationRunMessage {
   run: SharedArbiRun;
 }
 
+/** A Profit-Taker the sender hosted, once it is over. */
+interface ProfitTakerRunMessage {
+  type: "profit-taker-run";
+  run: SharedPtRun;
+}
+
 export type SquadMessage =
   | MissionMessage
   | MissionOverMessage
@@ -130,7 +137,8 @@ export type SquadMessage =
   | SquadHitsMessage
   | ResultMessage
   | PayoutMessage
-  | ArbitrationRunMessage;
+  | ArbitrationRunMessage
+  | ProfitTakerRunMessage;
 
 /** From a later version of the app, which knows more kinds of messages. */
 interface UnknownMessage {
@@ -252,6 +260,8 @@ function readMessage(raw: unknown): IncomingMessage {
       return { type: "payout", payout: readPayout(message.payout) };
     case "arbitration-run":
       return { type: "arbitration-run", run: readSharedArbiRun(message.run) };
+    case "profit-taker-run":
+      return { type: "profit-taker-run", run: readSharedPtRun(message.run) };
     default:
       if (typeof message.type !== "string") throw new InvalidMessage();
       return { type: "unknown" };

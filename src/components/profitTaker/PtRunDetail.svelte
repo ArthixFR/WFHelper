@@ -5,6 +5,7 @@
   import { tr as t, type MessageKey, type Translator } from "../../lib/i18n.js";
   import { confirmWithDialog, invoke } from "../../lib/ipc.js";
   import { log } from "../../lib/log.js";
+  import SharedMark from "../SharedMark.svelte";
   import ThemedButton from "../ThemedButton.svelte";
   import ThemedPanel from "../ThemedPanel.svelte";
   import PtMetricCards from "./PtMetricCards.svelte";
@@ -232,9 +233,12 @@
         >
       </div>
       <div class="flex flex-col">
-        <span class="font-mono text-lg font-bold leading-tight text-text-primary"
-          >{formatPtTime(run.durationSec)}</span
-        >
+        <span class="flex items-center gap-2">
+          <span class="font-mono text-lg font-bold leading-tight text-text-primary"
+            >{formatPtTime(run.durationSec)}</span
+          >
+          {#if run.sharedBy}<SharedMark name={run.sharedBy} class="text-accent" />{/if}
+        </span>
         <span class="text-xs text-text-muted">
           {formatRunDate(run.startedAt)}
           {#if run.source === "imported"}· {$t("common.imported")}{/if}

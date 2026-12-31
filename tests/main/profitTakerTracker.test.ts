@@ -5,6 +5,7 @@ import zlib from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PtRunRecord } from "../../config/shared/profitTakerTypes";
+import type { SharedPtRun } from "../../services/sharedPtRun";
 
 let tmpDir: string;
 
@@ -251,5 +252,78 @@ describe("profitTakerTracker", () => {
     expect(tracker.getPtRuns()).toHaveLength(1);
     expect(tracker.getPtRuns()[0].endReason).toBe("log-truncated");
     expect(fs.readdirSync(logsDir).filter((f) => f.endsWith(".partial.log"))).toEqual([]);
+  });
+
+  describe("a run a friend hosted", () => {
+    const RUN: SharedPtRun = {
+      durationSec: 112.971,
+      flightSec: 30,
+      shieldSec: 20,
+      legSec: 30,
+      bodySec: 20,
+      pylonSec: 12.971,
+      phases: [1, 2, 3, 4].map((index) => ({
+        index: index as 1 | 2 | 3 | 4,
+        totalSec: 20,
+        shieldSec: 5,
+        legSec: 8,
+        bodySec: 5,
+        pylonSec: 2,
+        shields: [{ element: "gas", seconds: 5 }],
+        legs: [{ leg: "frontLeft" as const, seconds: 8 }],
+      })),
+      players: ["HostPlayer", "ClientOne"],
+      complete: true,
+      bugged: false,
+      aborted: false,
+      endReason: "completed",
+    };
+
+    it("is saved as the orb dies, while this player's own log still goes on", async () => {
+      vi.useFakeTimers({ now: 1_800_000_000_000 });
+      const tracker = await freshTracker();
+      tracker.processProfitTakerLine(sessionLine(100), "file");
+      tracker.addSharedPtRun(RUN, "bossip", false);
+      const [run] = tracker.getPtRuns();
+      expect(run).toMatchObject({
+        sharedBy: "bossip",
+        source: "live",
+        logFile: null,
+        endReason: "completed",
+        players: ["HostPlayer", "ClientOne"],
+        endedAt: 1_800_000_000_000,
+        startedAt: 1_800_000_000_000 - 112_971,
+      });
+      expect(run?.phases).toEqual(RUN.phases);
+      // Their own log then ends without a run of its own.
+      tracker.processProfitTakerLine(eomLine(400), "file");
+      expect(tracker.getPtRuns()).toHaveLength(1);
+      vi.useRealTimers();
+    });
+
+    it("counts shortly after the player's own log ended, or when the host names them", async () => {
+      vi.useFakeTimers({ now: 1_800_000_000_000 });
+      const tracker = await freshTracker();
+      tracker.processProfitTakerLine(sessionLine(100), "file");
+      tracker.processProfitTakerLine(eomLine(400), "file");
+      vi.advanceTimersByTime(20_000);
+      tracker.addSharedPtRun(RUN, "bossip", false);
+      expect(tracker.getPtRuns()).toHaveLength(1);
+      vi.advanceTimersByTime(600_000);
+      tracker.addSharedPtRun(RUN, "bossip", true);
+      expect(tracker.getPtRuns()).toHaveLength(2);
+      vi.useRealTimers();
+    });
+
+    it("is left out for a player who stayed in town", async () => {
+      const tracker = await freshTracker();
+      // They took the bounty with the squad, but never went in.
+      tracker.processProfitTakerLine(
+        "90.000 Script [Info]: ThemedSquadOverlay.lua: Active jobId set to /Lotus/Types/Gameplay/Venus/Jobs/Heists/HeistProfitTakerBountyFour",
+        "file",
+      );
+      tracker.addSharedPtRun(RUN, "bossip", false);
+      expect(tracker.getPtRuns()).toHaveLength(0);
+    });
   });
 });

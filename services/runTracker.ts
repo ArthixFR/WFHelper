@@ -118,6 +118,8 @@ interface RunTracker<TParsed, TReason, TRecord> {
   isCapturing(): boolean;
   /** The run is known to go on although its log is quiet. */
   keepAlive(): void;
+  /** The id of a run that started then. */
+  runIdAt(startedAt: number): string;
   /** Indexes a run made without a capture; false when its id is taken. */
   addRecord(record: TRecord): boolean;
   /** Full opt-out: ignore EE.log lines and drop any in-progress capture. */
@@ -741,6 +743,7 @@ export function createRunTracker<
     keepAlive: () => {
       if (_active) _active.lastCombatAt = Date.now();
     },
+    runIdAt: (startedAt) => _formatRunId(new Date(startedAt)),
     addRecord: (record) => {
       if (_runs.some((run) => run.id === record.id) || _reservedIds.has(record.id)) return false;
       _addRecord(record);

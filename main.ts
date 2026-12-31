@@ -708,7 +708,10 @@ function initGameMonitoring(profileStage: ProfileStage): void {
       arbiOverlayIpc.maybeShowArbiSummary(run);
       squadShareIpc.shareArbiRun(run);
     },
-    onPtRunSaved: (run) => popoutIpc.broadcastToRenderers(PT_RUN_SAVED, run),
+    onPtRunSaved: (run) => {
+      popoutIpc.broadcastToRenderers(PT_RUN_SAVED, run);
+      squadShareIpc.sharePtRun(run);
+    },
   });
   if (eeLogPath) log.info("[EELog] Monitoring:", eeLogPath);
   else log.info("[EELog] EE.log not found - relic overlay trigger disabled");

@@ -9,6 +9,7 @@ import type { LinkEvent } from "../../services/squadLinkNode";
 import type { SharedHit, SquadMessage } from "../../services/squadProtocol";
 import type { SharedMissionStats } from "../../services/missionStats";
 import type { SharedArbiRun } from "../../services/sharedArbiRun";
+import type { SharedPtRun } from "../../services/sharedPtRun";
 import type { SharedPayout } from "../../services/squadPayout";
 import { createSquadShare, type HitReport } from "../../services/squadShare";
 import type { SquadShareConfig } from "../../services/squadShareStore";
@@ -87,7 +88,8 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
   const onResult = vi.fn<(result: SharedMissionStats) => void>();
   const onArbitrationRun = vi.fn<(run: SharedArbiRun, from: string) => void>();
   const onPayout = vi.fn<(payout: SharedPayout, from: string) => void>();
-  share.init({ onChange, onHits, onResult, onPayout, onArbitrationRun });
+  const onProfitTakerRun = vi.fn<(run: SharedPtRun, from: string, listed: boolean) => void>();
+  share.init({ onChange, onHits, onResult, onPayout, onArbitrationRun, onProfitTakerRun });
   const feed = (...lines: string[]) => lines.forEach((line) => share.onLines([line]));
   const connect = (friend: { key: string }) =>
     emit({ type: "status", key: friend.key, status: "connected" });
@@ -103,6 +105,7 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
     onResult,
     onPayout,
     onArbitrationRun,
+    onProfitTakerRun,
     feed,
     connect,
     drop,
@@ -429,6 +432,36 @@ describe("sharing with friends", () => {
     expect(onArbitrationRun).not.toHaveBeenCalled();
     receive(BOSSIP, { type: "arbitration-run", run });
     expect(onArbitrationRun).toHaveBeenCalledWith(run, "bossip");
+  });
+
+  it("shares a Profit-Taker run and tells whether the host had this player in it", () => {
+    const run: SharedPtRun = {
+      durationSec: 113,
+      flightSec: 30,
+      shieldSec: 20,
+      legSec: 30,
+      bodySec: 20,
+      pylonSec: 13,
+      phases: [],
+      players: ["bossip", "arthixfr"],
+      complete: true,
+      bugged: false,
+      aborted: false,
+      endReason: "completed",
+    };
+    const { share, link, receive, onProfitTakerRun } = inBossipsSquad();
+    share.publishProfitTakerRun(run);
+    expect(link.send.mock.calls.map(([, { type }]) => type)).toEqual([
+      "profit-taker-run",
+      "profit-taker-run",
+    ]);
+    receive(KAI, { type: "profit-taker-run", run });
+    receive(BOSSIP, { type: "profit-taker-run", run });
+    receive(BOSSIP, { type: "profit-taker-run", run: { ...run, players: ["bossip"] } });
+    expect(onProfitTakerRun.mock.calls.map(([, from, listed]) => [from, listed])).toEqual([
+      ["bossip", true],
+      ["bossip", false],
+    ]);
   });
 
   it("sends nothing once it is turned off", () => {

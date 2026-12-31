@@ -293,7 +293,7 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
   }
 });
 
-test("a guest gets the host's payouts, then the arbitration with its charts", async () => {
+test("a guest gets the host's payouts, then the arbitration and Profit-Taker runs", async () => {
   const testnet = await createTestnet(3);
   const apps: PlayerApp[] = [];
   const launch = async (name: string): Promise<PlayerApp> => {
@@ -346,15 +346,16 @@ test("a guest gets the host's payouts, then the arbitration with its charts", as
       );
     const disruption = (t: number, text: string) =>
       line(t, `Script [Info]: SentientArtifactMission.lua: Disruption: ${text}`);
+    for (const { log } of [host, guest]) fs.appendFileSync(log, load);
+    const rewards = await overlayWindow(guest.harness, "loot-rotation-overlay.html");
+    await expect(rewards.locator("#node")).toHaveText("Ur (Uranus)");
     fs.appendFileSync(
       host.log,
-      load +
-        disruption(20, "State change: ARTIFACT_ROUND") +
+      disruption(20, "State change: ARTIFACT_ROUND") +
         disruption(80, "State change: ARTIFACT_ROUND_DONE") +
         disruption(80, "Total artifacts complete this round: 4"),
     );
-    fs.appendFileSync(guest.log, load + disruption(80, "Endless mission reward given (client)"));
-    const rewards = await overlayWindow(guest.harness, "loot-rotation-overlay.html");
+    fs.appendFileSync(guest.log, disruption(80, "Endless mission reward given (client)"));
     await expect(rewards.locator("#rotation-done")).toHaveText(
       "Rotation B complete · 4/4 conduits defended",
     );
@@ -373,7 +374,11 @@ test("a guest gets the host's payouts, then the arbitration with its charts", as
       fs.appendFileSync(guest.log, seen.join("\r\n") + "\r\n");
     };
     const paid = lines.findIndex((text) => /Created \S*DefenseReward\.swf/.test(text)) + 1;
-    play(lines.slice(0, paid));
+    // The mission first: in the game its first payout is minutes away.
+    const loaded = lines.findIndex((text) => text.includes("OnStateStarted")) + 1;
+    play(lines.slice(0, loaded));
+    await expect(rewards.locator("#node")).toHaveText("Stöfler (Lua)");
+    play(lines.slice(loaded, paid));
     await expect(rewards.locator("#next-milestone")).toContainText("6");
     await expect(rewards.locator("#shared .shared-mark")).toBeVisible();
     play(lines.slice(paid));
@@ -399,6 +404,28 @@ test("a guest gets the host's payouts, then the arbitration with its charts", as
     await row.click();
     await expect(page.locator("[data-shared-by]").first()).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("share-run-detail.png"), fullPage: true });
+
+    // A real Profit-Taker from its host's log; the guest's has nothing of the orb.
+    const orb = fs
+      .readFileSync(path.resolve(__dirname, "../tests/fixtures/pt/host-single-run.log"), "utf8")
+      .split(/\r?\n/);
+    fs.appendFileSync(
+      guest.log,
+      orb.filter((text) => !/Camper/.test(text) && !/EOM|TryTown/.test(text)).join("\r\n") + "\r\n",
+    );
+    fs.appendFileSync(host.log, orb.join("\r\n") + "\r\n");
+    const orbRun = () =>
+      page.evaluate(async () => {
+        const [run] = (await window.api.getPtRuns()).runs;
+        return run && [run.sharedBy, run.phases.length, run.complete, run.logFile];
+      });
+    await expect.poll(orbRun, { timeout: 30_000 }).toEqual(["HostTenno", 4, true, null]);
+    await page.locator('[data-tour-tab="profitTaker"]').click();
+    await expect(page.locator("tbody tr [data-shared-by]")).toHaveAttribute(
+      "title",
+      "Shared by HostTenno",
+    );
+    await page.screenshot({ path: test.info().outputPath("share-pt-list.png") });
   } finally {
     for (const { harness } of apps) await closeElectronTestHarness(harness);
     await testnet.destroy();

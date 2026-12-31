@@ -104,6 +104,8 @@ export interface PtParsedRun {
 interface PtParser {
   feedLine(line: string): PtParserEvent | null;
   isRunActive(): boolean;
+  /** The player went into the mission, and did not only take the bounty. */
+  isRunConfirmed(): boolean;
   lastActivitySec(): number;
   /** Monotonic fight-event count; hub chatter cannot keep a capture alive. */
   activityCount(): number;
@@ -449,6 +451,7 @@ export function createProfitTakerParser(): PtParser {
   return {
     feedLine,
     isRunActive: () => run !== null,
+    isRunConfirmed: () => run?.confirmed ?? false,
     lastActivitySec: () => run?.lastActivitySec ?? 0,
     activityCount: () => run?.eventCount ?? 0,
     finalize,

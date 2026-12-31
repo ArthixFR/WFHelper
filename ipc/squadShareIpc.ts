@@ -22,6 +22,9 @@ import {
 } from "../config/shared/ipcChannels";
 import type { AddFriendResult, TestFriendResult } from "../config/shared/squadShareTypes";
 import type { ArbiRunRecord } from "../config/shared/arbiTypes";
+import type { PtRunRecord } from "../config/shared/profitTakerTypes";
+import { addSharedPtRun } from "../services/profitTakerTracker";
+import { toSharedPtRun } from "../services/sharedPtRun";
 import { addSharedRun, getLiveArbiStats, keepArbiRunAlive } from "../services/arbiRunTracker";
 import { addLineListener, addLogResetListener } from "../services/eeLogMonitor";
 import { resolveEeLogPath } from "../services/eeLogPath";
@@ -148,6 +151,14 @@ export function shareArbiRun(run: ArbiRunRecord): void {
   else log.warn(`[SquadShare] run ${run.id} has figures no other app would take`);
 }
 
+/** The same for a saved Profit-Taker run. */
+export function sharePtRun(run: PtRunRecord): void {
+  if (run.source !== "live" || run.sharedBy) return;
+  const shared = toSharedPtRun(run);
+  if (shared) squadShare.publishProfitTakerRun(shared);
+  else log.warn(`[SquadShare] run ${run.id} has figures no other app would take`);
+}
+
 export function register(): void {
   addLineListener(onEeLogLine);
   addLogResetListener(() => squadShare.onSquadOver());
@@ -157,6 +168,7 @@ export function register(): void {
     onResult: addSharedStats,
     onPayout: addSharedPayout,
     onArbitrationRun: addSharedRun,
+    onProfitTakerRun: addSharedPtRun,
   });
   setFinishedListener(({ missionType, endedAt, stats }) => {
     // Only the host's log has the kills, and a friend's are not this player's to pass on.

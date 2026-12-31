@@ -80,6 +80,8 @@ export interface PtRunRecord {
   notes?: string;
   /** Id of the richer record this one duplicates; absent when the run is unique. */
   duplicateOf?: string;
+  /** The friend who hosted and whose app sent the run; such a run has no raw log. */
+  sharedBy?: string;
 }
 
 export interface PtRunsPayload {

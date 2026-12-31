@@ -13,6 +13,7 @@ import { formatFriendCode, isPlayerName, parseFriendCode, publicKeyOfSeed } from
 import { withScope } from "./logger";
 import type { SharedMissionStats } from "./missionStats";
 import type { SharedArbiRun } from "./sharedArbiRun";
+import type { SharedPtRun } from "./sharedPtRun";
 import type { SharedPayout } from "./squadPayout";
 import { createSquadLink, type SquadLink } from "./squadLink";
 import type { LinkEvent } from "./squadLinkNode";
@@ -71,6 +72,8 @@ interface Listeners {
   onResult: (result: SharedMissionStats) => void;
   onPayout: (payout: SharedPayout, from: string) => void;
   onArbitrationRun: (run: SharedArbiRun, from: string) => void;
+  /** `listed` tells that the host's log had this player in it. */
+  onProfitTakerRun: (run: SharedPtRun, from: string, listed: boolean) => void;
 }
 
 export function createSquadShare({ store, createLink, now = Date.now }: SquadShareDeps) {
@@ -221,6 +224,11 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       if (squad.mayHost(friend.name)) listeners?.onPayout(message.payout, friend.name);
     } else if (message.type === "arbitration-run") {
       if (squad.mayHost(friend.name)) listeners?.onArbitrationRun(message.run, friend.name);
+    } else if (message.type === "profit-taker-run") {
+      if (!squad.mayHost(friend.name)) return;
+      const self = squad.self()?.toLowerCase();
+      const listed = message.run.players.some((name) => name.toLowerCase() === self);
+      listeners?.onProfitTakerRun(message.run, friend.name, listed);
     } else {
       missions.delete(friend.key);
     }
@@ -419,6 +427,11 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     /** An arbitration this player hosted is over. */
     publishArbitrationRun(run: SharedArbiRun): void {
       owe("arbitration-run", () => ({ type: "arbitration-run", run }));
+    },
+
+    /** A Profit-Taker this player hosted is over. */
+    publishProfitTakerRun(run: SharedPtRun): void {
+      owe("profit-taker-run", () => ({ type: "profit-taker-run", run }));
     },
 
     /** A hit of this player's, or one of `player`'s that only the host's log has. */
