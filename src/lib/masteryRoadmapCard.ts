@@ -1,4 +1,7 @@
+import { adversaryFaction } from "../../config/shared/adversaryValence.js";
+import { ADVERSARY_VENDOR_NAMES } from "./adversary.js";
 import { partDropsAsBlueprint } from "./craftingTree.js";
+import { formatTimeRemaining } from "./format.js";
 import { itemLabel } from "./itemLabel.js";
 import {
   componentPartState,
@@ -7,6 +10,7 @@ import {
   requiredComponentUnits,
   type MasteryRoadmapRecommendation,
 } from "./masteryRoadmap.js";
+import { codaBatch } from "./world/dailiesLive.js";
 import type { MessageKey } from "./i18n.js";
 import type { ComponentInfo, ItemDbEntry } from "../types/inventory.js";
 
@@ -146,12 +150,58 @@ function acquireTodo(
     : counted(count, "mastery.roadmap.todoBuyPart", "mastery.roadmap.todoBuyParts");
 }
 
+/** The lich to beat or the vendor to visit for a weapon nothing else gives. */
+export function huntTarget(
+  item: Pick<MasteryRoadmapRecommendation, "name" | "category">,
+): { vendor: string } | { key: MessageKey } {
+  const faction = adversaryFaction(item.name);
+  if (faction === "coda") return { vendor: ADVERSARY_VENDOR_NAMES.coda };
+  if (faction === "kuva") return { key: "mastery.roadmap.huntKuva" };
+  // Ergo Glast sells every Tenet melee weapon; the guns only come from a Sister.
+  return item.category === "Melee"
+    ? { vendor: ADVERSARY_VENDOR_NAMES.tenet }
+    : { key: "mastery.roadmap.huntSister" };
+}
+
+/** When Eleanor sells the weapon again, or null while it is on sale. */
+function backOnSaleAt(name: string, nowMs: number): number | null {
+  const { weapons, rotatesAt } = codaBatch(nowMs);
+  if (weapons.includes(name)) return null;
+  // A weapon missing from both batches is newer than our list, so it is not ruled out.
+  return codaBatch(rotatesAt).weapons.includes(name) ? rotatesAt : null;
+}
+
+function huntTodo(item: MasteryRoadmapRecommendation, nowMs: number): RoadmapText {
+  const target = huntTarget(item);
+  const maxRank = item.maxRank;
+  if ("key" in target) {
+    return target.key === "mastery.roadmap.huntKuva"
+      ? { key: "mastery.roadmap.todoHuntKuva", params: { maxRank } }
+      : { key: "mastery.roadmap.todoHuntSister", params: { maxRank } };
+  }
+  return backOnSaleAt(item.name, nowMs) === null
+    ? { key: "mastery.roadmap.todoBuyVendor", params: { vendor: target.vendor, maxRank } }
+    : { key: "mastery.roadmap.todoWaitVendor", params: { vendor: target.vendor } };
+}
+
+function huntNotes(item: MasteryRoadmapRecommendation, nowMs: number): RoadmapText[] {
+  if (item.access !== "hunt" || !("vendor" in huntTarget(item))) return [];
+  const backAt = backOnSaleAt(item.name, nowMs);
+  if (backAt === null) return [{ key: "mastery.roadmap.noteOnSale" }];
+  return [
+    {
+      key: "mastery.roadmap.noteBackOnSale",
+      params: { time: formatTimeRemaining(new Date(backAt), nowMs) },
+    },
+  ];
+}
+
 function todoFor(
   item: MasteryRoadmapRecommendation,
   parts: RoadmapPart[],
   ready: boolean,
   rankLocked: boolean,
-  itemDb: Record<string, ItemDbEntry>,
+  { itemDb, nowMs }: CardContext,
 ): RoadmapText {
   switch (item.access) {
     case "owned":
@@ -177,6 +227,8 @@ function todoFor(
       return rankLocked
         ? { key: "mastery.roadmap.todoRankThenMarket", params: { rank: item.masteryReq } }
         : { key: "mastery.roadmap.todoMarket" };
+    case "hunt":
+      return huntTodo(item, nowMs);
     default:
       return acquireTodo(item, itemDb);
   }
@@ -308,11 +360,11 @@ export function describeRoadmapCard(
       item.access === "marketBlueprint" ? parts.filter((part) => part.status !== "missing") : parts;
     notes.push(...partNotes(listed, context.itemDb));
   }
-  notes.push(...rankNotes(item, banked));
+  notes.push(...huntNotes(item, context.nowMs), ...rankNotes(item, banked));
 
   return {
     ownership,
-    todo: todoFor(item, parts, ready, rankLocked, context.itemDb),
+    todo: todoFor(item, parts, ready, rankLocked, context),
     progress,
     notes,
     rankLocked,

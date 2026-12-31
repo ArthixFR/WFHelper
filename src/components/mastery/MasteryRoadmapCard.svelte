@@ -4,22 +4,27 @@
   import { locale, tr, type MessageKey } from "../../lib/i18n.js";
   import { itemLabel } from "../../lib/itemLabel.js";
   import {
+    huntTarget,
     splitEmphasis,
     type RoadmapCard,
     type RoadmapOwnership,
     type RoadmapPart,
     type RoadmapPartStatus,
   } from "../../lib/masteryRoadmapCard.js";
+  import { ROADMAP_SOURCE_COLORS } from "../../lib/masteryRankBar.js";
   import type { MasteryRoadmapRecommendation } from "../../lib/masteryRoadmap.js";
+  import type { RoadmapEntry } from "../../lib/masteryRoadmapFilter.js";
 
   interface Props {
-    item: MasteryRoadmapRecommendation;
+    entry: RoadmapEntry;
     card: RoadmapCard;
     nowMs: number;
     onOpen: (item: MasteryRoadmapRecommendation) => void;
   }
 
-  let { item, card, nowMs, onOpen }: Props = $props();
+  let { entry, card, nowMs, onOpen }: Props = $props();
+
+  const item = $derived(entry.item);
 
   const OWNERSHIP: Record<RoadmapOwnership, { key: MessageKey; border: string; label: string }> = {
     owned: {
@@ -49,6 +54,33 @@
   const ownership = $derived(OWNERSHIP[card.ownership]);
   const todo = $derived(splitEmphasis($tr(card.todo.key, card.todo.params)));
   const progress = $derived(card.progress);
+  const sourceText = $derived.by(() => {
+    if (entry.source === "relics") return formatProbability(item.relicProbability);
+    if (entry.source === "platinum") return `${item.estimatedCost ?? 0}p`;
+    if (entry.source === "easy") return $tr("mastery.roadmap.easy");
+    const target = huntTarget(item);
+    return "vendor" in target ? target.vendor : $tr(target.key);
+  });
+  const sourceDetail = $derived.by(() => {
+    if (entry.source === "relics") {
+      return item.relevantRelicCount === 1
+        ? $tr("mastery.roadmap.relicCountOne", { count: item.relevantRelicCount })
+        : $tr("mastery.roadmap.relicCount", { count: item.relevantRelicCount });
+    }
+    return entry.source === "platinum"
+      ? $tr("mastery.roadmap.xpPerPlat", {
+          xp: Math.round(item.xpPerPlatinum ?? 0).toLocaleString($locale),
+        })
+      : "";
+  });
+  const otherWay = $derived.by(() => {
+    if (!entry.other) return "";
+    return entry.other.access === "relics"
+      ? $tr("mastery.roadmap.orRelics", {
+          chance: formatProbability(entry.other.relicProbability),
+        })
+      : $tr("mastery.roadmap.orPlatinum", { cost: entry.other.estimatedCost ?? 0 });
+  });
   const progressLabel = $derived.by(() => {
     if (!progress) return "";
     if (progress.kind === "level") {
@@ -207,25 +239,20 @@
         amount: item.masteryXpRemaining.toLocaleString($locale),
       })}</strong
     >
-    {#if item.access === "platinum" && item.estimatedCost != null}
-      <span class="text-[0.87rem] font-medium text-info">{item.estimatedCost}p</span>
-      <span class="text-text-muted"
-        >{$tr("mastery.roadmap.xpPerPlat", {
-          xp: Math.round(item.xpPerPlatinum ?? 0).toLocaleString($locale),
-        })}</span
-      >
-    {:else if item.access === "relics"}
-      <span
-        class="text-[0.87rem] font-medium text-success"
-        title={$tr("mastery.roadmap.relicChanceTitle")}
-        >{formatProbability(item.relicProbability)}</span
-      >
-      <span class="text-text-muted"
-        >{item.relevantRelicCount === 1
-          ? $tr("mastery.roadmap.relicCountOne", { count: item.relevantRelicCount })
-          : $tr("mastery.roadmap.relicCount", { count: item.relevantRelicCount })}</span
-      >
-    {:else if item.access === "marketBlueprint"}
+    <span
+      class="inline-flex items-center gap-1.5 whitespace-nowrap text-text-muted"
+      title={entry.source === "relics" ? $tr("mastery.roadmap.relicChanceTitle") : undefined}
+      data-roadmap-source={entry.source}
+      style:--source-color={ROADMAP_SOURCE_COLORS[entry.source]}
+    >
+      <span class="h-2 w-2 rounded-[2px] bg-[var(--source-color)]" aria-hidden="true"></span>
+      <span class="text-[0.87rem] font-medium text-[color:var(--source-color)]">{sourceText}</span>
+      {sourceDetail}
+    </span>
+    {#if otherWay}
+      <span class="text-text-muted" data-roadmap-other-way>{otherWay}</span>
+    {/if}
+    {#if item.access === "marketBlueprint"}
       {#if item.marketCredits != null}
         <span class="text-[0.87rem] font-medium text-text-primary"
           >{$tr("world.creditsAmount", {

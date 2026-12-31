@@ -318,6 +318,49 @@ describe("describeRoadmapCard for items to acquire", () => {
   });
 });
 
+describe("describeRoadmapCard for Lich weapons to hunt", () => {
+  const hunt = (name: string, category: string, nowMs = NOW) => {
+    const card = describeRoadmapCard(
+      item({ name, category, access: "hunt", maxRank: 40, components: [] }),
+      { currentRank: 30, itemDb, nowMs },
+    );
+    return { ...card, todo: say(card.todo), notes: card.notes.map(say) };
+  };
+
+  it("names who has the weapon", () => {
+    expect(hunt("Kuva Nukor", "Secondary").todo).toBe("*Defeat* a Kuva Lich, then level to 40");
+    expect(hunt("Tenet Arca Plasmor", "Primary").todo).toBe(
+      "*Defeat* a Sister of Parvos, then level to 40",
+    );
+    expect(hunt("Tenet Livia", "Melee")).toMatchObject({
+      ownership: "missing",
+      progress: null,
+      todo: "*Buy* it from Ergo Glast, then level to 40",
+      notes: ["On sale right now"],
+    });
+  });
+
+  it("waits for the batch that has the Coda weapon", () => {
+    const start = Date.UTC(2025, 2, 18);
+    const now = start + HOUR;
+    expect(hunt("Coda Hema", "Primary", now)).toMatchObject({
+      todo: "*Buy* it from Eleanor, then level to 40",
+      notes: ["On sale right now"],
+    });
+    expect(hunt("Coda Hirudo", "Melee", now)).toMatchObject({
+      todo: "*Wait* until Eleanor sells it again",
+      notes: ["Back on sale in 3d 23h"],
+    });
+    expect(hunt("Coda Hirudo", "Melee", start + 4 * 24 * HOUR).notes).toEqual([
+      "On sale right now",
+    ]);
+  });
+
+  it("does not rule out a Coda weapon neither batch lists yet", () => {
+    expect(hunt("Coda Newcomer", "Melee").todo).toBe("*Buy* it from Eleanor, then level to 40");
+  });
+});
+
 describe("arrivesAsBlueprint", () => {
   it("follows the recipe data, and the name only without any", () => {
     expect(arrivesAsBlueprint(systems(), itemDb)).toBe(true);

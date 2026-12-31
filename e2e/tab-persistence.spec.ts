@@ -37,6 +37,11 @@ test.describe("Horizontal tab persistence", () => {
     return page.locator("#content .view.active").locator(`[data-tour-tab="${key}"]`);
   }
 
+  // Lich weapons nobody owns keep this one enabled whatever the inventory holds.
+  function huntChip() {
+    return page.locator('[data-roadmap-group="sources"] [data-roadmap-option="hunt"]');
+  }
+
   test("Inventory keeps its filter tab across view switches", async () => {
     await openView(page, "inventory");
     await tab("full_sets").click();
@@ -69,17 +74,19 @@ test.describe("Horizontal tab persistence", () => {
     await expect(tab("mastered")).toHaveAttribute("data-active", "true");
   });
 
-  test("Mastery keeps its Roadmap sub-tab across view switches", async () => {
+  test("Mastery keeps its Roadmap filter across view switches", async () => {
     await openView(page, "mastery");
     await tab("roadmap").click();
-    await tab("relics").click();
+    await huntChip().click();
     await expect(tab("roadmap")).toHaveAttribute("data-active", "true");
-    await expect(tab("relics")).toHaveAttribute("data-active", "true");
+    await expect(huntChip()).toHaveAttribute("aria-pressed", "true");
 
     await openView(page, "settings");
     await openView(page, "mastery");
     await expect(tab("roadmap")).toHaveAttribute("data-active", "true");
-    await expect(tab("relics")).toHaveAttribute("data-active", "true");
+    await expect(huntChip()).toHaveAttribute("aria-pressed", "true");
+    await huntChip().click();
+    await expect(huntChip()).toHaveAttribute("aria-pressed", "false");
   });
 
   test("Rivens keeps its view tab across view switches", async () => {
@@ -149,7 +156,7 @@ test.describe("Horizontal tab persistence", () => {
     await tab("cat:Primary").click();
     await openView(page, "mastery");
     await tab("roadmap").click();
-    await tab("relics").click();
+    await huntChip().click();
     await openView(page, "world");
     await tab("arbis").click();
     await openView(page, "relics");
@@ -168,9 +175,7 @@ test.describe("Horizontal tab persistence", () => {
     await expect(tab("cat:Primary")).toHaveAttribute("data-active", "true");
     await openView(page, "mastery");
     await expect(tab("roadmap")).toHaveAttribute("data-active", "true");
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem("wf_mastery_roadmap_tab")))
-      .toBe("relics");
+    await expect(huntChip()).toHaveAttribute("aria-pressed", "true");
     await openView(page, "world");
     await expect(tab("arbis")).toHaveAttribute("data-active", "true");
     await openView(page, "relics");

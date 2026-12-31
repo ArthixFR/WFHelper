@@ -1,10 +1,17 @@
 import { masteryRankToXp, masteryXpToRank } from "../../config/shared/masteryXp.js";
-import type { MasteryRoadmap, MasteryRoadmapRecommendation } from "./masteryRoadmap.js";
+import type { RoadmapSource } from "./masteryRoadmap.js";
 
-export type RoadmapCategory = "easy" | "relics" | "platinum";
+/** What pays for a stretch of the bar: XP the account holds, or a roadmap source. */
+export type RankSource = "banked" | RoadmapSource;
 
-/** What pays for a stretch of the bar: XP the account holds, or a roadmap category. */
-export type RankSource = "banked" | RoadmapCategory;
+/** One color per source, shared by the MR bar, the filter chips and the cards. */
+export const ROADMAP_SOURCE_COLORS: Record<RankSource, string> = {
+  banked: "var(--text-primary)",
+  easy: "var(--success)",
+  relics: "var(--accent)",
+  platinum: "var(--info)",
+  hunt: "var(--chart-6)",
+};
 
 interface RankSegment {
   source: RankSource;
@@ -52,7 +59,7 @@ const MARK_GAP_PX = 6;
 export function buildRankBar(
   currentRank: number | null | undefined,
   totalXp: number | null | undefined,
-  gains: ReadonlyArray<{ category: RoadmapCategory; xp: number }>,
+  gains: ReadonlyArray<{ source: RoadmapSource; xp: number }>,
 ): RankBar | null {
   if (currentRank == null || totalXp == null || !Number.isFinite(totalXp)) return null;
   const startXp = masteryRankToXp(currentRank);
@@ -76,12 +83,12 @@ export function buildRankBar(
   for (const gain of counted) {
     const untilXp = fromXp + gain.xp;
     segments.push({
-      source: gain.category,
+      source: gain.source,
       xp: gain.xp,
       start: percent(fromXp),
       width: percent(untilXp) - percent(fromXp),
     });
-    reach.push({ source: gain.category, untilXp });
+    reach.push({ source: gain.source, untilXp });
     fromXp = untilXp;
   }
 
@@ -142,23 +149,4 @@ export function placeRankMarks(
     marks.splice(clash - 1, 1);
   }
   return marks;
-}
-
-function sumXp(items: readonly MasteryRoadmapRecommendation[]): number {
-  return items.reduce((sum, item) => sum + item.masteryXpRemaining, 0);
-}
-
-/** XP per category, and how much of the platinum list the relic list also holds:
- *  one item can be in both, and mastering it pays only once. */
-export function roadmapCategoryXp(
-  roadmap: MasteryRoadmap,
-): Record<RoadmapCategory | "relicsAndPlatinum", number> {
-  const keyOf = (item: MasteryRoadmapRecommendation) => item.uniqueName || item.internalName;
-  const fromRelics = new Set(roadmap.relics.map(keyOf));
-  return {
-    easy: sumXp(roadmap.easy),
-    relics: sumXp(roadmap.relics),
-    platinum: sumXp(roadmap.platinum),
-    relicsAndPlatinum: sumXp(roadmap.platinum.filter((item) => fromRelics.has(keyOf(item)))),
-  };
 }

@@ -10,7 +10,6 @@
   } from "../../../config/shared/adversaryValence.js";
   import {
     vendorOffers,
-    type AdversaryOffer,
     type AdversaryVendorsDoc,
   } from "../../../config/shared/adversaryVendors.js";
   import ItemImage from "../ItemImage.svelte";
@@ -24,6 +23,7 @@
     ADVERSARY_SLOTS,
     ADVERSARY_SORTS,
     ADVERSARY_STATES,
+    ADVERSARY_VENDOR_NAMES,
     buildAdversaryWeapons,
     defaultAdversaryDirection,
     elementKey,
@@ -73,10 +73,6 @@
     owned: "common.owned",
     name: "common.name",
     type: "common.type",
-  };
-  const VENDOR_NAMES: Record<AdversaryOffer["vendor"], string> = {
-    tenet: "Ergo Glast",
-    coda: "Eleanor",
   };
   const FACTION_KEYS = ["all", ...ADVERSARY_FACTIONS] as const;
   const SLOT_KEYS = ["all", ...ADVERSARY_SLOTS] as const;
@@ -361,7 +357,7 @@
               class="text-[11px] {offerClass(weapon)}"
               title={offerTitle(weapon, $tr) || undefined}
               data-adversary-offer={weapon.offerUse ?? "none"}
-              >{VENDOR_NAMES[weapon.offer.vendor]}: {valenceText(weapon.offer, $tr)}</span
+              >{ADVERSARY_VENDOR_NAMES[weapon.offer.vendor]}: {valenceText(weapon.offer, $tr)}</span
             >
           {/if}
         </div>

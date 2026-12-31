@@ -135,7 +135,7 @@ const bannerMastery = {
   },
 };
 
-test("the mastery banner projects the checked categories on the rank bar", async () => {
+test("the mastery banner projects what the roadmap shows on the rank bar", async () => {
   test.setTimeout(180_000);
   let harness: ElectronTestHarness | undefined;
   try {
@@ -158,16 +158,16 @@ test("the mastery banner projects the checked categories on the rank bar", async
 
     // The collection shows the account as it stands.
     await expect(banner.locator("[data-mastery-segment]")).toHaveCount(1);
-    await expect(banner.locator("[data-mastery-category]")).toHaveCount(0);
+    await expect(banner.locator("[data-mastery-gain]")).toHaveCount(0);
     await expect(banner).toContainText(/MR 17 in 24[.,\s]?100 XP/);
     await page.screenshot({ path: test.info().outputPath("banner-collection.png") });
 
     await page.locator('[data-tour-tab="roadmap"]').first().click();
-    const boxes = banner.locator("[data-mastery-category] input");
-    await expect(boxes).toHaveCount(3);
-    await expect(boxes.nth(0)).toBeChecked();
-    await expect(boxes.nth(1)).not.toBeChecked();
-    await expect(boxes.nth(2)).not.toBeChecked();
+    const option = (name: string) => page.locator(`[data-roadmap-option="${name}"]`);
+    const gains = banner.locator("[data-mastery-gain]");
+    await expect(gains).toHaveCount(1);
+    await expect(gains).toHaveAttribute("data-mastery-gain", "easy");
+    await expect(banner.locator("[data-mastery-ring]")).toBeVisible();
     await expect(banner.locator('[data-mastery-reached="17"]')).toBeVisible();
     const mark = banner.locator('[data-mastery-mark="17"]');
     await expect(mark).toHaveAttribute("data-mark-source", "easy");
@@ -175,17 +175,22 @@ test("the mastery banner projects the checked categories on the rank bar", async
     expect((await banner.boundingBox())?.height ?? 0).toBeLessThan(170);
     await page.screenshot({ path: test.info().outputPath("banner-roadmap.png") });
 
-    // Unchecking removes the projection without moving the checkbox away.
-    const before = await boxes.nth(0).boundingBox();
-    await boxes.nth(0).uncheck();
+    // An empty selection drops the projection without moving the filters.
+    const search = page.locator('[data-tour="mastery-roadmap"] [data-search-focus]');
+    const before = await option("easy").boundingBox();
+    await search.fill("nothing has this name");
     await expect(mark).toHaveCount(0);
     await expect(banner.locator("[data-mastery-segment]")).toHaveCount(1);
-    expect((await boxes.nth(0).boundingBox())?.y).toBeCloseTo(before?.y ?? -1, 0);
+    await expect(page.locator("[data-roadmap-shown]")).toHaveAttribute("data-roadmap-shown", "0");
+    expect((await option("easy").boundingBox())?.y).toBeCloseTo(before?.y ?? -1, 0);
+    await page.locator("[data-roadmap-reset]").click();
+    await expect(mark).toBeVisible();
 
+    await option("Primary").click();
     await page.reload();
     await openView(page, "mastery");
-    await expect(boxes.nth(0)).not.toBeChecked({ timeout: 30_000 });
-    await boxes.nth(0).check();
+    await expect(option("Primary")).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+    await expect(option("prime")).toBeDisabled();
     await expect(mark).toBeVisible();
 
     await setLayoutViewport(page, 900, 900);

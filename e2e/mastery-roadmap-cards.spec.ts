@@ -132,6 +132,7 @@ const MARKET_PRICES: Record<string, number> = {
   "soma prime receiver": 25,
   "soma prime stock": 20,
   "prisma gorgon": 60,
+  "dual kamas prime blade": 30,
   "ash prime": 60,
   "ash prime blueprint": 20,
   "ash prime chassis": 20,
@@ -196,6 +197,13 @@ test("each roadmap card leads with ownership and the next thing to do", async ()
     await page.locator('[data-tour-tab="roadmap"]').first().click();
 
     const roadmap = page.locator('[data-tour="mastery-roadmap"]');
+    const search = roadmap.locator("[data-search-focus]");
+    const option = (name: string): Locator => roadmap.locator(`[data-roadmap-option="${name}"]`);
+    const only = async (source: string): Promise<void> => {
+      await search.fill("");
+      await roadmap.locator('[data-roadmap-group="sources"] [data-roadmap-option="all"]').click();
+      await option(source).click();
+    };
     const card = (name: string): Locator =>
       roadmap.locator("[data-roadmap-card]").filter({ has: page.getByText(name, { exact: true }) });
     const expectCard = async (
@@ -204,6 +212,8 @@ test("each roadmap card leads with ownership and the next thing to do", async ()
       ownership: string,
       ...texts: Array<string | RegExp>
     ): Promise<void> => {
+      // Only the rows near the viewport mount.
+      await search.fill(name);
       await expect(card(name), name).toHaveAttribute("data-roadmap-card", access, {
         timeout: 30_000,
       });
@@ -220,6 +230,7 @@ test("each roadmap card leads with ownership and the next thing to do", async ()
     const shoot = (name: string) =>
       page.screenshot({ path: test.info().outputPath(`${name}.png`), animations: "disabled" });
 
+    await only("easy");
     await expectCard("Soma", "owned", "owned", "Level from 12 to 30", "Level 12/30");
     await expectCard("Kuva Bramma", "owned", "owned", "Level from 8 to 34", "Ranks 1 to 32");
     await expectCard("Kuva Kohm", "owned", "owned", "Polarize, then level to 40", "5 Formas");
@@ -232,6 +243,7 @@ test("each roadmap card leads with ownership and the next thing to do", async ()
     await expectCard("Boltor", "marketBlueprint", "missing", "Buy the blueprint", /Credits/);
     await expectCard("Velox", "marketBlueprint", "missing", "Reach MR 8", "you are MR 5");
     await expect(card("Velox").locator("[data-roadmap-mr-locked]")).toHaveCount(1);
+    await search.fill("Nova Prime");
     expect(await partStates("Nova Prime")).toEqual([
       "owned",
       "owned",
@@ -239,36 +251,78 @@ test("each roadmap card leads with ownership and the next thing to do", async ()
       "blueprint",
       "blueprint",
     ]);
+    await search.fill("");
     await shoot("easy");
 
-    await roadmap.locator('[data-tour-tab="relics"]').click();
+    await only("relics");
     // Warframe parts drop as blueprints, weapon parts ready to use.
     await expectCard("Mesa Prime", "relics", "missing", "Get 2 blueprints", "then craft them");
     await expectCard("Mesa Prime", "relics", "missing", "Needed as blueprint: Neuroptics, Systems");
-    await expectCard("Dual Kamas Prime", "relics", "missing", "Get 1 part", "Needed: Blade 1/2");
+    await search.fill("");
     await shoot("relics");
 
-    await roadmap.locator('[data-tour-tab="platinum"]').click();
+    // Mesa Prime is likely enough to wait for, Dual Kamas Prime is not.
+    await only("platinum");
+    await expectCard("Dual Kamas Prime", "platinum", "missing", "Buy 1 part from players", "30p");
+    await expect(card("Dual Kamas Prime").locator("[data-roadmap-other-way]")).toContainText(
+      /or 11\.\d+% from relics/,
+    );
+    const chance = roadmap.locator("[data-roadmap-priority] select");
+    await chance.selectOption({ label: "from 10% chance" });
+    await expect(card("Dual Kamas Prime")).toHaveCount(0);
+    await only("relics");
+    await expectCard("Dual Kamas Prime", "relics", "missing", "Get 1 part", "Needed: Blade 1/2");
+    await expect(card("Dual Kamas Prime").locator("[data-roadmap-other-way]")).toHaveText("or 30p");
+    await roadmap.locator("[data-roadmap-priority] input").uncheck();
+    await expect(chance).toBeDisabled();
+    await only("platinum");
+    await expectCard("Dual Kamas Prime", "platinum", "missing", "Buy 1 part from players");
     await expectCard("Soma Prime", "platinum", "missing", "Buy 2 parts from players", "45p");
     await expectCard("Prisma Gorgon", "platinum", "missing", "Buy the item from a player", "60p");
     await expectCard("Ash Prime", "platinum", "missing", "Buy the full set", "Ranks 1 to 18");
+    await search.fill("");
     await shoot("platinum");
+
+    // Owned Lich weapons level up under Easy; the ones to get say who has them.
+    await only("hunt");
+    await expectCard("Kuva Nukor", "hunt", "missing", "Defeat a Kuva Lich, then level to 40");
+    await expectCard("Tenet Arca Plasmor", "hunt", "missing", "Defeat a Sister of Parvos");
+    await expectCard(
+      "Tenet Livia",
+      "hunt",
+      "missing",
+      "Buy it from Ergo Glast",
+      "On sale right now",
+    );
+    await expectCard("Coda Hema", "hunt", "missing", /Eleanor/, /[Oo]n sale/);
+    await roadmap.locator('[data-roadmap-group="sources"] [data-roadmap-option="all"]').click();
+    await option("lich").click();
+    await expectCard("Kuva Kohm", "owned", "owned", "Polarize, then level to 40");
+    await expectCard("Kuva Nukor", "hunt", "missing", "Defeat a Kuva Lich");
+    await search.fill("");
+    await shoot("lich");
+    await option("lich").click();
     expect(await roadmap.innerText()).not.toMatch(/mastery\.roadmap\.|\*|\{\w+\}/);
 
     await page.evaluate(() => localStorage.setItem("app-language", "fr"));
     await page.reload();
     await openView(page, "mastery");
+    await only("platinum");
+    await search.fill("Soma Prime");
     await expect(card("Soma Prime")).toBeVisible({
       timeout: 60_000,
     });
     await shoot("platinum-fr");
-    await roadmap.locator('[data-tour-tab="relics"]').click();
+    await only("relics");
     await expectCard("Mesa Prime", "relics", "missing", "Obtenir 2 schémas dans vos reliques");
+    await search.fill("");
     await shoot("relics-fr");
-    await roadmap.locator('[data-tour-tab="easy"]').click();
+    await only("easy");
+    await search.fill("Mote Prism");
     await expect(roadmap.locator('[data-roadmap-card="gild"]')).toContainText(
       "Polir, puis monter au niveau 30",
     );
+    await search.fill("");
     await shoot("easy-fr");
 
     await setLayoutViewport(page, 900, 1100);
@@ -326,11 +380,14 @@ test("the platinum list fills when the prices land after the view opened", async
     await expect(roadmap.locator('[data-roadmap-card="owned"]').first()).toBeVisible({
       timeout: 60_000,
     });
-    await roadmap.locator('[data-tour-tab="platinum"]').click();
-    const platinum = roadmap.locator('[data-roadmap-card="platinum"]');
-    await expect(platinum).toHaveCount(0);
+    // Nothing but the held-back prices can put this one on sale.
+    await roadmap.locator("[data-search-focus]").fill("Soma Prime");
+    const chip = roadmap.locator('[data-roadmap-option="platinum"]');
+    await expect(chip).toBeDisabled();
 
     await evaluateInMain(app, ({ ipcMain }) => ipcMain.emit("test:release-prices"), undefined);
+    await chip.click();
+    const platinum = roadmap.locator('[data-roadmap-card="platinum"]');
     await expect(platinum.filter({ hasText: "Soma Prime" })).toBeVisible({ timeout: 30_000 });
   } finally {
     await closeElectronTestHarness(harness);

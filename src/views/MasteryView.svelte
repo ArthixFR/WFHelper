@@ -52,6 +52,7 @@
     masteryBuildReadiness,
     masteryPartCounts,
   } from "../lib/masteryRoadmap.js";
+  import { buildRoadmapView } from "../lib/masteryRoadmapFilter.js";
   import {
     buildMasteryPlan,
     type MasteryPlan,
@@ -65,6 +66,11 @@
     toggleMasteryPin,
     unpinMasteryItems,
   } from "../stores/masteryPins.js";
+  import {
+    roadmapFilter,
+    roadmapMinRelicChance,
+    roadmapRelicsFirst,
+  } from "../stores/masteryRoadmapFilter.js";
   import { addToast } from "../stores/toasts.js";
   import { setRootOf } from "../lib/inventory/fullSets.js";
   import { activeItem, activeComponent } from "../stores/modals.js";
@@ -99,7 +105,7 @@
   import AdversaryTracker from "../components/adversary/AdversaryTracker.svelte";
   import { parseArchonShards, summarizeArchonShards } from "../lib/inventory/archonShards.js";
   import { fallbackNameFromUniqueName } from "../../config/shared/displayName.js";
-  import type { MasteryCategoryStats, ProgressPair } from "../types/inventory.js";
+  import type { ProgressPair } from "../types/inventory.js";
   import type { FoundryState } from "../types/filters.js";
 
   let withoutInventory = false;
@@ -206,7 +212,7 @@
     writeStorage(VIEW_TAB_KEY, viewTab);
   }
 
-  function orderedCategories(byCategory: Record<string, MasteryCategoryStats>): string[] {
+  function orderedCategories(byCategory: Record<string, unknown>): string[] {
     const keys = Object.keys(byCategory);
     const ordered = CAT_ORDER.filter((c) => keys.includes(c));
     const extras = keys.filter((c) => !CAT_ORDER.includes(c)).sort((a, b) => a.localeCompare(b));
@@ -480,6 +486,16 @@
   $: gridStart = $collectionGrid.start;
   $: gridItems = filtered.slice(gridStart, $collectionGrid.end);
   $: masteryRoadmap = buildMasteryRoadmap(hydratedMasteryItems, $relicDb, $relicOwnedCounts);
+  let roadmapSearch = "";
+  $: roadmapView =
+    viewTab === "roadmap"
+      ? buildRoadmapView(masteryRoadmap, {
+          filter: $roadmapFilter,
+          search: roadmapSearch,
+          relicsFirst: $roadmapRelicsFirst,
+          minRelicChance: $roadmapMinRelicChance / 100,
+        })
+      : null;
 
   function buildPlannerPins(
     pinList: string[],
@@ -658,7 +674,7 @@
         <div class="grid gap-3 mb-3.5">
           <MasteryBanner
             {stats}
-            roadmap={viewTab === "roadmap" ? masteryRoadmap : null}
+            roadmap={roadmapView}
             foundryNote={viewTab === "roadmap" ? null : foundryNote}
           />
 
@@ -778,9 +794,11 @@
           {/if}
         </div>
       {:else if sectionId === "mastery.content"}
-        {#if viewTab === "roadmap"}
+        {#if roadmapView}
           <MasteryRoadmap
-            roadmap={masteryRoadmap}
+            view={roadmapView}
+            categories={orderedCategories(roadmapView.counts.categories)}
+            bind:search={roadmapSearch}
             currentRank={stats.profileMastery?.rank ?? null}
             onOpen={(item) => activeItem.set(item)}
           />

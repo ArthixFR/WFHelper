@@ -3,24 +3,20 @@ import { describe, expect, it } from "vitest";
 import {
   buildRankBar,
   placeRankMarks,
-  roadmapCategoryXp,
   type CrossedRank,
   type RankSource,
 } from "../../../src/lib/masteryRankBar.js";
-import type { MasteryRoadmapRecommendation } from "../../../src/lib/masteryRoadmap.js";
 
-const WIDTHS: Record<RankSource, number> = { banked: 150, easy: 100, relics: 110, platinum: 120 };
+const WIDTHS: Record<RankSource, number> = {
+  banked: 150,
+  easy: 100,
+  relics: 110,
+  platinum: 120,
+  hunt: 130,
+};
 
 function crossedAt(position: number, source: RankSource, rank: number): CrossedRank {
   return { rank, source, position, thresholdXp: rank * rank * 2_500 };
-}
-
-function item(uniqueName: string, masteryXpRemaining: number): MasteryRoadmapRecommendation {
-  return {
-    uniqueName,
-    internalName: uniqueName,
-    masteryXpRemaining,
-  } as MasteryRoadmapRecommendation;
 }
 
 describe("buildRankBar", () => {
@@ -32,11 +28,11 @@ describe("buildRankBar", () => {
     expect(bar?.segments[0].width).toBeCloseTo((58_400 / 82_500) * 100);
   });
 
-  it("credits each crossed rank to the category that reaches it", () => {
+  it("credits each crossed rank to the source that reaches it", () => {
     const bar = buildRankBar(16, 698_400, [
-      { category: "easy", xp: 51_000 },
-      { category: "relics", xp: 72_000 },
-      { category: "platinum", xp: 264_000 },
+      { source: "easy", xp: 51_000 },
+      { source: "relics", xp: 72_000 },
+      { source: "platinum", xp: 264_000 },
     ]);
     expect(bar).toMatchObject({ reachedRank: 20, gainedXp: 387_000, xpToNext: 17_100 });
     expect(bar?.crossed.map(({ rank, source }) => [rank, source])).toEqual([
@@ -56,14 +52,14 @@ describe("buildRankBar", () => {
 
   // Issue 23: an MR 28 account with 40,600 easy XP was told it could reach MR 28.
   it("crosses nothing when the gain stays inside the rank", () => {
-    const bar = buildRankBar(28, 2_000_000, [{ category: "easy", xp: 40_600 }]);
+    const bar = buildRankBar(28, 2_000_000, [{ source: "easy", xp: 40_600 }]);
     expect(bar?.reachedRank).toBe(28);
     expect(bar?.crossed).toEqual([]);
   });
 
   // Discord (Silber): MR 6 with 184,968 XP and an empty Foundry showed nothing.
   it("marks ranks the banked XP already covers as banked", () => {
-    const bar = buildRankBar(6, 184_968, [{ category: "easy", xp: 20_000 }]);
+    const bar = buildRankBar(6, 184_968, [{ source: "easy", xp: 20_000 }]);
     expect(bar).toMatchObject({ bankedRank: 8, reachedRank: 9 });
     expect(bar?.crossed.map(({ rank, source }) => [rank, source])).toEqual([
       [7, "banked"],
@@ -74,18 +70,18 @@ describe("buildRankBar", () => {
 
   it("counts a rank reached exactly on its threshold", () => {
     expect(buildRankBar(16, 722_500, [])?.crossed).toMatchObject([{ rank: 17, source: "banked" }]);
-    expect(buildRankBar(16, 700_000, [{ category: "easy", xp: 22_500 }])?.crossed).toMatchObject([
+    expect(buildRankBar(16, 700_000, [{ source: "easy", xp: 22_500 }])?.crossed).toMatchObject([
       { rank: 17, source: "easy" },
     ]);
   });
 
   it("follows the flat legendary steps", () => {
-    const bar = buildRankBar(31, 2_400_000, [{ category: "easy", xp: 150_000 }]);
+    const bar = buildRankBar(31, 2_400_000, [{ source: "easy", xp: 150_000 }]);
     expect(bar).toMatchObject({ reachedRank: 32, xpToNext: 142_500 });
   });
 
   it("skips empty gains", () => {
-    expect(buildRankBar(16, 698_400, [{ category: "relics", xp: 0 }])?.segments).toHaveLength(1);
+    expect(buildRankBar(16, 698_400, [{ source: "relics", xp: 0 }])?.segments).toHaveLength(1);
   });
 
   it("has nothing to place without a rank or with a total below it", () => {
@@ -148,17 +144,5 @@ describe("placeRankMarks", () => {
   it("waits for the measured widths", () => {
     expect(placeRankMarks([crossedAt(50, "easy", 17)], 0, WIDTHS)).toEqual([]);
     expect(placeRankMarks([crossedAt(50, "easy", 17)], 1_000, {})).toEqual([]);
-  });
-});
-
-describe("roadmapCategoryXp", () => {
-  it("reports the XP an item brings to both relics and platinum", () => {
-    expect(
-      roadmapCategoryXp({
-        easy: [item("/A", 3_000)],
-        relics: [item("/B", 6_000), item("/C", 3_000)],
-        platinum: [item("/B", 6_000), item("/D", 1_500)],
-      }),
-    ).toEqual({ easy: 3_000, relics: 9_000, platinum: 7_500, relicsAndPlatinum: 6_000 });
   });
 });

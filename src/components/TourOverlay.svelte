@@ -11,6 +11,7 @@
     SETTINGS_CATEGORIES,
     SETTINGS_CATEGORY_STORAGE_KEY,
   } from "../stores/preferences.js";
+  import { roadmapFilter } from "../stores/masteryRoadmapFilter.js";
   import { endTour } from "../stores/tour.js";
   import { tr } from "../lib/i18n.js";
   import type { ViewName } from "../types/views.js";
@@ -18,7 +19,6 @@
   const TOUR_TAB_STORAGE_KEYS = [
     "wf_inventory_tab",
     "wf_mastery_view_tab",
-    "wf_mastery_roadmap_tab",
     "wf_relics_tab",
     "wf_market_tab",
     "wf_rivens_tab",
@@ -160,6 +160,8 @@
   let missingSince = 0;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let savedTabPreferences: Array<readonly [string, string | null]> = [];
+  // The roadmap step is live, so whatever is picked there is put back afterwards.
+  const savedRoadmapFilter = $roadmapFilter;
   let preferencesRestored = false;
 
   $: tourSteps = steps.filter((candidate) => !$hiddenTabs.has(candidate.view));
@@ -219,6 +221,8 @@
       else localStorage.setItem(key, value);
     }
 
+    roadmapFilter.set(savedRoadmapFilter);
+
     const marketTab =
       saved.wf_market_tab === "buy" ||
       saved.wf_market_tab === "rivens" ||
@@ -243,16 +247,10 @@
         : "all_parts";
       selectTourTab('[data-tour="inventory-tabs"]', inventoryTab);
     } else if ($currentView === "mastery") {
-      const roadmapMode =
-        saved.wf_mastery_roadmap_tab === "relics" || saved.wf_mastery_roadmap_tab === "platinum"
-          ? saved.wf_mastery_roadmap_tab
-          : "easy";
       selectTourTab(
         '[data-tour="mastery-view-tabs"]',
         saved.wf_mastery_view_tab === "roadmap" ? "roadmap" : "collection",
       );
-      await tick();
-      selectTourTab('[data-tour="mastery-roadmap"]', roadmapMode);
     } else if ($currentView === "rivens") {
       const rivenTab =
         saved.wf_rivens_tab === "finder"

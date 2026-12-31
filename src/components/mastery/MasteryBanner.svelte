@@ -2,15 +2,13 @@
   import ThemedPanel from "../ThemedPanel.svelte";
   import { itemLabel } from "../../lib/itemLabel.js";
   import { locale, tr } from "../../lib/i18n.js";
-  import { persistedBoolean } from "../../lib/persistence.js";
   import {
     buildRankBar,
     placeRankMarks,
-    roadmapCategoryXp,
+    ROADMAP_SOURCE_COLORS,
     type RankSource,
-    type RoadmapCategory,
   } from "../../lib/masteryRankBar.js";
-  import type { MasteryRoadmap } from "../../lib/masteryRoadmap.js";
+  import { ROADMAP_SOURCE_LABELS, type RoadmapView } from "../../lib/masteryRoadmapFilter.js";
   import type { MasteryData } from "../../types/inventory.js";
 
   let {
@@ -19,21 +17,10 @@
     foundryNote = null,
   }: {
     stats: MasteryData["stats"];
-    /** Only the roadmap tab passes it: it adds the categories and their projection. */
-    roadmap?: MasteryRoadmap | null;
+    /** Only the roadmap tab passes it: the bar projects the items it shows. */
+    roadmap?: RoadmapView | null;
     foundryNote?: string | null;
   } = $props();
-
-  const easyOnBar = persistedBoolean("mastery-bar-easy", true);
-  const relicsOnBar = persistedBoolean("mastery-bar-relics", false);
-  const platinumOnBar = persistedBoolean("mastery-bar-platinum", false);
-
-  const SOURCE_COLORS: Record<RankSource, string> = {
-    banked: "var(--text-primary)",
-    easy: "var(--success)",
-    relics: "var(--accent)",
-    platinum: "var(--info)",
-  };
 
   const format = $derived((value: number) => value.toLocaleString($locale));
 
@@ -55,66 +42,9 @@
   ]);
   const masteredPercent = $derived(stats.total > 0 ? (stats.mastered / stats.total) * 100 : 0);
 
-  const categories = $derived.by(() => {
-    if (!roadmap) return [];
-    const xp = roadmapCategoryXp(roadmap);
-    const shared = $relicsOnBar ? xp.relicsAndPlatinum : 0;
-    const rows: Array<{
-      key: RoadmapCategory;
-      label: string;
-      xp: number;
-      count: number;
-      onBar: boolean;
-      title: string;
-      toggle: () => void;
-    }> = [
-      {
-        key: "easy",
-        label: $tr("mastery.roadmap.easy"),
-        xp: xp.easy,
-        count: roadmap.easy.length,
-        onBar: $easyOnBar,
-        title: $tr("mastery.roadmap.easyDesc", { count: roadmap.easy.length }),
-        toggle: () => easyOnBar.update((value) => !value),
-      },
-      {
-        key: "relics",
-        label: $tr("common.relics"),
-        xp: xp.relics,
-        count: roadmap.relics.length,
-        onBar: $relicsOnBar,
-        title: $tr("mastery.roadmap.relicsDesc", { count: roadmap.relics.length }),
-        toggle: () => relicsOnBar.update((value) => !value),
-      },
-      {
-        key: "platinum",
-        label: $tr("common.platinum"),
-        xp: xp.platinum - shared,
-        count: roadmap.platinum.length,
-        onBar: $platinumOnBar,
-        title:
-          shared > 0
-            ? $tr("mastery.bar.overlapTitle", {
-                total: format(xp.platinum),
-                shared: format(shared),
-              })
-            : $tr("mastery.roadmap.buyableDesc", { count: roadmap.platinum.length }),
-        toggle: () => platinumOnBar.update((value) => !value),
-      },
-    ];
-    return rows;
-  });
-
+  const gains = $derived(roadmap?.gains ?? []);
   const profile = $derived(stats.profileMastery ?? null);
-  const bar = $derived(
-    buildRankBar(
-      profile?.rank,
-      profile?.totalXp,
-      categories
-        .filter((category) => category.onBar)
-        .map((category) => ({ category: category.key, xp: category.xp })),
-    ),
-  );
+  const bar = $derived(buildRankBar(profile?.rank, profile?.totalXp, gains));
   const lastSource = $derived(bar?.crossed[bar.crossed.length - 1]?.source ?? "banked");
   const nextRankText = $derived(
     bar
@@ -127,7 +57,9 @@
       ? $tr("mastery.percentToNext", { pct: profile.percentToNext })
       : $tr("mastery.progressUnavailable"),
   );
-  const bestValue = $derived(roadmap?.platinum[0] ?? null);
+  const bestValue = $derived(
+    roadmap?.entries.find((entry) => entry.source === "platinum")?.item ?? null,
+  );
 
   let barWidth = $state(0);
   // Measured on hidden copies: fonts and text size are user settings.
@@ -136,9 +68,7 @@
   const marks = $derived(bar ? placeRankMarks(bar.crossed, barWidth, markWidths) : []);
 
   function sourceLabel(source: RankSource): string {
-    if (source !== "banked") {
-      return categories.find((category) => category.key === source)?.label ?? "";
-    }
+    if (source !== "banked") return $tr(ROADMAP_SOURCE_LABELS[source]);
     const pending = bar ? bar.bankedRank - bar.currentRank : 0;
     return pending > 1
       ? $tr("mastery.bar.testsPending", { count: pending })
@@ -177,18 +107,6 @@
   <span class="text-xs font-medium text-text-secondary">{sourceLabel(source)}</span>
 {/snippet}
 
-{#snippet categoryBody(category: (typeof categories)[number])}
-  <span class="text-sm font-medium text-text-primary">{category.label}</span>
-  <strong class="font-display text-base font-bold text-[color:var(--category-color)]"
-    >{$tr("mastery.roadmap.xpAmount", { amount: format(category.xp) })}</strong
-  >
-  <span class="text-xs text-text-secondary"
-    >{category.count === 1
-      ? $tr("mastery.bar.itemCountOne", { count: category.count })
-      : $tr("mastery.bar.itemCount", { count: category.count })}</span
-  >
-{/snippet}
-
 <ThemedPanel className="px-4 py-3">
   <div data-mastery-summary>
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5">
@@ -209,7 +127,9 @@
                 stroke-linejoin="round"
                 aria-hidden="true"><path d="M1 6h15M11 1l5 5-5 5" /></svg
               >
-              <span style:color={SOURCE_COLORS[lastSource]} data-mastery-reached={bar.reachedRank}
+              <span
+                style:color={ROADMAP_SOURCE_COLORS[lastSource]}
+                data-mastery-reached={bar.reachedRank}
                 >{$tr("rivens.mr", { level: bar.reachedRank })}</span
               >
             {/if}
@@ -298,7 +218,7 @@
               <div
                 class="absolute bottom-[0.45rem] -translate-x-1/2"
                 style:left="{mark.center}px"
-                style:--mark-color={SOURCE_COLORS[mark.source]}
+                style:--mark-color={ROADMAP_SOURCE_COLORS[mark.source]}
                 title={markTitle(mark.source, mark.rank, mark.thresholdXp)}
                 data-mastery-mark={mark.rank}
                 data-mark-source={mark.source}
@@ -331,7 +251,7 @@
                   : ''}"
                 style:left="{segment.start}%"
                 style:width="{segment.width}%"
-                style:background-color={SOURCE_COLORS[segment.source]}
+                style:background-color={ROADMAP_SOURCE_COLORS[segment.source]}
                 title={segmentTitle(segment.source, segment.xp)}
                 data-mastery-segment={segment.source}
               ></div>
@@ -352,34 +272,29 @@
     {/if}
 
     {#if roadmap}
-      <div class="mt-3 flex flex-wrap items-center gap-2">
-        <div
-          class="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label={$tr("mastery.bar.categories")}
-        >
-          {#each categories as category (category.key)}
-            {#if bar}
-              <label
-                class="category-chip cursor-pointer hover:bg-bg-hover"
-                class:on-bar={category.onBar}
-                style:--category-color={SOURCE_COLORS[category.key]}
-                title={category.title}
-                data-mastery-category={category.key}
-              >
-                <input type="checkbox" checked={category.onBar} onchange={category.toggle} />
-                {@render categoryBody(category)}
-              </label>
-            {:else}
-              <span
-                class="category-chip"
-                style:--category-color={SOURCE_COLORS[category.key]}
-                title={category.title}
-                data-mastery-category={category.key}>{@render categoryBody(category)}</span
-              >
-            {/if}
-          {/each}
-        </div>
+      <!-- Keeps its height when nothing is left, or the filters below would jump. -->
+      <div
+        class="mt-2.5 flex min-h-[1.35rem] flex-wrap items-center gap-x-5 gap-y-1 text-sm text-text-secondary"
+      >
+        {#each gains as gain (gain.source)}
+          <span
+            class="inline-flex items-center gap-1.5 whitespace-nowrap"
+            title={gain.count === 1
+              ? $tr("mastery.bar.itemCountOne", { count: gain.count })
+              : $tr("mastery.bar.itemCount", { count: gain.count })}
+            data-mastery-gain={gain.source}
+          >
+            <span
+              class="h-2.5 w-2.5 rounded-[2px]"
+              style:background-color={ROADMAP_SOURCE_COLORS[gain.source]}
+              aria-hidden="true"
+            ></span>
+            {$tr(ROADMAP_SOURCE_LABELS[gain.source])}
+            <strong class="font-semibold text-text-primary"
+              >{$tr("mastery.roadmap.xpAmount", { amount: format(gain.xp) })}</strong
+            >
+          </span>
+        {/each}
         <!-- Gated on a real price: "at 0p" would read as a genuine quote. -->
         {#if bestValue && bestValue.estimatedCost != null}
           <span class="ml-auto text-sm text-text-secondary" data-mastery-best-value>
@@ -431,24 +346,5 @@
       opacity: 0;
       transform: translateY(6px) scale(0.94);
     }
-  }
-
-  .category-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2.1rem;
-    border: 1px solid var(--ui-control-border);
-    border-radius: var(--radius-md);
-    background: var(--ui-control-bg);
-    padding: 0 0.7rem;
-    white-space: nowrap;
-  }
-  .category-chip.on-bar {
-    border-color: color-mix(in oklab, var(--category-color) 60%, transparent);
-  }
-  .category-chip input:checked {
-    border-color: var(--category-color);
-    background: var(--category-color);
   }
 </style>

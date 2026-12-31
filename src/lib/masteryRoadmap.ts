@@ -1,3 +1,4 @@
+import { adversaryFaction } from "../../config/shared/adversaryValence.js";
 import { componentUniqueNameAliases } from "../../config/shared/componentNames.js";
 import { getLookupByName } from "./inventoryMarket.js";
 import { isReservablePart } from "./inventory/partConsumers.js";
@@ -6,6 +7,10 @@ import type { ComponentInfo, ItemDbEntry, ParsedItem } from "../types/inventory.
 import type { FoundryState } from "../types/filters.js";
 import type { WfmItemsLookup } from "../types/ipc.js";
 import type { OwnedCounts, RelicDatabase, RelicQuality, RelicReward } from "../types/relics.js";
+
+/** Where an item can come from, in the order the roadmap lists and counts them. */
+export const ROADMAP_SOURCES = ["easy", "relics", "platinum", "hunt"] as const;
+export type RoadmapSource = (typeof ROADMAP_SOURCES)[number];
 
 type MasteryRoadmapAccess =
   | "owned"
@@ -43,7 +48,7 @@ export interface MasteryRoadmapSourceItem extends ParsedItem {
 }
 
 export interface MasteryRoadmapRecommendation extends MasteryRoadmapSourceItem {
-  access: MasteryRoadmapAccess | "relics" | "platinum";
+  access: MasteryRoadmapAccess | "relics" | "platinum" | "hunt";
   xpPerPlatinum: number | null;
   relicProbability: number | null;
   relevantRelicCount: number;
@@ -128,11 +133,7 @@ export function estimateMasteryPurchaseCost(
   return Math.min(rootPrice, componentTotal);
 }
 
-export interface MasteryRoadmap {
-  easy: MasteryRoadmapRecommendation[];
-  relics: MasteryRoadmapRecommendation[];
-  platinum: MasteryRoadmapRecommendation[];
-}
+export type MasteryRoadmap = Record<RoadmapSource, MasteryRoadmapRecommendation[]>;
 
 const ACCESS_PRIORITY: Record<MasteryRoadmapAccess, number> = {
   owned: 0,
@@ -355,6 +356,7 @@ export function buildMasteryRoadmap(
   const easy: MasteryRoadmapRecommendation[] = [];
   const relics: MasteryRoadmapRecommendation[] = [];
   const platinum: MasteryRoadmapRecommendation[] = [];
+  const hunt: MasteryRoadmapRecommendation[] = [];
   const ownedRelicPools = buildOwnedRelicPools(relicDb, ownedCounts);
 
   for (const item of items) {
@@ -365,6 +367,18 @@ export function buildMasteryRoadmap(
       easy.push({
         ...item,
         access,
+        xpPerPlatinum: null,
+        relicProbability: null,
+        relevantRelicCount: 0,
+      });
+      continue;
+    }
+
+    // No recipe, relic or listed price leads to these: a lich drops them or a vendor sells them.
+    if (adversaryFaction(item.name)) {
+      hunt.push({
+        ...item,
+        access: "hunt",
         xpPerPlatinum: null,
         relicProbability: null,
         relevantRelicCount: 0,
@@ -419,5 +433,7 @@ export function buildMasteryRoadmap(
       a.name.localeCompare(b.name),
   );
 
-  return { easy, relics, platinum };
+  hunt.sort((a, b) => b.masteryXpRemaining - a.masteryXpRemaining || a.name.localeCompare(b.name));
+
+  return { easy, relics, platinum, hunt };
 }

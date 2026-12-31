@@ -322,10 +322,11 @@ test.describe("Shared view layout", () => {
 
     await openView(page, "mastery");
     await page.locator('[data-tour="mastery-view-tabs"] [data-tour-tab="roadmap"]').click();
-    const roadmapTabs = page.locator('[data-tour="mastery-roadmap"]');
-    await expect(roadmapTabs.locator('[data-tour-tab="easy"]')).toBeVisible();
-    await expect(roadmapTabs.locator('[data-tour-tab="relics"]')).toBeVisible();
-    await expect(roadmapTabs.locator('[data-tour-tab="platinum"]')).toBeVisible();
+    const roadmap = page.locator('[data-tour="mastery-roadmap"]');
+    for (const option of ["easy", "relics", "platinum", "hunt", "prime", "lich", "other"]) {
+      await expect(roadmap.locator(`[data-roadmap-option="${option}"]`)).toBeVisible();
+    }
+    await expect(roadmap.locator("[data-roadmap-priority]")).toBeVisible();
 
     await openView(page, "relics");
     await expect(await relicOwnershipSelect(page)).toBeVisible();

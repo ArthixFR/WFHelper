@@ -18,6 +18,12 @@ import type { ItemDbEntry, ParsedItem, RawInventoryData } from "../types/invento
 import type { MessageKey } from "./i18n.js";
 import { compareItemLabels, itemLabel } from "./itemLabel.js";
 
+/** Vendor names read the same in every game language. */
+export const ADVERSARY_VENDOR_NAMES: Record<AdversaryOffer["vendor"], string> = {
+  tenet: "Ergo Glast",
+  coda: "Eleanor",
+};
+
 export const ADVERSARY_MAX_RANK = 40;
 /** Forma that unlock rank 40: two ranks each past 30. */
 export const ADVERSARY_MAX_FORMA = 5;

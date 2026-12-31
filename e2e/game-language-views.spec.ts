@@ -75,6 +75,7 @@ test("every inventory panel reads its names in the game language", async () => {
     // The roadmap builds its own rows off the mastery payload, so it needs its
     // own check.
     await page.locator('[data-tour="mastery-view-tabs"] [data-tour-tab="roadmap"]').click();
+    await page.locator('[data-tour="mastery-roadmap"] [data-search-focus]').fill("아크리드");
     await expect(page.getByText("아크리드", { exact: false }).first()).toBeVisible({
       timeout: 30_000,
     });

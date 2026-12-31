@@ -278,6 +278,19 @@ describe("buildMasteryRoadmap", () => {
     expect(roadmap.platinum).toEqual([]);
   });
 
+  it("hunts a missing Lich weapon and levels one that is owned", () => {
+    const roadmap = buildMasteryRoadmap([
+      item({ name: "Kuva Nukor", masteryXpRemaining: 4_000 }),
+      item({ name: "Dual Coda Torxica", masteryXpRemaining: 4_000 }),
+      item({ name: "Tenet Envoy", status: "progress", owned: true }),
+      item({ name: "Kuva Bramma", status: "mastered" }),
+      item({ name: "Nukor" }),
+    ]);
+
+    expect(roadmap.hunt.map((entry) => entry.name)).toEqual(["Dual Coda Torxica", "Kuva Nukor"]);
+    expect(roadmap.easy.map((entry) => entry.name)).toEqual(["Tenet Envoy"]);
+  });
+
   it("carries the dojo research tag into every tab", () => {
     const { db, owned } = relicInventory([reward("Kompressa Part", "/Part", 100)], 1);
     const roadmap = buildMasteryRoadmap(

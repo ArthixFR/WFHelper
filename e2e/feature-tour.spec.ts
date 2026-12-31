@@ -7,6 +7,7 @@ import {
   type ElectronTestHarness,
 } from "./electronTestHarness";
 
+const ROADMAP_FILTER = JSON.stringify({ sources: ["platinum"], families: [], categories: [] });
 const ACCELTRA = "/Lotus/Weapons/Tenno/LongGuns/PrimeAcceltra/PrimeAcceltraWeapon";
 
 test.describe("Feature tour", () => {
@@ -22,7 +23,7 @@ test.describe("Feature tour", () => {
         wf_tab_visible_foundry: "0",
         wf_inventory_tab: "resources",
         wf_mastery_view_tab: "roadmap",
-        wf_mastery_roadmap_tab: "platinum",
+        wf_mastery_roadmap_filter: ROADMAP_FILTER,
         wf_relics_tab: "Axi",
         wf_market_tab: "buy",
         wf_rivens_tab: "finder",
@@ -53,6 +54,9 @@ test.describe("Feature tour", () => {
     await page.locator('#sidebar [data-view="settings"]').click();
     await page.locator("[data-tour-restart]").click();
 
+    const roadmapPlatinum = page.locator(
+      '[data-roadmap-group="sources"] [data-roadmap-option="platinum"]',
+    );
     const card = page.locator("[data-tour-card]");
     const next = card.locator("[data-tour-next]");
 
@@ -90,10 +94,9 @@ test.describe("Feature tour", () => {
     await expect(
       page.locator('[data-tour="mastery-view-tabs"] [data-tour-tab="roadmap"]'),
     ).toHaveAttribute("data-active", "true");
-    await expect(
-      page.locator('[data-tour="mastery-roadmap"] [data-tour-tab="platinum"]'),
-    ).toHaveAttribute("data-active", "true");
-    await page.locator('[data-tour="mastery-roadmap"] [data-tour-tab="relics"]').click();
+    await expect(roadmapPlatinum).toHaveAttribute("aria-pressed", "true");
+    await page.locator('[data-roadmap-group="sources"] [data-roadmap-option="all"]').click();
+    await expect(roadmapPlatinum).toHaveAttribute("aria-pressed", "false");
 
     const remainingSteps = [
       "Stats tracks resources",
@@ -134,7 +137,7 @@ test.describe("Feature tour", () => {
         page.evaluate(() => ({
           inventory: localStorage.getItem("wf_inventory_tab"),
           mastery: localStorage.getItem("wf_mastery_view_tab"),
-          roadmap: localStorage.getItem("wf_mastery_roadmap_tab"),
+          roadmap: localStorage.getItem("wf_mastery_roadmap_filter"),
           relics: localStorage.getItem("wf_relics_tab"),
           market: localStorage.getItem("wf_market_tab"),
           rivens: localStorage.getItem("wf_rivens_tab"),
@@ -144,7 +147,7 @@ test.describe("Feature tour", () => {
       .toEqual({
         inventory: "resources",
         mastery: "roadmap",
-        roadmap: "platinum",
+        roadmap: ROADMAP_FILTER,
         relics: "Axi",
         market: "buy",
         rivens: "finder",
@@ -165,9 +168,7 @@ test.describe("Feature tour", () => {
     await expect(
       page.locator('[data-tour="mastery-view-tabs"] [data-tour-tab="roadmap"]'),
     ).toHaveAttribute("data-active", "true");
-    await expect(
-      page.locator('[data-tour="mastery-roadmap"] [data-tour-tab="platinum"]'),
-    ).toHaveAttribute("data-active", "true");
+    await expect(roadmapPlatinum).toHaveAttribute("aria-pressed", "true");
 
     for (const exit of ["skip", "escape"] as const) {
       await page.locator('#sidebar [data-view="settings"]').click();
@@ -183,13 +184,13 @@ test.describe("Feature tour", () => {
         await page.evaluate(() => [
           localStorage.getItem("wf_inventory_tab"),
           localStorage.getItem("wf_mastery_view_tab"),
-          localStorage.getItem("wf_mastery_roadmap_tab"),
+          localStorage.getItem("wf_mastery_roadmap_filter"),
           localStorage.getItem("wf_relics_tab"),
           localStorage.getItem("wf_market_tab"),
           localStorage.getItem("wf_rivens_tab"),
           localStorage.getItem("world-tab"),
         ]),
-      ).toEqual(["resources", "roadmap", "platinum", "Axi", "buy", "finder", "world"]);
+      ).toEqual(["resources", "roadmap", ROADMAP_FILTER, "Axi", "buy", "finder", "world"]);
     }
 
     expect(cspErrors).toEqual([]);

@@ -239,7 +239,7 @@ export interface Resource {
   count: number;
 }
 
-export interface MasteryCategoryStats {
+interface MasteryCategoryStats {
   total: number;
   mastered: number;
   inProgress: number;
