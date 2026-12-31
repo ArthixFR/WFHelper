@@ -190,67 +190,58 @@ test.describe("Panels hold their layout on a small window at a raised text scale
     }
   });
 
-  test("a sell order's stepper stays clear of the row actions", async () => {
-    for (const scale of LAYOUT_SCALES) {
+  test("a sell order's controls stay inside its row and clear of each other", async () => {
+    const measure = () =>
+      page.evaluate(() => {
+        const rows = Array.from(document.querySelectorAll<HTMLElement>(".order-row"));
+        const problems: string[] = [];
+        for (const [index, row] of rows.entries()) {
+          const bounds = row.getBoundingClientRect();
+          const boxes = Array.from(row.querySelectorAll<HTMLElement>("button, input")).map(
+            (element) => ({
+              name: element.getAttribute("aria-label") || element.textContent?.trim() || "checkbox",
+              rect: element.getBoundingClientRect(),
+            }),
+          );
+          for (const [at, box] of boxes.entries()) {
+            if (box.rect.left < bounds.left - 0.5 || box.rect.right > bounds.right + 0.5) {
+              problems.push(`row ${index}: ${box.name} leaves the row`);
+            }
+            for (const other of boxes.slice(at + 1)) {
+              const overlapX =
+                Math.min(box.rect.right, other.rect.right) -
+                Math.max(box.rect.left, other.rect.left);
+              const overlapY =
+                Math.min(box.rect.bottom, other.rect.bottom) -
+                Math.max(box.rect.top, other.rect.top);
+              if (overlapX > 0.5 && overlapY > 0.5) {
+                problems.push(`row ${index}: ${box.name} covers ${other.name}`);
+              }
+            }
+          }
+        }
+        return { rows: rows.length, problems };
+      });
+
+    for (const scale of [1, ...LAYOUT_SCALES]) {
       await setFontScale(page, scale);
       for (const size of LAYOUT_SIZES) {
         await setWindowSize(harness, size.width, size.height);
         await openView(page, "market");
+        const panel = page.getByRole("heading", { name: "Market Listings" });
         await expect(page.locator("[data-order-actions]").first()).toBeVisible({ timeout: 30_000 });
-
-        const measured = await page.evaluate(() => {
-          const covered: string[] = [];
-          let checked = 0;
-          for (const row of Array.from(document.querySelectorAll<HTMLElement>(".order-row"))) {
-            const stepper = row.querySelector<HTMLElement>("[data-order-price-stepper]");
-            const actions = row.querySelector<HTMLElement>("[data-order-actions]");
-            if (!stepper || !actions) continue;
-            checked += 1;
-            const a = stepper.getBoundingClientRect();
-            const b = actions.getBoundingClientRect();
-            const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-            const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-            if (overlapX > 0.5 && overlapY > 0.5) {
-              covered.push(
-                row.querySelector("[data-order-edit]")?.getAttribute("data-order-edit") ?? "row",
-              );
-            }
+        for (const withPanel of [false, true]) {
+          if (withPanel && !(await panel.isVisible())) {
+            await page.locator('[title="Fixture Item 1"]').first().click();
+            await expect(panel).toBeVisible();
           }
-          return { checked, covered };
-        });
-
-        const at = `${size.width}px, ${scale}x`;
-        expect(measured.checked, `no compact sell rows at ${at}`).toBeGreaterThan(0);
-        expect(measured.covered, `the actions cover the stepper at ${at}`).toEqual([]);
-      }
-    }
-
-    await setFontScale(page, 1);
-    for (const size of LAYOUT_SIZES) {
-      await setWindowSize(harness, size.width, size.height);
-      await openView(page, "market");
-      await expect(page.locator("[data-order-price-stepper]").first()).toBeVisible({
-        timeout: 30_000,
-      });
-      const wrapped = await page.evaluate(() => {
-        let rows = 0;
-        let broken = 0;
-        // The quantity and price groups are the wrap row's children; the
-        // groups' own parts sit centred at different heights, so measure the row.
-        for (const stepper of Array.from(
-          document.querySelectorAll<HTMLElement>("[data-order-price-stepper]"),
-        )) {
-          const tops = Array.from(stepper.parentElement?.children ?? []).map(
-            (child) => child.getBoundingClientRect().top,
-          );
-          if (tops.length < 2) continue;
-          rows += 1;
-          if (Math.max(...tops) - Math.min(...tops) > 2) broken += 1;
+          const at = `${size.width}px, ${scale}x${withPanel ? ", order book open" : ""}`;
+          const measured = await measure();
+          expect(measured.rows, `no sell rows at ${at}`).toBeGreaterThan(0);
+          expect(measured.problems, `broken rows at ${at}`).toEqual([]);
         }
-        return { rows, broken };
-      });
-      expect(wrapped.rows, `no stepper rows at ${size.width}px, 1x`).toBeGreaterThan(0);
-      expect(wrapped.broken, `a stepper wrapped at ${size.width}px, 1x`).toBe(0);
+        await page.locator("[data-orderbook-close]").click();
+      }
     }
   });
 

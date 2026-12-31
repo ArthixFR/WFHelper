@@ -109,6 +109,7 @@ const FRENCH_SAME_AS_ENGLISH = new Set([
   "inventory.tab.arcanes",
   "inventory.tab.mods",
   "inventory.value.atLeast",
+  "market.actions",
   "market.visible",
   "market.wfmTitle",
   "marketAlerts.kindBaro",

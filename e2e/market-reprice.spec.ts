@@ -398,7 +398,7 @@ test.describe("Market reprice through production IPC", () => {
       const row = harness.page
         .locator(".order-row")
         .filter({ has: harness.page.locator(`[data-order-edit="${fixtureId(index)}"]`) });
-      await expect(row.locator('input[type="number"]').nth(1)).toHaveValue(String(price));
+      await expect(row.getByLabel("Listed price")).toHaveValue(String(price));
     }
   }
 
@@ -552,7 +552,7 @@ test.describe("Market reprice through production IPC", () => {
   }
 
   function quantityOf(index: number): Locator {
-    return rowOf(index).locator('input[type="number"]').first();
+    return rowOf(index).getByLabel("Listed quantity", { exact: true });
   }
 
   test("Sold closes one unit on WFM after the confirm and refetches what is left", async () => {
@@ -643,11 +643,8 @@ test.describe("Market reprice through production IPC", () => {
     const before = Number(await quantityOf(2).inputValue());
 
     await row.getByRole("button", { name: "Increase quantity" }).click();
-    await expect(sold).toBeDisabled();
-    await expect(sold).toHaveAttribute(
-      "title",
-      "Apply or undo your price and quantity change first",
-    );
+    await expect(sold).toHaveCount(0);
+    await expect(row.getByRole("button", { name: "Apply changes" })).toBeVisible();
     await row.getByRole("button", { name: "Decrease quantity" }).click();
     await expect(sold).toBeEnabled();
     expect((await fixture()).closes).toHaveLength(0);
@@ -675,7 +672,7 @@ test.describe("Market reprice through production IPC", () => {
     await apply.click({ force: true });
     await expect(apply).toBeDisabled();
     await expect(edit).toBeDisabled();
-    await expect(sold).toBeDisabled();
+    await expect(sold).toHaveCount(0);
     expect(await requests()).toEqual([]);
 
     await evaluateInMain(harness.app, () => {
@@ -696,7 +693,7 @@ test.describe("Market reprice through production IPC", () => {
     await row.getByRole("button", { name: "Increase price" }).click();
     await apply.click();
     await expect.poll(async () => (await requests()).length).toBe(2);
-    await expect(sold).toBeDisabled();
+    await expect(sold).toHaveCount(0);
     await expect(edit).toBeDisabled();
     await evaluateInMain(harness.app, () => {
       const state = (globalThis as typeof globalThis & { repriceFixture: RepriceFixture })

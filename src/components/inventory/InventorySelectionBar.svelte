@@ -141,7 +141,7 @@
       data-inventory-selection-load
       onclick={load}
     >
-      {t("inventory.loadSelection")}
+      {t("common.apply")}
     </button>
     <button
       type="button"

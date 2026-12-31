@@ -484,8 +484,7 @@
   }
 
   .item-card,
-  .resource-card,
-  .order-row {
+  .resource-card {
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--ui-panel-bg);
@@ -500,8 +499,7 @@
     overflow: hidden;
   }
   .item-card:hover,
-  .resource-card:hover,
-  .order-row:hover {
+  .resource-card:hover {
     border-color: var(--border-strong);
     background: var(--bg-raised);
   }
@@ -515,8 +513,7 @@
     padding: 0.62rem 0.68rem;
   }
   .item-name,
-  .resource-name,
-  .order-item-name {
+  .resource-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -716,32 +713,6 @@
     border: 1px solid var(--warning-dim);
   }
 
-  .listing-warning {
-    width: fit-content;
-    border: 1px solid color-mix(in oklab, var(--danger) 55%, transparent);
-    border-radius: var(--radius-sm);
-    background: color-mix(in oklab, var(--danger) 16%, transparent);
-    color: var(--danger);
-    padding: 0.05rem 0.35rem;
-    font-size: 0.68rem;
-    font-weight: 700;
-    line-height: 1.3;
-  }
-
-  .order-vis {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.26rem;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--surface-hover);
-    padding: 0.14rem 0.5rem;
-    font-family: var(--font-display);
-    font-size: 0.67rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--text-secondary);
-  }
   .relic-icon {
     display: inline-flex;
     width: 1.55rem;

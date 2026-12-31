@@ -8,7 +8,8 @@
   import { fetchItemOrderBookBySlug } from "../../lib/wfm/orderBook.js";
   import { PLATINUM_ICON_URL } from "../../lib/assetUrls.js";
   import MarketOrderSummary from "./MarketOrderSummary.svelte";
-  import MarketRowBase from "./MarketRowBase.svelte";
+  import MarketIcon from "./MarketIcon.svelte";
+  import MarketThumb from "./MarketThumb.svelte";
   import OrderStepper from "./OrderStepper.svelte";
   import { isRankedGroup } from "../../../config/shared/numeric.js";
   import { tr } from "../../lib/i18n.js";
@@ -18,12 +19,12 @@
 
   export let order: WfmOrder;
   export let item: (InventoryViewItem & { sourceOrderId?: string }) | null = null;
-  export let compact = false;
   export let selected = false;
   export let onSelectChange: (orderId: string, checked: boolean) => void;
   export let onOpen: (order: WfmOrder) => void;
   export let onEdit: (order: WfmOrder, hint: OrderModalHint) => void;
   export let onDelete: (orderId: string) => void;
+  export let onToggleVisible: (order: WfmOrder) => void;
   export let onCloseOne: (order: WfmOrder) => void;
   /** A warframe.market write to this order is in flight; its other writes stay disabled. */
   export let busy = false;
@@ -92,22 +93,12 @@
     void onInlineSave(order, { platinum: draftPlatinum, quantity: draftQuantity });
   }
 
-  function stopAndApply(event: MouseEvent): void {
-    event.stopPropagation();
-    applyInline();
-  }
-
-  $: orderKind = order.orderType === "buy" ? "WTB" : "WTS";
-  $: orderKindClass =
-    order.orderType === "buy" ? "bg-info-bg text-info" : "bg-warning-bg text-warning";
-  $: liveLabel = order.visible ? $tr("market.liveLower") : $tr("market.hiddenLower");
+  $: visibleTitle = $tr(order.visible ? "market.visibleOnWfm" : "market.hiddenOnWfm");
   $: closeOneLabel =
     order.orderType === "buy" ? $tr("market.orderBought") : $tr("market.orderSold");
   $: tradeSize = normalizePerTrade(order.perTrade);
-  // Sold acts on the saved listing, so an unapplied edit would close the old stock.
-  $: closeOneTitle = dirty
-    ? $tr("market.orderSoldApplyFirst")
-    : tradeSize > 1
+  $: closeOneTitle =
+    tradeSize > 1
       ? $tr(
           order.orderType === "buy" ? "market.orderBoughtTradeTitle" : "market.orderSoldTradeTitle",
           { count: tradeSize },
@@ -139,7 +130,7 @@
       : summaryRank === 0
         ? (item?.wtbR0 ?? null)
         : null;
-  $: medianLabel = !modVariant && item?.platinum != null ? `~${item.platinum}p` : "-";
+  $: medianLabel = !modVariant && item?.platinum != null ? `${item.platinum}p` : "-";
   $: wts = modVariant ? variantPrices?.wts : summaryWts;
   $: wtb = modVariant ? variantPrices?.wtb : summaryWtb;
   $: wtsLabel = wts != null ? `${wts}p` : "-";
@@ -149,265 +140,283 @@
     onSelectChange(order.id, (event.currentTarget as HTMLInputElement).checked);
   }
 
-  function stopAndEdit(event: MouseEvent): void {
-    event.stopPropagation();
-    onEdit(order, { wts: wtsLabel, wtb: wtbLabel, median: medianLabel });
-  }
-
-  function stopAndDelete(event: MouseEvent): void {
-    event.stopPropagation();
-    onDelete(order.id);
-  }
-
-  function stopAndCloseOne(event: MouseEvent): void {
-    event.stopPropagation();
-    onCloseOne(order);
+  function editOrder(): void {
+    onEdit(order, {
+      wts: wtsLabel,
+      wtb: wtbLabel,
+      median: medianLabel === "-" ? "-" : `~${medianLabel}`,
+    });
   }
 </script>
 
-{#snippet subtypeChip()}
-  {#if order.subtype}
-    <span
-      class="shrink-0 rounded-sm bg-accent/20 px-1 py-0.5 text-xs font-bold text-accent"
-      data-order-subtype-chip
-    >
-      {order.subtype === "regular"
-        ? $tr("orderModal.regular")
-        : order.subtype.charAt(0).toUpperCase() + order.subtype.slice(1)}
-    </span>
-  {/if}
-{/snippet}
+<!-- Keyboard users open the panel from the name button, whose click bubbles up here. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
+<div
+  class="order-row"
+  class:order-row-hidden={!order.visible}
+  role="row"
+  on:click={() => onOpen(order)}
+>
+  <span role="cell" class="order-check">
+    <input
+      type="checkbox"
+      checked={selected}
+      title={$tr("market.selectForBulk")}
+      on:click|stopPropagation
+      on:change={handleCheckbox}
+    />
+  </span>
 
-{#if compact}
-  <MarketRowBase
-    compact
-    title={order.itemName}
-    thumb={order.itemThumb}
-    badgeLabel={orderKind}
-    badgeClass={orderKindClass}
-    onOpen={() => onOpen(order)}
-  >
-    <svelte:fragment slot="headerStart">
-      <input
-        type="checkbox"
-        checked={selected}
-        title={$tr("market.selectForBulk")}
-        on:click|stopPropagation
-        on:change={handleCheckbox}
-      />
-    </svelte:fragment>
-    <svelte:fragment slot="titleMeta">
-      <span class="ml-1.5 text-xs font-semibold text-text-muted"
-        >{$tr("market.ownedCount", { count: ownedCount })}</span
-      >
-    </svelte:fragment>
-    <svelte:fragment slot="headerEnd">
-      {@render subtypeChip()}
-      {#if order.modRank != null}
-        <span class="shrink-0 rounded-sm bg-accent/20 px-1 py-0.5 text-xs font-bold text-accent">
-          R{order.modRank}
-        </span>
-      {/if}
-      <span
-        class="shrink-0 text-xs font-semibold {order.visible ? 'text-success' : 'text-warning'}"
-        title={order.visible ? $tr("market.visibleOnWfm") : $tr("market.hiddenOnWfm")}
-      >
-        {liveLabel}
-      </span>
-    </svelte:fragment>
-    <svelte:fragment slot="compactBody">
-      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="flex items-center gap-0.5" title={$tr("common.listedQuantity")}>
-            <span class="text-xs font-semibold uppercase tracking-[0.04em] text-text-muted"
-              >{$tr("market.qtyAbbrev")}</span
-            >
-            <OrderStepper
-              value={draftQuantity}
-              min={1}
-              max={999}
-              label={$tr("market.quantity")}
-              onChange={(next) => (draftQuantity = next)}
-            />
+  <div role="cell" class="order-item">
+    <MarketThumb src={order.itemThumb} class="order-thumb h-[3.2rem] w-[3.2rem]" />
+    <div class="grid min-w-0 gap-0.5">
+      <button type="button" class="order-name" title={order.itemName}>{order.itemName}</button>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        {#if order.subtype}
+          <span class="order-chip" data-order-subtype-chip>
+            {order.subtype === "regular"
+              ? $tr("orderModal.regular")
+              : order.subtype.charAt(0).toUpperCase() + order.subtype.slice(1)}
           </span>
-          <span
-            class="flex items-center gap-0.5"
-            title={$tr("common.pricePlatinum")}
-            data-order-price-stepper
-          >
-            <img src={PLATINUM_ICON_URL} alt="" width="14" height="14" class="shrink-0" />
-            <OrderStepper
-              value={draftPlatinum}
-              min={1}
-              max={99999}
-              label={$tr("market.price")}
-              accent
-              onChange={(next) => (draftPlatinum = next)}
-            />
-          </span>
-        </div>
-        <MarketOrderSummary
-          {modVariant}
-          {isRankedListing}
-          {summaryRank}
-          {wtsLabel}
-          {wtbLabel}
-          {medianLabel}
-        />
-        {#if warning}
-          <span class="listing-warning self-start" data-order-warning title={warning.title}
-            >{warning.label}</span
-          >
         {/if}
-      </div>
-    </svelte:fragment>
-    <svelte:fragment slot="compactActions">
-      <div class="flex shrink-0 items-center gap-1.5" data-order-actions>
-        {#if dirty}
-          <button
-            class="btn-success btn-sm h-7 w-7 px-0 text-sm font-black"
-            title={$tr("market.applyNewPriceQty")}
-            aria-label={$tr("market.applyChanges")}
-            disabled={busy}
-            on:click={stopAndApply}>&check;</button
-          >
-        {/if}
-        <button
-          class="btn-sm btn-secondary h-7 px-2 text-xs"
-          title={closeOneTitle}
-          data-order-close-one={order.id}
-          disabled={busy || dirty || order.quantity < tradeSize}
-          on:click={stopAndCloseOne}>{closeOneLabel}</button
-        >
-        <button
-          class="btn-sm btn-secondary h-7 px-2 text-xs"
-          title={$tr("market.edit")}
-          data-order-edit={order.id}
-          disabled={busy}
-          on:click={stopAndEdit}>{$tr("market.edit")}</button
-        >
-        <button
-          class="btn-sm btn-danger h-7 w-7 px-0 text-sm font-black"
-          title={$tr("common.delete")}
-          aria-label={$tr("common.delete")}
-          disabled={busy}
-          on:click={stopAndDelete}>X</button
-        >
-      </div>
-    </svelte:fragment>
-  </MarketRowBase>
-{:else}
-  <MarketRowBase
-    title={order.itemName}
-    thumb={order.itemThumb}
-    fullClass="grid grid-cols-[auto_minmax(0,1fr)_auto] items-stretch gap-2 px-2.5 py-2.5"
-    fullMainClass="grid min-w-0 grid-cols-[44px_minmax(0,1fr)] gap-x-2 gap-y-1"
-    fullContentClass="contents"
-    fullImageClass="row-span-2 h-11 w-11 rounded-[var(--radius-md)] object-contain"
-    onOpen={() => onOpen(order)}
-  >
-    <svelte:fragment slot="fullStart">
-      <input
-        type="checkbox"
-        class="mt-1"
-        checked={selected}
-        title={$tr("market.selectForBulk")}
-        on:click|stopPropagation
-        on:change={handleCheckbox}
-      />
-    </svelte:fragment>
-    <svelte:fragment slot="titleMeta">
-      <span class="ml-2 text-xs font-semibold text-text-muted"
-        >{$tr("market.ownedCount", { count: ownedCount })}</span
-      >
-    </svelte:fragment>
-    <svelte:fragment slot="fullBody">
-      <div class="flex min-w-0 flex-col gap-1">
-        <MarketOrderSummary
-          {modVariant}
-          {isRankedListing}
-          {summaryRank}
-          {wtsLabel}
-          {wtbLabel}
-          {medianLabel}
-        />
-        {#if warning}
-          <span class="listing-warning self-start" data-order-warning title={warning.title}
-            >{warning.label}</span
-          >
-        {/if}
-      </div>
-    </svelte:fragment>
-    <svelte:fragment slot="fullActions">
-      <div class="flex shrink-0 items-center gap-2">
-        {@render subtypeChip()}
         {#if order.modRank != null}
-          <span class="shrink-0 rounded-sm bg-accent/20 px-1 py-0.5 text-xs font-bold text-accent">
-            R{order.modRank}
-          </span>
+          <span class="order-chip">R{order.modRank}</span>
         {/if}
-        {#if order.visible}
-          <span class="order-vis border-success/35 bg-success/15 text-success"
-            >{$tr("market.visible")}</span
-          >
-        {:else}
-          <span class="order-vis border-warning/35 bg-warning/15 text-warning"
-            >{$tr("common.hidden")}</span
-          >
-        {/if}
-        <span class="flex items-center gap-0.5" title={$tr("common.listedQuantity")}>
-          <span class="text-xs font-semibold uppercase tracking-[0.04em] text-text-muted"
-            >{$tr("market.qtyAbbrev")}</span
-          >
-          <OrderStepper
-            value={draftQuantity}
-            min={1}
-            max={999}
-            label={$tr("market.quantity")}
-            onChange={(next) => (draftQuantity = next)}
-          />
-        </span>
-        <span class="flex items-center gap-0.5" title={$tr("common.pricePlatinum")}>
-          <img src={PLATINUM_ICON_URL} alt="" width="14" height="14" class="shrink-0" />
-          <OrderStepper
-            value={draftPlatinum}
-            min={1}
-            max={99999}
-            label={$tr("market.price")}
-            accent
-            onChange={(next) => (draftPlatinum = next)}
-          />
-        </span>
-        {#if dirty}
-          <button
-            class="btn-success btn-sm h-7 w-7 px-0 text-sm font-black"
-            title={$tr("market.applyNewPriceQty")}
-            aria-label={$tr("market.applyChanges")}
-            disabled={busy}
-            on:click={stopAndApply}>&check;</button
+        <span class="whitespace-nowrap text-[0.93rem] text-text-secondary"
+          >{$tr("market.ownedCount", { count: ownedCount })}</span
+        >
+        {#if warning}
+          <span
+            class="text-[0.93rem] font-medium text-danger"
+            data-order-warning
+            title={warning.title}>{warning.label}</span
           >
         {/if}
-        <button
-          class="btn-sm btn-secondary h-7 px-2 text-xs"
-          title={closeOneTitle}
-          data-order-close-one={order.id}
-          disabled={busy || dirty || order.quantity < tradeSize}
-          on:click={stopAndCloseOne}>{closeOneLabel}</button
-        >
-        <button
-          class="btn-sm btn-secondary h-7 px-2 text-xs"
-          data-order-edit={order.id}
-          disabled={busy}
-          on:click={stopAndEdit}>{$tr("market.edit")}</button
-        >
-        <button
-          class="btn-sm btn-danger h-7 w-7 px-0 text-sm font-black"
-          title={$tr("common.delete")}
-          aria-label={$tr("common.delete")}
-          disabled={busy}
-          on:click={stopAndDelete}>X</button
-        >
       </div>
-    </svelte:fragment>
-  </MarketRowBase>
-{/if}
+    </div>
+  </div>
+
+  <div role="cell" class="order-price" title={$tr("common.pricePlatinum")}>
+    <img src={PLATINUM_ICON_URL} alt="" class="h-[1.35rem] w-[1.35rem] shrink-0 object-contain" />
+    <OrderStepper
+      value={draftPlatinum}
+      min={1}
+      max={99999}
+      label={$tr("market.price")}
+      accent
+      onChange={(next) => (draftPlatinum = next)}
+    />
+  </div>
+
+  <div role="cell" class="order-quantity" title={$tr("common.listedQuantity")}>
+    <OrderStepper
+      value={draftQuantity}
+      min={1}
+      max={999}
+      label={$tr("market.quantity")}
+      onChange={(next) => (draftQuantity = next)}
+    />
+  </div>
+
+  <div role="cell" class="order-market">
+    <MarketOrderSummary
+      {modVariant}
+      {isRankedListing}
+      {summaryRank}
+      {wtsLabel}
+      {wtbLabel}
+      {medianLabel}
+    />
+  </div>
+
+  <div role="cell" class="order-actions" data-order-actions>
+    <button
+      type="button"
+      class="order-button order-button-icon {order.visible ? 'btn-success' : 'order-button-off'}"
+      title={visibleTitle}
+      aria-label={visibleTitle}
+      data-order-visible={order.visible}
+      disabled={busy}
+      on:click|stopPropagation={() => onToggleVisible(order)}
+      ><MarketIcon name={order.visible ? "eye" : "eyeOff"} /></button
+    >
+    <!-- Sold acts on the saved listing, so an unapplied edit offers Apply in its place. -->
+    {#if dirty}
+      <button
+        type="button"
+        class="order-button order-button-main btn-success"
+        title={$tr("market.applyNewPriceQty")}
+        aria-label={$tr("market.applyChanges")}
+        disabled={busy}
+        on:click|stopPropagation={applyInline}>{$tr("common.apply")}</button
+      >
+    {:else}
+      <button
+        type="button"
+        class="order-button order-button-main btn-secondary"
+        title={closeOneTitle}
+        data-order-close-one={order.id}
+        disabled={busy || order.quantity < tradeSize}
+        on:click|stopPropagation={() => onCloseOne(order)}>{closeOneLabel}</button
+      >
+    {/if}
+    <button
+      type="button"
+      class="order-button order-button-icon btn-secondary"
+      title={$tr("market.edit")}
+      aria-label={$tr("market.edit")}
+      data-order-edit={order.id}
+      disabled={busy}
+      on:click|stopPropagation={editOrder}><MarketIcon name="edit" /></button
+    >
+    <button
+      type="button"
+      class="order-button order-button-icon btn-secondary order-button-delete"
+      title={$tr("common.delete")}
+      aria-label={$tr("common.delete")}
+      disabled={busy}
+      on:click|stopPropagation={() => onDelete(order.id)}><MarketIcon name="delete" /></button
+    >
+  </div>
+</div>
+
+<style>
+  .order-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    border-top: 1px solid var(--border-subtle);
+    padding: 0.7rem 1rem;
+    cursor: pointer;
+    transition: background-color 0.12s;
+  }
+  .order-row:hover {
+    background: var(--bg-raised);
+  }
+  .order-row-hidden {
+    background: var(--bg-base);
+  }
+  .order-row-hidden .order-name {
+    color: var(--text-secondary);
+  }
+  .order-row-hidden :global(.order-thumb) {
+    filter: grayscale(1);
+    opacity: 0.45;
+  }
+
+  .order-check {
+    display: flex;
+  }
+  .order-check input:not(:checked) {
+    border-color: var(--text-muted);
+  }
+  .order-item {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.8rem;
+  }
+  .order-name {
+    min-width: 0;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    text-align: left;
+    cursor: pointer;
+  }
+  .order-chip {
+    border-radius: var(--radius-sm);
+    background: var(--accent-glow);
+    padding: 0.05rem 0.45rem;
+    color: var(--accent-bright);
+    font-family: var(--font-display);
+    font-size: 0.93rem;
+    font-weight: 700;
+  }
+  .order-price,
+  .order-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .order-button {
+    height: 2.4rem;
+    flex: none;
+    padding: 0 0.8rem;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .order-button.btn-secondary {
+    color: var(--text-primary);
+  }
+  .order-button-icon {
+    width: 2.4rem;
+    padding: 0;
+  }
+  .order-button-main {
+    min-width: 5.9rem;
+  }
+  .order-button-off {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--text-muted);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .order-button-off:hover {
+    border-color: var(--text-primary);
+    color: var(--text-primary);
+  }
+  .order-button-off:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .order-button.order-button-delete {
+    color: var(--danger);
+  }
+  .order-button-delete:hover {
+    border-color: var(--danger);
+  }
+
+  @container market-orders (max-width: 55rem) {
+    .order-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem 0.9rem;
+    }
+    .order-row:first-of-type {
+      border-top: 0;
+    }
+    .order-item {
+      flex: 1 1 13rem;
+    }
+    .order-market {
+      order: 1;
+    }
+    /* Ends the first line, so the controls always start the second one. */
+    .order-row::after {
+      order: 2;
+      flex-basis: 100%;
+      content: "";
+    }
+    .order-price,
+    .order-quantity,
+    .order-actions {
+      order: 3;
+    }
+    .order-actions {
+      margin-left: auto;
+    }
+  }
+</style>

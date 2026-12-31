@@ -82,6 +82,7 @@
   import MarketAlertsView from "../components/market/alerts/MarketAlertsView.svelte";
   import MarketContractCard from "../components/market/MarketContractCard.svelte";
   import MarketOrderRow from "../components/market/MarketOrderRow.svelte";
+  import MarketOrderTable from "../components/market/MarketOrderTable.svelte";
   import WfmPresenceBar from "../components/market/WfmPresenceBar.svelte";
   import { attributeKeyword, contractInventoryMatch } from "../lib/marketContract.js";
   import { contractIdsToGrade, mergeContractGrades } from "../lib/rivenContractGrades.js";
@@ -116,7 +117,6 @@
   import { addToast } from "../stores/toasts.js";
   import { confirmWithDialog, invoke, on, send, tradeInvoke } from "../lib/ipc.js";
   import { startupPriceCacheReady } from "../lib/startupLoader.js";
-  import { marketDensity } from "../stores/uiDensity.js";
   import { getInventoryHydrationController } from "../stores/inventoryHydration.js";
   import { titleFromSlug } from "../../config/shared/wfm.js";
   import { tr, type MessageKey } from "../lib/i18n.js";
@@ -866,7 +866,7 @@
   /** Patch in place - a refetch would resort the list mid-edit. */
   async function inlineUpdateOrder(
     order: WfmOrder,
-    updates: { platinum?: number; quantity?: number },
+    updates: { platinum?: number; quantity?: number; visible?: boolean },
   ): Promise<boolean> {
     if (!tryLockOrders([order.id])) return false;
     try {
@@ -875,6 +875,8 @@
         alert($tr("market.updateFailed", { error: result.error }));
         return false;
       }
+      // A list read sent before this write would put the old values back.
+      invalidateMarketOrdersRefresh();
       marketOrders.update((state) => ({
         sell: state.sell.map((entry) => (entry.id === order.id ? { ...entry, ...updates } : entry)),
         buy: state.buy.map((entry) => (entry.id === order.id ? { ...entry, ...updates } : entry)),
@@ -883,6 +885,10 @@
     } finally {
       unlockOrders([order.id]);
     }
+  }
+
+  function toggleOrderVisible(order: WfmOrder): void {
+    void inlineUpdateOrder(order, { visible: !order.visible });
   }
 
   function selectOrder(order: WfmOrder): void {
@@ -1260,9 +1266,7 @@
             <div
               class="grid min-w-0 gap-3.5 {isRivensTab
                 ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,27rem),1fr))]'
-                : $marketDensity === 'compact'
-                  ? 'grid-cols-[repeat(auto-fill,minmax(336px,1fr))] [&_.order-row]:[zoom:1.2]'
-                  : ''}"
+                : ''}"
             >
               {#if isRivensTab}
                 {#if contractsLoading}
@@ -1334,23 +1338,25 @@
                   {$tr("market.noOrdersSuffix")}
                 </div>
               {:else}
-                {#each filteredOrderRows as order (order.id)}
-                  {@const orderItem = marketOrderItemsByOrderId.get(order.id) ?? null}
-                  <MarketOrderRow
-                    {order}
-                    item={orderItem}
-                    compact={$marketDensity === "compact"}
-                    selected={$marketSelected.has(order.id)}
-                    onSelectChange={onOrderSelectChange}
-                    onOpen={selectOrder}
-                    onEdit={editOrder}
-                    onDelete={deleteOrder}
-                    onCloseOne={closeOneTrade}
-                    busy={$busyOrderIds.has(order.id)}
-                    onInlineSave={inlineUpdateOrder}
-                    inventoryMatch={orderMatchById.get(order.id) ?? null}
-                  />
-                {/each}
+                <MarketOrderTable>
+                  {#each filteredOrderRows as order (order.id)}
+                    {@const orderItem = marketOrderItemsByOrderId.get(order.id) ?? null}
+                    <MarketOrderRow
+                      {order}
+                      item={orderItem}
+                      selected={$marketSelected.has(order.id)}
+                      onSelectChange={onOrderSelectChange}
+                      onOpen={selectOrder}
+                      onEdit={editOrder}
+                      onDelete={deleteOrder}
+                      onToggleVisible={toggleOrderVisible}
+                      onCloseOne={closeOneTrade}
+                      busy={$busyOrderIds.has(order.id)}
+                      onInlineSave={inlineUpdateOrder}
+                      inventoryMatch={orderMatchById.get(order.id) ?? null}
+                    />
+                  {/each}
+                </MarketOrderTable>
               {/if}
             </div>
             {#if !isRivensTab && orderBookPanelOpen}

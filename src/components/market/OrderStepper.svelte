@@ -29,9 +29,9 @@
   }
 </script>
 
-<!-- The card root is a button; edits must not open the side panel. -->
+<!-- The whole row opens the side panel; edits must not. -->
 <span
-  class="inline-flex items-center gap-0.5"
+  class="inline-flex items-center gap-1"
   role="none"
   on:click|stopPropagation
   on:keydown|stopPropagation
@@ -42,26 +42,57 @@
     {max}
     value={String(value)}
     aria-label={$tr("market.listedLabel", { label })}
-    style="width: {String(value).length + 1.5}ch"
-    class="rounded-sm border border-border/70 bg-surface-input p-0 text-center font-display text-base font-bold leading-none outline-none
-           focus:border-accent/70 focus:bg-surface-hover
+    style="width: {Math.max(String(value).length, accent ? 4 : 3) + 1.5}ch"
+    class="h-[2.4rem] rounded-[var(--radius-md)] border border-border-subtle bg-bg-base p-0 text-center font-display text-[1.3rem] font-bold leading-none outline-none
+           hover:border-border-strong focus:border-accent
            [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none
            [&::-webkit-outer-spin-button]:appearance-none
-           {accent ? 'text-accent' : 'text-text-primary'}"
+           {accent ? 'text-accent-bright' : 'text-text-primary'}"
     on:change={commitInput}
   />
-  <span class="flex flex-col">
+  <span class="flex flex-col gap-0.5">
     <button
       type="button"
-      class="flex h-3 w-4 items-center justify-center border-0 bg-transparent p-0 text-[9px] leading-none text-text-muted hover:text-accent"
+      class="stepper-arrow"
       aria-label={$tr("market.increaseLabel", { label })}
-      on:click={() => step(1)}>&#9650;</button
+      on:click={() => step(1)}
+      ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button
     >
     <button
       type="button"
-      class="flex h-3 w-4 items-center justify-center border-0 bg-transparent p-0 text-[9px] leading-none text-text-muted hover:text-accent"
+      class="stepper-arrow"
       aria-label={$tr("market.decreaseLabel", { label })}
-      on:click={() => step(-1)}>&#9660;</button
+      on:click={() => step(-1)}
+      ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button
     >
   </span>
 </span>
+
+<style>
+  .stepper-arrow {
+    display: flex;
+    width: 1.55rem;
+    height: 1.12rem;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--ui-control-bg);
+    padding: 0;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .stepper-arrow:hover {
+    background: var(--bg-hover);
+    color: var(--accent-bright);
+  }
+  .stepper-arrow svg {
+    width: 0.85rem;
+    height: 0.85rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+</style>

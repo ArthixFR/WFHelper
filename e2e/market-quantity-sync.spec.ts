@@ -222,8 +222,7 @@ test.describe("Market quantity sync", () => {
     return page
       .locator(".order-row")
       .filter({ has: page.locator(`[data-order-edit="${fixtureId(index)}"]`) })
-      .locator('input[type="number"]')
-      .first();
+      .getByLabel("Listed quantity", { exact: true });
   }
 
   test("the button belongs to the sell tab alone", async () => {

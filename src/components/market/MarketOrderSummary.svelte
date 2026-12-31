@@ -7,44 +7,53 @@
   export let wtsLabel = "-";
   export let wtbLabel = "-";
   export let medianLabel = "-";
+
+  $: rankSuffix = summaryRank != null ? ` R${summaryRank}` : "";
 </script>
 
-<div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 font-display">
-  {#if modVariant || (isRankedListing && summaryRank != null)}
+{#if modVariant || (isRankedListing && summaryRank != null)}
+  <div class="market-summary">
     <span class="market-summary-line">
-      <small>WTS{summaryRank != null ? ` R${summaryRank}` : ""}</small>
+      <small>{$tr("browse.col.sell")}{rankSuffix}</small>
       <strong>{wtsLabel}</strong>
     </span>
     <span class="market-summary-line">
-      <small>WTB{summaryRank != null ? ` R${summaryRank}` : ""}</small>
+      <small>{$tr("browse.col.buy")}{rankSuffix}</small>
       <strong>{wtbLabel}</strong>
     </span>
-  {:else}
-    <span class="market-summary-line">
-      <small>{$tr("market.averageSale48h")}</small>
+  </div>
+{:else}
+  <div class="market-summary">
+    <span class="market-summary-line" title={$tr("market.averageSale48h")}>
+      <small>{$tr("market.average48hShort")}</small>
       <strong>{medianLabel}</strong>
     </span>
-  {/if}
-</div>
+  </div>
+{/if}
 
 <style>
+  .market-summary {
+    display: grid;
+    width: max-content;
+    grid-template-columns: auto auto;
+    gap: 0.1rem 0.6rem;
+  }
   .market-summary-line {
-    display: inline-flex;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: baseline;
-    gap: 0.22rem;
-    min-width: 0;
+    white-space: nowrap;
   }
   .market-summary-line small {
     color: var(--text-secondary);
-    font-size: 0.58rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    line-height: 1;
-    text-transform: uppercase;
+    font-size: 0.93rem;
+    line-height: 1.2;
   }
   .market-summary-line strong {
-    color: var(--accent-bright);
-    font-size: 0.8rem;
-    line-height: 1;
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    line-height: 1.15;
   }
 </style>
