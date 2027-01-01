@@ -237,9 +237,12 @@ function logScan(read: GameInventoryRead, label: string): void {
     `[MissionRewards] Memory scan ${label}: ${read.status}, ${read.scanMs} ms, ` +
       `${read.scannedMb} MB in ${read.regions} regions (${read.skippedMb} MB not in RAM skipped), ` +
       `${read.copies} copies ` +
-      `(syncs ${syncs}), parsed ${read.extractions - read.failedExtractions}/${read.extractions}` +
+      `(syncs ${syncs}), parsed ${read.extractions - read.rejected.length}/${read.extractions}` +
       (read.newest ? `, newest ${isoTime(read.newest.syncTime)}` : ""),
   );
+  for (const { syncTime, reason } of read.rejected) {
+    log.info(`[MissionRewards] Copy of ${isoTime(syncTime)} rejected: ${reason}`);
+  }
 }
 
 export function observeLine(line: string, source: "dbwin" | "file" = "file"): void {

@@ -74,15 +74,35 @@ describe("inventory object bounds", () => {
     [
       "garbage before any opening brace",
       (json: string) => Buffer.concat([Buffer.from([1, 2, 3]), Buffer.from(json.slice(1))]),
+      /^start lost, byte 0x03 \d+ bytes before the sync key$/,
     ],
     [
       "an object cut off before its closing brace",
       (json: string) => Buffer.concat([Buffer.from(json.slice(0, -1)), Buffer.from([0, 0])]),
+      /^end lost, byte 0x00 \d+ bytes after the sync key$/,
     ],
-  ])("rejects %s", async (_label, build) => {
+    [
+      "an object whose start is out of reach",
+      (json: string) => Buffer.from(json.slice(1)),
+      /^start lost, readable memory begins \d+ bytes before the sync key$/,
+    ],
+    [
+      "invalid JSON without quoting it",
+      (json: string) => Buffer.from(json.replace('"SubscribedToEmails":0', '"S":PrivateText')),
+      /^invalid JSON( at \d+)? in \d+ bytes$/,
+    ],
+    [
+      "an object without any inventory list",
+      (json: string) => Buffer.from(json.replace('"MiscItems"', '"Other"')),
+      /^no inventory list in the \d+-byte object$/,
+    ],
+  ])("rejects %s and says why", async (_label, build, reason) => {
     const { newest, stats } = await walk(build(inventoryJson(NEW_SYNC, 3)), 64 * 1024);
     expect(newest).toBeNull();
-    expect(stats).toMatchObject({ copies: 1, extractions: 1, failedExtractions: 1 });
+    expect(stats).toMatchObject({ copies: 1, extractions: 1 });
+    expect(stats.rejected).toEqual([
+      { syncTime: syncIdTime(NEW_SYNC), reason: expect.stringMatching(reason) },
+    ]);
   });
 });
 
@@ -110,7 +130,7 @@ describe("inventory collector", () => {
     expect(newest?.inventory.MiscItems).toEqual([{ ItemType: PLASTIDS, ItemCount: 9 }]);
     expect(stats.copies).toBe(2);
     expect(stats.syncTimes).toEqual([syncIdTime(NEW_SYNC), syncIdTime(OLD_SYNC)]);
-    expect(stats).toMatchObject({ extractions: 1, failedExtractions: 0 });
+    expect(stats).toMatchObject({ extractions: 1, rejected: [] });
   });
 
   it("falls back to the next copy when the newest one is torn", async () => {
@@ -125,7 +145,11 @@ describe("inventory collector", () => {
     ]);
     const { newest, stats } = await walk(memory, 64 * 1024);
     expect(newest?.syncId).toBe(OLD_SYNC);
-    expect(stats).toMatchObject({ copies: 2, extractions: 2, failedExtractions: 1 });
+    expect(stats).toMatchObject({
+      copies: 2,
+      extractions: 2,
+      rejected: [{ syncTime: syncIdTime(NEW_SYNC) }],
+    });
   });
 
   it("reassembles a copy that spans chunk boundaries and counts an overlapped anchor once", async () => {
@@ -252,7 +276,7 @@ describe("Windows inventory walk", () => {
     await scanGameMemoryWin(collector, isPrivateReadWriteRegion, api as never);
     const { newest, stats } = collector.result();
     expect(newest?.syncId).toBe(NEW_SYNC);
-    expect(stats).toMatchObject({ copies: 1, extractions: 1, failedExtractions: 0 });
+    expect(stats).toMatchObject({ copies: 1, extractions: 1, rejected: [] });
   });
 
   it("does not join the tails of regions with a gap between them", async () => {

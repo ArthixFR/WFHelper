@@ -31,7 +31,7 @@ export function memoryRead(
     copies: copy ? 1 : 0,
     syncTimes: copy ? [syncTime] : [],
     extractions: copy ? 1 : 0,
-    failedExtractions: 0,
+    rejected: [],
     scanMs: 1,
     scannedMb: 1,
     skippedMb: 0,

@@ -7,10 +7,11 @@ import type { MissionRewardSummary } from "../../config/shared/missionRewardsTyp
 import type { GameInventoryRead } from "../../services/gameMemoryInventory";
 
 let tmpDir = "";
+const logInfo = vi.hoisted(() => vi.fn<(message: string) => void>());
 
 vi.mock("electron", () => ({ app: { getPath: () => tmpDir } }));
 vi.mock("../../services/logger", () => ({
-  withScope: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+  withScope: () => ({ info: logInfo, warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 }));
 vi.mock("../../services/win32Process", () => ({
   enumProcessIds: () => [],
@@ -328,6 +329,25 @@ describe("freshness", () => {
       lastFailure: "no-fresh-copy",
       pendingMissions: 1,
     });
+  });
+
+  it("logs why each copy found in memory was rejected", async () => {
+    const h = await setup();
+    const syncTime = Date.parse("2026-09-20T12:00:00Z");
+    const reason = "start lost, byte 0x00 512 bytes before the sync key";
+    h.setMemory({
+      ...memoryRead(null),
+      copies: 1,
+      extractions: 1,
+      rejected: [{ syncTime, reason }],
+    });
+    logInfo.mockClear();
+    await endMission();
+    const logged = logInfo.mock.calls.map(([message]) => message);
+    expect(logged).toContainEqual(expect.stringContaining("parsed 0/1"));
+    expect(logged).toContain(
+      `[MissionRewards] Copy of 2026-09-20T12:00:00.000Z rejected: ${reason}`,
+    );
   });
 
   it("rejects a copy that is not newer than the baseline", async () => {

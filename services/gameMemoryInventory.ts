@@ -58,32 +58,46 @@ function isJsonWhitespace(byte: number): boolean {
   return byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d;
 }
 
-function findObjectStart(buf: Buffer, keyAt: number): number | null {
+/** An offset, or why there is none. Reasons carry byte values and distances, never the
+ *  game's text, so they are safe to log. */
+type Bound = number | string;
+
+function fromKey(at: number, keyAt: number): string {
+  return `${Math.abs(at - keyAt)} bytes ${at < keyAt ? "before" : "after"} the sync key`;
+}
+
+function strayByte(byte: number, at: number, keyAt: number): string {
+  return `byte 0x${byte.toString(16).padStart(2, "0")} ${fromKey(at, keyAt)}`;
+}
+
+function findObjectStart(buf: Buffer, keyAt: number): Bound {
   let depth = 0;
   let inString = false;
   for (let i = keyAt - 1; i >= 0; i -= 1) {
     const byte = buf[i];
     if (inString) {
       if (byte === QUOTE && !isEscaped(buf, i, 0)) inString = false;
-      else if (byte < 0x20) return null;
+      else if (byte < 0x20) return `start lost, ${strayByte(byte, i, keyAt)}`;
       continue;
     }
     if (byte === QUOTE) {
-      if (isEscaped(buf, i, 0)) return null;
+      if (isEscaped(buf, i, 0)) return `start lost, escaped quote ${fromKey(i, keyAt)}`;
       inString = true;
     } else if (byte === CLOSE_BRACE || byte === CLOSE_BRACKET) {
       depth += 1;
     } else if (byte === OPEN_BRACE || byte === OPEN_BRACKET) {
-      if (depth === 0) return byte === OPEN_BRACE ? i : null;
+      if (depth === 0) {
+        return byte === OPEN_BRACE ? i : `start lost, array opens ${fromKey(i, keyAt)}`;
+      }
       depth -= 1;
     } else if ((byte < 0x20 && !isJsonWhitespace(byte)) || byte >= 0x7f) {
-      return null;
+      return `start lost, ${strayByte(byte, i, keyAt)}`;
     }
   }
-  return null;
+  return `start lost, readable memory begins ${fromKey(0, keyAt)}`;
 }
 
-function findObjectEnd(buf: Buffer, start: number): number | null {
+function findObjectEnd(buf: Buffer, start: number, keyAt: number): Bound {
   let depth = 0;
   let inString = false;
   for (let i = start; i < buf.length; i += 1) {
@@ -91,7 +105,7 @@ function findObjectEnd(buf: Buffer, start: number): number | null {
     if (inString) {
       if (byte === BACKSLASH) i += 1;
       else if (byte === QUOTE) inString = false;
-      else if (byte < 0x20) return null;
+      else if (byte < 0x20) return `end lost, ${strayByte(byte, i, keyAt)}`;
       continue;
     }
     if (byte === QUOTE) {
@@ -102,17 +116,21 @@ function findObjectEnd(buf: Buffer, start: number): number | null {
       depth -= 1;
       if (depth === 0) return i + 1;
     } else if ((byte < 0x20 && !isJsonWhitespace(byte)) || byte >= 0x7f) {
-      return null;
+      return `end lost, ${strayByte(byte, i, keyAt)}`;
     }
   }
-  return null;
+  return `end lost, readable memory stops ${fromKey(buf.length, keyAt)}`;
 }
 
-function findInventoryObject(buf: Buffer, anchorAt: number): { start: number; end: number } | null {
+function findInventoryObject(
+  buf: Buffer,
+  anchorAt: number,
+): { start: number; end: number } | string {
   const start = findObjectStart(buf, anchorAt);
-  if (start === null) return null;
-  const end = findObjectEnd(buf, start);
-  if (end === null || end <= anchorAt) return null;
+  if (typeof start === "string") return start;
+  const end = findObjectEnd(buf, start, anchorAt);
+  if (typeof end === "string") return end;
+  if (end <= anchorAt) return `object closes ${fromKey(end, anchorAt)}`;
   return { start, end };
 }
 
@@ -128,45 +146,63 @@ interface GameInventoryCopy {
   inventory: Record<string, unknown>;
 }
 
-/** What one walk found; counts and times only, so the whole object is safe to log. */
+interface RejectedCopy {
+  syncTime: number;
+  reason: string;
+}
+
+/** What one walk found; counts, times and reasons only, so the whole object is safe to log. */
 interface InventoryScanStats {
   copies: number;
   syncTimes: number[];
   extractions: number;
-  failedExtractions: number;
+  rejected: RejectedCopy[];
 }
 
 interface InventoryCollector extends MemoryScanVisitor {
   result(): { newest: GameInventoryCopy | null; stats: InventoryScanStats };
 }
 
+/** JSON.parse's message can quote the inventory; only the position in it is kept. */
+function parseFailure(err: unknown, size: number): string {
+  const position = /position (\d+)/.exec(err instanceof Error ? err.message : "")?.[1];
+  return `invalid JSON${position ? ` at ${position}` : ""} in ${size} bytes`;
+}
+
+/** The parsed copy, or why it was rejected. */
 async function extractCandidate(
   reader: ProcessMemoryReader,
   candidate: Candidate,
-): Promise<GameInventoryCopy | null> {
+): Promise<GameInventoryCopy | string> {
   // A copy measured in 2026-09 spanned several adjacent 64 KB regions.
   const readable =
     reader.readableSpan?.(candidate.address, MAX_INVENTORY_JSON_BYTES) ?? candidate.region;
   const low = Math.max(readable.start, candidate.address - MAX_INVENTORY_JSON_BYTES);
   const high = Math.min(readable.end, candidate.address + MAX_BYTES_AFTER_ANCHOR);
   const anchorAt = candidate.address - low;
-  if (high - low < anchorAt + ANCHOR.length) return null;
+  if (high - low < anchorAt + ANCHOR.length) return "readable memory stops inside the sync key";
   const buf = Buffer.allocUnsafe(high - low);
   const bytesRead = await reader.read(low, buf);
-  if (bytesRead < anchorAt + ANCHOR.length) return null;
+  if (bytesRead < anchorAt + ANCHOR.length) {
+    return `only ${bytesRead} of ${buf.length} bytes read, sync key at ${anchorAt}`;
+  }
   const view = buf.subarray(0, bytesRead);
-  if (!view.subarray(anchorAt, anchorAt + ANCHOR.length).equals(ANCHOR)) return null;
+  if (!view.subarray(anchorAt, anchorAt + ANCHOR.length).equals(ANCHOR)) {
+    return "sync key overwritten since the scan";
+  }
   const span = findInventoryObject(view, anchorAt);
-  if (!span) return null;
+  if (typeof span === "string") return span;
   let parsed: unknown;
   try {
     parsed = JSON.parse(view.toString("utf8", span.start, span.end));
-  } catch {
-    return null;
+  } catch (err) {
+    return parseFailure(err, span.end - span.start);
   }
-  if (!hasInventoryShape(parsed)) return null;
+  if (!hasInventoryShape(parsed)) {
+    return `no inventory list in the ${span.end - span.start}-byte object`;
+  }
   // The anchor may have been rewritten between the walk and this read.
-  if (inventorySyncId(parsed) !== candidate.syncId) return null;
+  if (inventorySyncId(parsed) !== candidate.syncId) return "another sync id since the scan";
   return {
     syncId: candidate.syncId,
     syncTime: syncIdTime(candidate.syncId),
@@ -194,7 +230,7 @@ export function createInventoryCollector(): InventoryCollector {
   const syncTimes = new Set<number>();
   let copies = 0;
   let extractions = 0;
-  let failedExtractions = 0;
+  const rejected: RejectedCopy[] = [];
   // The previous chunk's tail, joined to the next chunk's head when that starts where it ended.
   const joint = Buffer.alloc(ANCHOR_WITH_ID * 2);
   let tailLength = 0;
@@ -245,11 +281,11 @@ export function createInventoryCollector(): InventoryCollector {
         attempts += 1;
         extractions += 1;
         const copy = await extractCandidate(reader, candidate);
-        if (copy) {
+        if (typeof copy !== "string") {
           newest = copy;
           break;
         }
-        failedExtractions += 1;
+        rejected.push({ syncTime: syncIdTime(candidate.syncId), reason: copy });
       }
     },
     result() {
@@ -259,7 +295,7 @@ export function createInventoryCollector(): InventoryCollector {
           copies,
           syncTimes: [...syncTimes].sort((a, b) => b - a).slice(0, MAX_REPORTED_SYNC_TIMES),
           extractions,
-          failedExtractions,
+          rejected,
         },
       };
     },
