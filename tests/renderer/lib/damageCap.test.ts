@@ -4,7 +4,7 @@ import {
   capMultiple,
   damageTypeLabel,
   formatHitDamage,
-  groupDamageCapRows,
+  groupDamageCapWeapons,
   matchDamageCapMissions,
 } from "../../../src/lib/damageCap.js";
 import type { DamageCapMission, MissionRewardSummaryView } from "../../../src/types/ipc.js";
@@ -59,41 +59,49 @@ describe("damage cap missions in the Missions tab", () => {
   });
 });
 
-describe("grouping hits without a real amount", () => {
-  const hit = (sourceLabel: string, base: number, exact: boolean, player?: string) => ({
-    at: base,
-    base,
-    exact,
+describe("grouping capped hits by weapon", () => {
+  const CAP = 2147483647;
+  const hit = (sourceLabel: string, base: number | null, player?: string) => ({
+    at: 1,
+    base: base ?? CAP,
+    exact: base !== null,
     damageType: null,
     sourceLabel,
     sourceType: null,
-    player: player ?? null,
-    mine: player ? false : true,
+    player: player ?? "Me",
+    mine: !player,
   });
 
-  it("folds ≥ hits per source and teammate, after the exact hits", () => {
-    const rows = groupDamageCapRows([
-      { hit: hit("Nokko", 2147483647, false), mission: "Mot" },
-      { hit: hit("Tazron", 9e9, true), mission: "Mot" },
-      { hit: hit("Nokko", 2147483647, false), mission: "Hydron" },
-      { hit: hit("Nokko", 2147483647, false), mission: "Mot" },
-      { hit: hit("Nokko", 2147483647, false, "Oxysifyy"), mission: "Mot" },
-      { hit: hit("Nautilus", 5e10, true), mission: "Hydron" },
+  it("has one entry per weapon and teammate, the most hits first, with all of its hits", () => {
+    const weapons = groupDamageCapWeapons([
+      { hit: hit("Tazicor", 9e9), mission: "Mot" },
+      { hit: { ...hit("Torid", null, "bossip"), times: 64, sharedBy: "bossip" }, mission: "Mot" },
+      { hit: hit("Torid", 5e10, "bossip"), mission: "Mot" },
+      { hit: { ...hit("Tazicor", null), times: 196 }, mission: "Mot" },
+      { hit: hit("Tazicor", 3e12), mission: "Hydron" },
+      { hit: hit("Tazicor", null), mission: "Hydron" },
+      { hit: hit("Torid", 4e9), mission: "Hydron" },
     ]);
-    expect(
-      rows.map((r) => [r.hit.sourceLabel, r.hit.player, r.count, r.mission, r.missions]),
-    ).toEqual([
-      ["Nautilus", null, 1, "Hydron", 1],
-      ["Tazron", null, 1, "Mot", 1],
-      ["Nokko", null, 3, null, 2],
-      ["Nokko", "Oxysifyy", 1, "Mot", 1],
+    expect(weapons.map((w) => [w.sourceLabel, w.player, w.sharedBy, w.count, w.best.base])).toEqual(
+      [
+        ["Tazicor", null, null, 199, 3e12],
+        ["Torid", "bossip", "bossip", 65, 5e10],
+        ["Torid", null, null, 1, 4e9],
+      ],
+    );
+    expect(weapons[0]?.exact.map((row) => [row.hit.base, row.mission])).toEqual([
+      [3e12, "Hydron"],
+      [9e9, "Mot"],
     ]);
+    expect(weapons[0]?.past).toMatchObject({ count: 197, missions: ["Mot", "Hydron"] });
+    expect(weapons[2]?.past).toBeNull();
   });
 
-  it("counts what a folded hit stands for", () => {
-    const folded = { ...hit("Nokko", 2147483647, false), times: 12 };
-    expect(groupDamageCapRows([{ hit: folded }])[0]?.count).toBe(12);
-    const both = [{ hit: folded }, { hit: hit("Nokko", 2147483647, false) }];
-    expect(groupDamageCapRows(both)[0]?.count).toBe(13);
+  it("puts the strongest first between weapons with as many hits", () => {
+    const weapons = groupDamageCapWeapons([
+      { hit: hit("Felarx", null) },
+      { hit: hit("Laetum", 4e9) },
+    ]);
+    expect(weapons.map((w) => w.sourceLabel)).toEqual(["Laetum", "Felarx"]);
   });
 });

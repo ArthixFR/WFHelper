@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { DAMAGE_CAP, DAMAGE_CAP_EXACT_HITS } from "../../config/shared/damageCapTypes";
 import type { CappedHit } from "../../services/damageCapParser";
 import {
   createDamageCapTracker,
@@ -74,14 +75,16 @@ describe("damage cap tracker", () => {
     expect(tracker.state().current).toMatchObject({ missionName: null, count: 1 });
   });
 
-  it("fills the node once the mission names it", () => {
+  it("fills the node once the mission names it, and tells of the mission once it is saved", () => {
     const onChange = vi.fn();
     const tracker = createDamageCapTracker({ onChange, nodeLabel: () => "Mot (Void)" });
     tracker.missionStart(null, null);
     tracker.hit(hit(5e9));
     tracker.missionNode("SolNode4");
     expect(tracker.state().current).toMatchObject({ node: "SolNode4", nodeLabel: "Mot (Void)" });
-    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).not.toHaveBeenCalled();
+    tracker.missionEnd();
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it("reloads the history it wrote and rejects malformed entries", () => {
@@ -140,7 +143,7 @@ describe("damage cap tracker, hits without a real amount", () => {
     expect(senders(reviveDamageCapHistory(old))).toEqual(senders(revived));
   });
 
-  it("keeps every hit of a long mission: one row per source without an amount, the strongest of the rest", () => {
+  it("keeps every hit of a long mission: one row per source without an amount, each of the rest", () => {
     const store = memoryStore();
     let t = 0;
     const tracker = createDamageCapTracker({ store, now: () => t++ });
@@ -149,7 +152,7 @@ describe("damage cap tracker, hits without a real amount", () => {
     // A teammate's hits early on, then far more of the player's own.
     for (let i = 0; i < 5; i++)
       tracker.hit(past, { player: "bossip", mine: false, from: "bossip" });
-    for (let i = 1; i <= 130; i++) tracker.hit(hit(3e9 + i), { player: "Me", mine: true });
+    for (let i = 1; i <= 277; i++) tracker.hit(hit(3e9 + i), { player: "Me", mine: true });
     for (let i = 0; i < 60; i++) tracker.hit(past, { player: "Me", mine: true });
     // The card still gets the latest ones one by one.
     expect(
@@ -160,15 +163,32 @@ describe("damage cap tracker, hits without a real amount", () => {
     ).toBe(true);
     tracker.missionEnd();
     const mission = reviveDamageCapHistory(JSON.parse(JSON.stringify(store.read())))!.missions[0]!;
-    expect(mission.count).toBe(195);
+    expect(mission.count).toBe(342);
     const inexact = mission.hits.filter((h) => !h.exact).map((h) => [h.player, h.times]);
     expect(inexact).toEqual([
       ["Me", 60],
       ["bossip", 5],
     ]);
     const exact = mission.hits.filter((h) => h.exact).map((h) => h.base);
-    expect(exact).toHaveLength(100);
-    expect(Math.min(...exact)).toBe(3e9 + 31);
+    expect(exact).toHaveLength(277);
+    expect(Math.min(...exact)).toBe(3e9 + 1);
+  });
+
+  it("counts the weakest amounts as plain capped hits in a mission with far too many", () => {
+    const store = memoryStore();
+    let t = 0;
+    const tracker = createDamageCapTracker({ store, now: () => t++ });
+    tracker.missionStart("A", null);
+    const extra = 50;
+    for (let i = 1; i <= DAMAGE_CAP_EXACT_HITS + extra; i++) tracker.hit(hit(3e9 + i));
+    tracker.missionEnd();
+    const mission = reviveDamageCapHistory(JSON.parse(JSON.stringify(store.read())))!.missions[0]!;
+    const exact = mission.hits.filter((h) => h.exact).map((h) => h.base);
+    expect(exact).toHaveLength(DAMAGE_CAP_EXACT_HITS);
+    expect(Math.min(...exact)).toBe(3e9 + extra + 1);
+    expect(mission.hits.filter((h) => !h.exact)).toMatchObject([
+      { base: DAMAGE_CAP, times: extra },
+    ]);
   });
 
   describe("one hit two PCs tell of", () => {

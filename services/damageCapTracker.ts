@@ -17,8 +17,8 @@ const HISTORY_VERSION = 1;
 const MAX_LABEL_CHARS = 120;
 const MAX_ID_CHARS = 256;
 const MAX_PLAYER_CHARS = 64;
-/** Far more than a mission's exact hits and its sources together. */
-const MAX_STORED_HITS = 400;
+/** A mission's exact hits, and far more than its sources. */
+const MAX_STORED_HITS = DAMAGE_CAP_EXACT_HITS + 300;
 /** Kept one by one while the mission runs, for the card and for a late twin. */
 const RECENT_HITS = 20;
 /** Two PCs tell of the same hit within this: a batch, the ping and a late log line. */
@@ -55,6 +55,7 @@ interface DamageCapTrackerDeps {
   sourceLabel?: (sourceType: string) => string | null;
   nodeLabel?: (nodeId: string) => string | null;
   store?: DamageCapStore;
+  /** A mission went to the history. */
   onChange?: () => void;
 }
 
@@ -135,28 +136,34 @@ export function reviveDamageCapHistory(raw: unknown): StoredHistory | null {
   };
 }
 
-/** Folds the hits past the first `single` that have no amount, and drops the weakest of the
- *  others when there are too many. */
+/** Folds the hits past the first `single` that have no amount, and the weakest of the others
+ *  when there are too many. */
 function compacted(hits: readonly DamageCapHit[], single: number): DamageCapHit[] {
+  const older = hits.slice(single);
+  const exact = older.filter((hit) => hit.exact);
+  const weakest = new Set(
+    exact.length > DAMAGE_CAP_EXACT_HITS
+      ? exact.sort((a, b) => b.base - a.base).slice(DAMAGE_CAP_EXACT_HITS)
+      : [],
+  );
+  const kept: DamageCapHit[] = [];
   const folded = new Map<string, DamageCapHit>();
-  let exact: DamageCapHit[] = [];
-  for (const hit of hits.slice(single)) {
-    if (hit.exact) {
-      exact.push(hit);
+  for (const hit of older) {
+    if (hit.exact && !weakest.has(hit)) {
+      kept.push(hit);
       continue;
     }
     const key = [hit.sourceLabel, hit.player, hit.mine, hit.sharedBy].join("\u0000");
     const newer = folded.get(key);
     folded.set(
       key,
-      newer ? { ...newer, times: (newer.times ?? 1) + (hit.times ?? 1) } : { ...hit },
+      newer
+        ? { ...newer, times: (newer.times ?? 1) + (hit.times ?? 1) }
+        : { ...hit, base: DAMAGE_CAP, exact: false },
     );
   }
-  if (exact.length > DAMAGE_CAP_EXACT_HITS) {
-    exact = exact.sort((a, b) => b.base - a.base).slice(0, DAMAGE_CAP_EXACT_HITS);
-  }
-  const older = [...exact, ...folded.values()].sort((a, b) => b.at - a.at);
-  return [...hits.slice(0, single), ...older];
+  const rest = [...kept, ...folded.values()].sort((a, b) => b.at - a.at);
+  return [...hits.slice(0, single), ...rest];
 }
 
 function leafOf(sourceType: string | null): string {
@@ -245,7 +252,6 @@ export function createDamageCapTracker(deps: DamageCapTrackerDeps = {}) {
       if (!current || current.node) return;
       current.node = node;
       current.nodeLabel = deps.nodeLabel?.(node) ?? null;
-      if (current.count > 0) deps.onChange?.();
     },
 
     missionEnd(): void {
@@ -262,7 +268,6 @@ export function createDamageCapTracker(deps: DamageCapTrackerDeps = {}) {
         twin.exact = true;
         twin.damageType = damageTypeKey(hit.damageType);
         current.maxBase = Math.max(current.maxBase, twin.base);
-        deps.onChange?.();
         return current;
       }
       const entry: DamageCapHit = {
@@ -282,7 +287,6 @@ export function createDamageCapTracker(deps: DamageCapTrackerDeps = {}) {
       current.count += 1;
       current.maxBase = Math.max(current.maxBase, entry.base);
       current.hits = compacted([entry, ...current.hits], RECENT_HITS);
-      deps.onChange?.();
       return current;
     },
 

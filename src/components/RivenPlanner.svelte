@@ -391,7 +391,7 @@
   <div class="flex flex-col gap-3">
     <div class="flex flex-col gap-1.5">
       <span class="font-display text-xs uppercase tracking-[0.06em] text-text-muted"
-        >{$tr("rivens.finder.weapon")}</span
+        >{$tr("common.weapon")}</span
       >
       <div class="relative">
         <ThemedInput

@@ -3,6 +3,7 @@
 
   import { MISSION_REWARDS_PAGE_SIZE } from "../../config/shared/missionRewardsTypes.js";
   import HeaderTabs from "../components/HeaderTabs.svelte";
+  import Chevron from "../components/missions/Chevron.svelte";
   import DamageCapHitList from "../components/missions/DamageCapHitList.svelte";
   import MissionDamageCap from "../components/missions/MissionDamageCap.svelte";
   import MissionMeta from "../components/missions/MissionMeta.svelte";
@@ -103,14 +104,15 @@
       return { summary, rows, totals: rewardRowTotals(rows), capped };
     }),
   );
-  // Every capped hit of the missions listed below, strongest first.
+  // Every capped hit of the missions listed below.
   const periodCapped = $derived(
-    entries
-      .flatMap((entry) => {
-        const mission = missionName(entry.summary, $tr("common.unknown"));
-        return entry.capped.flatMap((capped) => capped.hits.map((hit) => ({ hit, mission })));
-      })
-      .sort((a, b) => b.hit.base - a.hit.base),
+    entries.flatMap((entry) => {
+      const mission = missionName(entry.summary, $tr("common.unknown"));
+      return entry.capped.flatMap((capped) => capped.hits.map((hit) => ({ hit, mission })));
+    }),
+  );
+  const periodCappedCount = $derived(
+    entries.flatMap((entry) => entry.capped).reduce((sum, { count }) => sum + count, 0),
   );
   const VALUE_CELLS: {
     attr: string;
@@ -224,20 +226,6 @@
     if (searchTimer) clearTimeout(searchTimer);
   });
 </script>
-
-{#snippet chevron(rotated: boolean, shrink: boolean)}
-  <svg
-    viewBox="0 0 16 16"
-    width="10"
-    height="10"
-    class="{shrink ? 'shrink-0 ' : ''}transition-transform duration-150 {rotated
-      ? 'rotate-90'
-      : ''}"
-    aria-hidden="true"
-  >
-    <path d="M5 3l6 5-6 5z" fill="currentColor" />
-  </svg>
-{/snippet}
 
 {#snippet entryCells(entry: (typeof entries)[number])}
   <span class="w-28 shrink-0 tabular-nums text-text-muted">
@@ -399,7 +387,7 @@
               data-missions-items-toggle
               onclick={() => (showPeriodItems = !showPeriodItems)}
             >
-              {@render chevron(showPeriodItems, false)}
+              <Chevron open={showPeriodItems} />
               {$tr("missions.itemsReceived", { count: formatNumber(periodRows.length, $locale) })}
             </button>
             {#if showPeriodItems}
@@ -415,14 +403,13 @@
               data-missions-capped-toggle
               onclick={() => (showPeriodCapped = !showPeriodCapped)}
             >
-              {@render chevron(showPeriodCapped, false)}
+              <Chevron open={showPeriodCapped} />
               {$tr("missions.damageCap.periodToggle", {
-                count: formatNumber(periodCapped.length, $locale),
+                count: formatNumber(periodCappedCount, $locale),
               })}
             </button>
             {#if showPeriodCapped}
-              <!-- A little room between the text and the scrollbar. -->
-              <DamageCapHitList rows={periodCapped} class="max-h-[420px] overflow-y-auto px-2" />
+              <DamageCapHitList rows={periodCapped} total={periodCappedCount} />
             {/if}
           {/if}
         </ThemedPanel>
@@ -461,7 +448,7 @@
                     data-mission-toggle={summary.id}
                     onclick={() => toggle(summary.id)}
                   >
-                    {@render chevron(open, true)}
+                    <Chevron {open} />
                     {@render entryCells(entry)}
                   </button>
                 {/if}

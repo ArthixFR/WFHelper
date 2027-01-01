@@ -71,50 +71,60 @@ export function matchDamageCapMissions(
   return matched;
 }
 
-interface DamageCapRow {
-  hit: DamageCapHit;
-  /** Where it happened; null for a group spread over several missions. */
-  mission: string | null;
-  /** Hits this row stands for: above 1 for a group of "≥" hits. */
+/** What one weapon did, or a warframe or a companion. */
+export interface DamageCapWeapon {
+  key: string;
+  sourceLabel: string;
+  sourceType: string | null;
+  /** The teammate who dealt the hits; null for the player's own. */
+  player: string | null;
+  /** The friend whose app sent some of a teammate's hits. */
+  sharedBy: string | null;
+  /** Every hit, with an amount or not. */
   count: number;
-  /** Missions the row covers, when it lists them. */
-  missions: number;
+  best: DamageCapHit;
+  /** Hits with a real amount, strongest first. */
+  exact: Array<{ hit: DamageCapHit; mission: string | null }>;
+  /** Hits that all read "≥ 2.1B", and the missions they come from. */
+  past: { hit: DamageCapHit; count: number; missions: string[] } | null;
 }
 
-/** Hits without a real amount all read "≥ 2.1B", so they fold into one row per
- *  source (and teammate); exact hits stay one row each, strongest first. */
-export function groupDamageCapRows(
+/** One entry per weapon and teammate, the one with the most hits first. */
+export function groupDamageCapWeapons(
   rows: ReadonlyArray<{ hit: DamageCapHit; mission?: string }>,
-): DamageCapRow[] {
-  const exact: DamageCapRow[] = [];
-  const groups = new Map<string, DamageCapRow & { names: Set<string> }>();
+): DamageCapWeapon[] {
+  const weapons = new Map<string, DamageCapWeapon>();
   for (const { hit, mission } of rows) {
+    const player = hit.mine === false ? hit.player : null;
+    const key = `${hit.sourceLabel}\u0000${player ?? ""}`;
+    let weapon = weapons.get(key);
+    if (!weapon) {
+      const { sourceLabel, sourceType } = hit;
+      weapon = {
+        key,
+        sourceLabel,
+        sourceType,
+        player,
+        sharedBy: null,
+        count: 0,
+        best: hit,
+        exact: [],
+        past: null,
+      };
+      weapons.set(key, weapon);
+    }
+    const times = hit.times ?? 1;
+    weapon.count += times;
+    if (hit.base > weapon.best.base) weapon.best = hit;
+    if (player) weapon.sharedBy ??= hit.sharedBy ?? null;
     if (hit.exact) {
-      exact.push({ hit, mission: mission ?? null, count: 1, missions: mission ? 1 : 0 });
+      weapon.exact.push({ hit, mission: mission ?? null });
       continue;
     }
-    const key = `${hit.sourceLabel}\u0000${hit.mine === false ? (hit.player ?? "") : ""}`;
-    const group = groups.get(key);
-    const times = hit.times ?? 1;
-    if (group) {
-      group.count += times;
-      if (mission) group.names.add(mission);
-    } else {
-      groups.set(key, {
-        hit,
-        mission: null,
-        count: times,
-        missions: 0,
-        names: new Set(mission ? [mission] : []),
-      });
-    }
+    weapon.past ??= { hit, count: 0, missions: [] };
+    weapon.past.count += times;
+    if (mission && !weapon.past.missions.includes(mission)) weapon.past.missions.push(mission);
   }
-  const grouped = [...groups.values()]
-    .map(({ names, ...row }) => ({
-      ...row,
-      mission: names.size === 1 ? [...names][0]! : null,
-      missions: names.size,
-    }))
-    .sort((a, b) => b.count - a.count);
-  return [...exact.sort((a, b) => b.hit.base - a.hit.base), ...grouped];
+  for (const weapon of weapons.values()) weapon.exact.sort((a, b) => b.hit.base - a.hit.base);
+  return [...weapons.values()].sort((a, b) => b.count - a.count || b.best.base - a.best.base);
 }

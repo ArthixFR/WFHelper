@@ -2,9 +2,9 @@
 
 /** The int32 ceiling the game clamps a hit to. */
 export const DAMAGE_CAP = 2_147_483_647;
-/** Hits with a real amount kept per mission, the strongest ones; the count and the record
- *  still cover every hit. */
-export const DAMAGE_CAP_EXACT_HITS = 100;
+/** Hits kept with their real amount per mission: every one of them, short of a mission no
+ *  player runs. Past it the weakest count as hits without an amount. */
+export const DAMAGE_CAP_EXACT_HITS = 2_000;
 /** Missions with capped hits kept in the history. */
 export const DAMAGE_CAP_HISTORY_LIMIT = 100;
 
@@ -39,12 +39,12 @@ export interface DamageCapMission {
   node: string | null;
   nodeLabel: string | null;
   missionName: string | null;
-  /** Every capped hit seen, including those past the kept list. */
+  /** Every capped hit seen; missions saved by older versions listed fewer. */
   count: number;
   /** Highest real damage of the mission. */
   maxBase: number;
   /** Newest first. Older ones without an amount read the same, so they are one per source
-   *  and player; of those with one, DAMAGE_CAP_EXACT_HITS stay. */
+   *  and player. */
   hits: DamageCapHit[];
 }
 

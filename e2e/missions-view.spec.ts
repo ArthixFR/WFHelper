@@ -185,6 +185,36 @@ const SUMMARIES: SeedSummary[] = [
 ];
 
 // Hits far past the cap, on the newest mission: the last column has to fit the multiple.
+const CAP = 2_147_483_647;
+const cappedHit = (sourceLabel: string, base: number, player = "Me") => ({
+  at: NOW - 2 * MINUTE,
+  base,
+  exact: base > CAP,
+  damageType: base > CAP ? "electricity" : null,
+  sourceLabel,
+  sourceType: null,
+  player,
+  mine: player === "Me",
+  ...(player === "bossip" ? { sharedBy: "bossip" } : {}),
+});
+/** A long survival: 655 hits listed, and 10 an older version would have left out. */
+const CAPPED_HITS = [
+  cappedHit("Tazicor", 687_581e15),
+  ...Array.from({ length: 249 }, (_, i) => cappedHit("Tazicor", 3e12 + i * 1e10)),
+  { ...cappedHit("Tazicor", CAP), times: 109 },
+  ...Array.from({ length: 25 }, (_, i) => cappedHit("Nautilus Prime", 3e10 + i * 1e9)),
+  { ...cappedHit("Nautilus Prime", CAP), times: 69 },
+  ...Array.from({ length: 20 }, (_, i) => cappedHit("Torid", 561e15 / (i + 1), "bossip")),
+  { ...cappedHit("Torid", CAP, "bossip"), times: 64 },
+  { ...cappedHit("Laetum", CAP), times: 72 },
+  { ...cappedHit("Banshee Prime", CAP), times: 16 },
+  { ...cappedHit("Felarx", CAP), times: 14 },
+  { ...cappedHit("Laetum", CAP, "bossip"), times: 8 },
+  cappedHit("Operator Amp", 487e9),
+  cappedHit("Operator Amp", 5e9),
+  { ...cappedHit("Huras Kubrow", CAP, "bossip"), times: 6 },
+];
+
 const DAMAGE_CAP_HISTORY = {
   version: 1,
   missions: [
@@ -195,18 +225,9 @@ const DAMAGE_CAP_HISTORY = {
       node: "SolNode25",
       nodeLabel: null,
       missionName: null,
-      count: 2,
+      count: 665,
       maxBase: 687_581e15,
-      hits: [687_581e15, 344_416e6].map((base, i) => ({
-        at: NOW - (2 + i) * MINUTE,
-        base,
-        exact: true,
-        damageType: "electricity",
-        sourceLabel: "Tazicor",
-        sourceType: null,
-        player: null,
-        mine: true,
-      })),
+      hits: CAPPED_HITS,
     },
   ],
 };
@@ -373,26 +394,52 @@ test.describe("Missions view", () => {
     await page.screenshot({ path: test.info().outputPath("missions-all.png") });
   });
 
-  test("shows a hit far past the damage cap in full", async () => {
+  test("lists every capped hit by weapon, a far one in full", async () => {
     await openMissions();
-    await page.locator("[data-missions-capped-toggle]").click();
-    const lists = page.locator("[data-damage-cap-hits]");
-    await expect(lists).toHaveCount(2);
-    for (const list of await lists.all()) {
-      const cells = [list.getByText("687,581,000T"), list.getByText("×320,179,853,737")];
-      for (const cell of [list, ...cells]) {
-        await expect(cell).toBeVisible();
-        expect(await cell.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-      }
-      // The rows share their columns, so a short multiple still ends on the same edge.
-      const edges = await list
-        .locator("li > span:last-child")
-        .evaluateAll((spans) =>
-          spans.map((span) => Math.round(span.getBoundingClientRect().right)),
-        );
-      expect(new Set(edges).size).toBe(1);
-    }
+    const latest = page.locator("[data-missions-latest] [data-mission-damage-cap]");
+    await expect(latest).toContainText("665 capped hits");
+    const weapons = latest.locator("[data-damage-cap-weapon]");
+    await expect(weapons).toHaveCount(5);
+    await expect(latest.locator("[data-damage-cap-count]")).toHaveText([
+      "359",
+      "94",
+      "84",
+      "72",
+      "16",
+      "30",
+    ]);
+    await expect(latest.locator("[data-damage-cap-player]")).toHaveText(["bossip"]);
+    await expect(latest.locator("[data-shared-by]")).toHaveCount(1);
+    await expect(latest.locator("[data-damage-cap-unlisted]")).toContainText("10 more hits");
+    await latest.scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath("missions-damage-cap.png") });
+
+    // The multiple is a tooltip on every amount, the record included.
+    const multiple = "×320,179,853,737 the damage cap";
+    const record = weapons.first().locator("[data-damage-cap-amount]").first();
+    await expect(record).toHaveText("687,581,000T");
+    await expect(record).toHaveAttribute("title", multiple);
+    await expect(latest.getByText("Record 687,581,000T")).toHaveAttribute("title", multiple);
+    expect(await record.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+    // A weapon opens on all of its hits.
+    await weapons.first().locator("[data-damage-cap-toggle]").click();
+    const hits = weapons.first().locator("[data-damage-cap-hits] > li");
+    await expect(hits).toHaveCount(201);
+    await expect(hits.last().locator("[data-damage-cap-past]")).toHaveText("×109");
+    await weapons.first().locator("[data-damage-cap-more]").click();
+    await expect(hits).toHaveCount(251);
+    await expect(weapons.first().locator("[data-damage-cap-more]")).toHaveCount(0);
+    await latest.locator("[data-damage-cap-others] [data-damage-cap-toggle]").click();
+    await expect(weapons).toHaveCount(9);
+    await latest.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("missions-damage-cap-open.png") });
+
+    // The period list reads the same, each hit with its mission.
+    const toggle = page.locator("[data-missions-capped-toggle]");
+    await expect(toggle).toHaveText("Capped hits (665)");
+    await toggle.click();
+    await expect(page.locator("[data-damage-cap-weapons]")).toHaveCount(2);
   });
 
   test("shows a hosted mission's pace and only the time of a joined one", async () => {

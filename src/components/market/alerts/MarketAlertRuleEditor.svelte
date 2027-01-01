@@ -530,7 +530,7 @@
       </label>
       {#if kind === "riven"}
         <label class="flex flex-col gap-1 text-sm">
-          <span class="text-text-secondary">{$tr("rivens.finder.weapon")}</span>
+          <span class="text-text-secondary">{$tr("common.weapon")}</span>
           <input
             class="rounded-[var(--radius-md)] border border-[color:var(--ui-control-border)] bg-[var(--ui-control-bg)] px-2.5 py-2 text-sm text-text-primary outline-none"
             list="market-alert-weapon-names"

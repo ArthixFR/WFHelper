@@ -14,9 +14,7 @@
 
   const count = $derived(missions.reduce((sum, mission) => sum + mission.count, 0));
   const record = $derived(Math.max(...missions.map((mission) => mission.maxBase)));
-  const hits = $derived(
-    [...missions.flatMap((mission) => mission.hits)].sort((a, b) => b.base - a.base),
-  );
+  const rows = $derived(missions.flatMap((mission) => mission.hits.map((hit) => ({ hit }))));
 </script>
 
 <div class="flex flex-col gap-1" data-mission-damage-cap>
@@ -32,12 +30,16 @@
         ? $tr("missions.damageCap.hitsOne", { count })
         : $tr("missions.damageCap.hits", { count })}
     </span>
-    <span class="font-semibold tabular-nums text-warning">
+    <span
+      class="font-semibold tabular-nums text-warning"
+      title={record > DAMAGE_CAP
+        ? $tr("missions.damageCap.multiple", { multiple: capMultiple(record, $locale) })
+        : $tr("overlay.damageCap.inexact")}
+    >
       {$tr("overlay.damageCap.record", {
         value: formatHitDamage(record, record > DAMAGE_CAP, $locale),
       })}
-      {capMultiple(record, $locale)}
     </span>
   </div>
-  <DamageCapHitList rows={hits.map((hit) => ({ hit }))} />
+  <DamageCapHitList {rows} total={count} />
 </div>
