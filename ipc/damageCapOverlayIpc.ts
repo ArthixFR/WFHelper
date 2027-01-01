@@ -291,6 +291,8 @@ function onEeLogLine(line: string, source: "dbwin" | "file"): void {
   }
   // A client's log only has its own hits, so there an unknown owner is the player too.
   if (owner.mine ?? !squadShare.isSelfHost()) squadShare.publishHit(hit);
+  // A teammate without the app: nobody but the host can tell the friends of their hits.
+  else if (owner.player && hit.base !== null) squadShare.publishHit(hit, owner.player);
   const described = `${hit.base === null ? "past the cap" : hit.base.toExponential(3)} ${hit.damageType ?? "?"} from ${hit.sourceType ?? "?"} (${owner.player ?? "unknown player"})`;
   // Only a teammate's known hit is dropped: an unknown owner may be the player's.
   if (owner.mine === false && ctx.overlaySettings.damageCapOnlyMine !== false) {
@@ -314,9 +316,10 @@ function onLinkedFriendHit(hit: CappedHit, player: string): void {
 }
 
 /** Hits a friend's app sent, shown as the squad's hits in a host's own log are. */
-export function addFriendHits({ from, player, mine, hits }: HitReport): void {
+export function addFriendHits({ from, player, mine, friend, hits }: HitReport): void {
   // Their mission can go on after this player left it.
   if (!tracker.current()) return;
+  if (!mine && !friend && ctx.overlaySettings.damageCapOnlyMine !== false) return;
   let mission: DamageCapMission | null = null;
   for (const hit of hits) {
     mission = tracker.hit(

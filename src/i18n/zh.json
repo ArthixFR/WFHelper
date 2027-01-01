@@ -1607,7 +1607,7 @@
   "settings.damageCapSeconds": "最后一次命中后伤害上限卡片的显示时间（秒）",
   "settings.damageCapSecondsHint": "0 表示一直显示到任务结束",
   "settings.damageCapOnlyMine": "只显示我的触顶命中",
-  "settings.damageCapOnlyMineHint": "仅限主机：作为主机时，游戏也会记录小队成员的命中。关闭后将显示玩家名称。",
+  "settings.damageCapOnlyMineHint": "小队成员的命中来自主机的日志：你担任主机时来自你的日志，否则来自与你分享的好友。关闭后将显示玩家名称。",
   "settings.killPaceOverlay": "实时每分钟击杀数（单人或担任主机时）",
   "squadShare.title": "与好友分享",
   "squadShare.desc": "你担任主机时，小队中的好友可以实时看到你的击杀数和仲裁数据，任务结束后还能看到该任务的击杀统计，或完整的仲裁或利润收割者记录。超过伤害上限的命中会双向分享，与谁是主机无关。双方都需要在 WFHelper 中开启分享。",

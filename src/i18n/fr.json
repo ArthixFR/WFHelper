@@ -1466,7 +1466,7 @@
   "settings.damageCapSeconds": "Carte du cap de dégâts après le dernier coup (secondes)",
   "settings.damageCapSecondsHint": "0 la garde affichée jusqu'à la fin de la mission",
   "settings.damageCapOnlyMine": "Afficher uniquement mes coups plafonnés",
-  "settings.damageCapOnlyMineHint": "Hôte uniquement : en tant qu'hôte, le jeu journalise aussi les coups de l'escouade. Désactivé, ils s'affichent avec le pseudo du joueur.",
+  "settings.damageCapOnlyMineHint": "Les coups de l'escouade viennent du log de l'hôte : le vôtre si vous êtes l'hôte, ou celui d'un ami qui le partage. Désactivé, ils s'affichent avec le pseudo du joueur.",
   "settings.killPaceOverlay": "Éliminations par minute en direct, en solo ou en hôte",
   "squadShare.title": "Partage entre amis",
   "squadShare.desc": "Quand vous êtes l'hôte, les amis de votre escouade voient vos éliminations et vos chiffres d'Arbitrage en direct, puis les éliminations de la mission terminée, ou toute l'analyse d'un Arbitrage ou de Profit-Taker. Les coups au-delà du plafond de dégâts vont dans les deux sens, quel que soit l'hôte. Chacun doit avoir WFHelper avec le partage activé.",

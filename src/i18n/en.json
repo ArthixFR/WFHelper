@@ -1619,7 +1619,7 @@
   "settings.damageCapSeconds": "Damage cap card after the last hit (seconds)",
   "settings.damageCapSecondsHint": "0 keeps it up until the end of the mission",
   "settings.damageCapOnlyMine": "Show only my capped hits",
-  "settings.damageCapOnlyMineHint": "Host only: as host, the game also logs your squad's hits. Off, they show with the player's name.",
+  "settings.damageCapOnlyMineHint": "Your squad's hits come from the host's log: yours when you host, or that of a friend who shares it. Off, they show with the player's name.",
   "settings.killPaceOverlay": "Live kills per minute, solo or as host",
   "squadShare.title": "Share with friends",
   "squadShare.desc": "When you host, friends in your squad see your live kills and arbitration figures, then the kills of the finished mission, or the whole arbitration or Profit-Taker run. Hits past the damage cap go both ways, whoever hosts. Each of you needs WFHelper with sharing on.",

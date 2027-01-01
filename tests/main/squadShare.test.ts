@@ -230,7 +230,13 @@ describe("sharing with friends", () => {
   it("takes hits from any friend in the squad, in their own name", () => {
     const { share, receive, onHits, feed } = inBossipsSquad();
     receive(KAI, { type: "hits", hits: [HIT] });
-    expect(onHits).toHaveBeenCalledWith({ from: "Kai", player: "Kai", mine: false, hits: [HIT] });
+    expect(onHits).toHaveBeenCalledWith({
+      from: "Kai",
+      player: "Kai",
+      mine: false,
+      friend: true,
+      hits: [HIT],
+    });
     share.setShowFriendHits(false);
     receive(KAI, { type: "hits", hits: [HIT] });
     share.setShowFriendHits(true);
@@ -314,20 +320,35 @@ describe("sharing with friends", () => {
     ]);
   });
 
-  it("takes a teammate's hits from the host alone, about itself or a friend", () => {
-    const { share, receive, onHits } = inBossipsSquad();
+  it("takes a teammate's hits from the host alone, about anyone in the squad", () => {
+    const { share, receive, onHits, feed } = inBossipsSquad();
+    feed(add("Oxysifyy", 4));
     const about = (player: string): SquadMessage => ({ type: "squad-hits", player, hits: [HIT] });
     receive(KAI, about("ArthixFR"));
     receive(BOSSIP, about("Stranger"));
     expect(onHits).not.toHaveBeenCalled();
     receive(BOSSIP, about("ArthixFR"));
     receive(BOSSIP, about("Kai"));
+    receive(BOSSIP, about("Oxysifyy"));
+    // That setting is about friends; the card has its own for the rest of the squad.
     share.setShowFriendHits(false);
     receive(BOSSIP, about("Kai"));
-    expect(onHits.mock.calls.map(([report]) => [report.from, report.player, report.mine])).toEqual([
-      ["bossip", "ArthixFR", true],
-      ["bossip", "Kai", false],
+    receive(BOSSIP, about("Oxysifyy"));
+    expect(
+      onHits.mock.calls.map(([{ from, player, mine, friend }]) => [from, player, mine, friend]),
+    ).toEqual([
+      ["bossip", "ArthixFR", true, false],
+      ["bossip", "Kai", false, true],
+      ["bossip", "Oxysifyy", false, false],
+      ["bossip", "Oxysifyy", false, false],
     ]);
+  });
+
+  it("does not send a name a friend's app would refuse", () => {
+    const { share, link } = inBossipsSquad();
+    share.publishHit(HIT, "na/me");
+    vi.advanceTimersByTime(250);
+    expect(link.send).not.toHaveBeenCalled();
   });
 
   it("says once that its own mission is over", () => {

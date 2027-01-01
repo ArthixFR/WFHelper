@@ -43,7 +43,7 @@
           <span class="max-w-[50%] shrink-0 truncate text-xs text-accent" data-damage-cap-player>
             {hit.player}
           </span>
-          {#if hit.shared}<SharedMark name={hit.player} class="self-center text-accent" />{/if}
+          {#if hit.sharedBy}<SharedMark name={hit.sharedBy} class="self-center text-accent" />{/if}
         {/if}
       </span>
       <span class="text-xs text-text-muted">{damageTypeLabel(hit.damageType, $tr)}</span>

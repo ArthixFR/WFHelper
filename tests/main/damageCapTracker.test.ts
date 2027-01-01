@@ -129,10 +129,15 @@ describe("damage cap tracker, hits without a real amount", () => {
     tracker.hit(hit(4e9), { player: "bossip", mine: false, from: "bossip" });
     tracker.missionEnd();
     const revived = reviveDamageCapHistory(JSON.parse(JSON.stringify(saved)));
-    expect(revived?.missions[0]?.hits.map(({ player, shared }) => [player, shared])).toEqual([
-      ["bossip", true],
+    const senders = (history: typeof revived) =>
+      history?.missions[0]?.hits.map(({ player, sharedBy }) => [player, sharedBy]);
+    expect(senders(revived)).toEqual([
+      ["bossip", "bossip"],
       ["Oxysifyy", undefined],
     ]);
+    // As the first test versions wrote it.
+    const old = JSON.parse(JSON.stringify(saved).replace('"sharedBy":"bossip"', '"shared":true'));
+    expect(senders(reviveDamageCapHistory(old))).toEqual(senders(revived));
   });
 
   it("keeps every hit of a long mission: one row per source without an amount, the strongest of the rest", () => {

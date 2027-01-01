@@ -57,6 +57,8 @@ export interface HitReport {
   /** Who dealt them: the friend, or a teammate or this player when the friend hosts. */
   player: string;
   mine: boolean;
+  /** They are a friend too, and not only in the squad. */
+  friend: boolean;
   hits: SharedHit[];
 }
 
@@ -237,10 +239,9 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
   function onHits(friend: StoredFriend, player: string, hits: SharedHit[]): void {
     const name = player.toLowerCase();
     const mine = squad.self()?.toLowerCase() === name;
-    const known = nearFriends().some((other) => other.name.toLowerCase() === name);
-    if (mine || (known && current().showFriendHits)) {
-      listeners?.onHits({ from: friend.name, player, mine, hits });
-    }
+    const isFriend = nearFriends().some((other) => other.name.toLowerCase() === name);
+    if (isFriend ? !current().showFriendHits : !mine && !squad.has(player)) return;
+    listeners?.onHits({ from: friend.name, player, mine, friend: isFriend, hits });
   }
 
   function onResult(
@@ -436,6 +437,8 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
 
     /** A hit of this player's, or one of `player`'s that only the host's log has. */
     publishHit(hit: SharedHit, player: string | null = null): void {
+      // A friend's app refuses a whole message for a name it cannot make out.
+      if (player !== null && !isPlayerName(player)) return;
       const entry = { at: now(), hit: toSharedHit(hit), player };
       for (const { key } of nearFriends()) {
         const waiting = waitingHits.get(key) ?? [];

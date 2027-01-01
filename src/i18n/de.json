@@ -627,7 +627,7 @@
   "settings.damageCapSeconds": "Schadensobergrenze-Karte nach dem letzten Treffer (Sekunden)",
   "settings.damageCapSecondsHint": "0 lässt sie bis zum Missionsende stehen",
   "settings.damageCapOnlyMine": "Nur meine gedeckelten Treffer anzeigen",
-  "settings.damageCapOnlyMineHint": "Nur als Host: Als Host protokolliert das Spiel auch die Treffer des Trupps. Aus: Sie werden mit dem Spielernamen angezeigt.",
+  "settings.damageCapOnlyMineHint": "Die Treffer des Trupps stammen aus dem Protokoll des Hosts: aus deinem, wenn du hostest, oder aus dem eines Freundes, der es teilt. Aus: Sie werden mit dem Spielernamen angezeigt.",
   "settings.killPaceOverlay": "Tötungen pro Minute live, solo oder als Host",
   "squadShare.title": "Mit Freunden teilen",
   "squadShare.desc": "Wenn du hostest, sehen Freunde in deinem Trupp deine Tötungen und Arbitrationswerte live und danach die Tötungen der beendeten Mission oder den ganzen Arbitrations- oder Profit-Taker-Lauf. Treffer über der Schadensgrenze gehen in beide Richtungen, egal wer hostet. Jeder braucht WFHelper mit aktiviertem Teilen.",
