@@ -11,14 +11,11 @@ import {
   setLayoutViewport,
   type ElectronTestHarness,
 } from "./electronTestHarness";
+import { recentTradeDate } from "./tradeDates";
 
-// Rows must land inside the default year-to-date window whatever day CI runs on,
-// so they sit two days back but never before the second of January.
 const NOW = new Date();
 const YEAR = NOW.getFullYear();
-const SEEDED_AT = new Date(
-  Math.max(NOW.getTime() - 2 * 86_400_000, new Date(YEAR, 0, 2).getTime()),
-).toISOString();
+const SEEDED_AT = recentTradeDate(NOW).toISOString();
 
 const LEDGER_ROWS = [
   {

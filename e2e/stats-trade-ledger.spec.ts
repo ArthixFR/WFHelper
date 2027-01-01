@@ -8,6 +8,7 @@ import {
   launchElectronTestHarness,
   type ElectronTestHarness,
 } from "./electronTestHarness";
+import { recentTradeDate } from "./tradeDates";
 
 const LIVE_ROWS = 305;
 const PAGE_ROWS = 300;
@@ -31,12 +32,11 @@ function trade(id: string, date: string, partner: string) {
 }
 
 function liveTrades(): unknown[] {
-  const year = new Date().getFullYear();
-  return Array.from({ length: LIVE_ROWS }, (_, index) => {
-    const minute = String(index % 60).padStart(2, "0");
-    const hour = String(Math.floor(index / 60)).padStart(2, "0");
-    return trade(`live-${index}`, `${year}-01-02T${hour}:${minute}:00.000Z`, "LivePartner");
-  });
+  // A millisecond apart, so that all of them are older than the trade that comes in live.
+  const first = recentTradeDate(new Date()).getTime();
+  return Array.from({ length: LIVE_ROWS }, (_, index) =>
+    trade(`live-${index}`, new Date(first + index).toISOString(), "LivePartner"),
+  );
 }
 
 test.describe("Stats trade list", () => {

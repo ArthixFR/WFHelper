@@ -9,14 +9,15 @@ import {
   openView,
   type ElectronTestHarness,
 } from "./electronTestHarness";
+import { recentTradeDate, twoDaysBefore } from "./tradeDates";
 
-// Rows must land inside the default year-to-date window whatever day CI runs on,
-// so they sit two days back but never before the second of January.
 const NOW = new Date();
-const BASE = Math.max(NOW.getTime() - 2 * 86_400_000, new Date(NOW.getFullYear(), 0, 2).getTime());
+const BASE = recentTradeDate(NOW).getTime();
 const SOLD_AT = new Date(BASE).toISOString();
 const SWAPPED_AT = new Date(BASE + 60_000).toISOString();
 const BOUGHT_AT = new Date(BASE + 120_000).toISOString();
+// The import leaves today's totals to the app, and on January 1 the trades are of today.
+const TOTALS_AT = twoDaysBefore(NOW).toISOString();
 
 const SOBEK = {
   name: "/AF_Special/Riven/Sobek/Visi-toxican",
@@ -63,7 +64,7 @@ const LEGACY_ROWS = [
 // A fresh AlecaFrame export: one new purchase on top of the two trades above.
 const EXPORT = {
   generalDataPoints: [
-    { ts: SOLD_AT, plat: 100, credits: 0, endo: 0, ducats: 0, aya: 0, vitus: 0, trades: 3 },
+    { ts: TOTALS_AT, plat: 100, credits: 0, endo: 0, ducats: 0, aya: 0, vitus: 0, trades: 3 },
   ],
   trades: [
     {
