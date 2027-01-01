@@ -20,19 +20,18 @@
   const shown = $derived(groupDamageCapRows(rows));
 </script>
 
-<!-- Every cell truncates, so the list only ever scrolls vertically. -->
+<!-- Every row is a subgrid of these columns: the amounts get the width they need, and the
+     names truncate, so the list only ever scrolls vertically. -->
 <ul
-  class="m-0 flex list-none flex-col overflow-x-hidden p-0 text-sm {className}"
+  class="m-0 grid list-none gap-x-3 overflow-x-hidden p-0 text-sm {withMission
+    ? 'grid-cols-[minmax(6rem,auto)_minmax(0,3fr)_auto_minmax(0,2fr)_minmax(3.5rem,auto)]'
+    : 'grid-cols-[minmax(6rem,auto)_minmax(0,1fr)_auto_minmax(3.5rem,auto)]'} {className}"
   data-damage-cap-hits
 >
   {#each shown as { hit, mission, count, missions }, index (`${hit.at}-${index}`)}
-    <li
-      class="grid items-baseline gap-3 py-0.5 {withMission
-        ? 'grid-cols-[6rem_minmax(0,1fr)_auto_minmax(0,10rem)_3.5rem]'
-        : 'grid-cols-[6rem_minmax(0,1fr)_auto_3.5rem]'}"
-    >
+    <li class="col-span-full grid grid-cols-subgrid items-baseline py-0.5">
       <span
-        class="font-semibold tabular-nums text-text-primary"
+        class="whitespace-nowrap font-semibold tabular-nums text-text-primary"
         title={hit.exact ? "" : $tr("overlay.damageCap.inexact")}
       >
         {formatHitDamage(hit.base, hit.exact, $locale)}
@@ -62,7 +61,7 @@
           x{count}
         </span>
       {:else}
-        <span class="text-right text-xs tabular-nums text-text-muted">
+        <span class="whitespace-nowrap text-right text-xs tabular-nums text-text-muted">
           {capMultiple(hit.base, $locale)}
         </span>
       {/if}

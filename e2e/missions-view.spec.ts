@@ -184,6 +184,33 @@ const SUMMARIES: SeedSummary[] = [
   })),
 ];
 
+// Hits far past the cap, on the newest mission: the last column has to fit the multiple.
+const DAMAGE_CAP_HISTORY = {
+  version: 1,
+  missions: [
+    {
+      id: "capped",
+      startedAt: NOW - 30 * MINUTE,
+      endedAt: NOW - MINUTE,
+      node: "SolNode25",
+      nodeLabel: null,
+      missionName: null,
+      count: 2,
+      maxBase: 687_581e15,
+      hits: [687_581e15, 344_416e6].map((base, i) => ({
+        at: NOW - (2 + i) * MINUTE,
+        base,
+        exact: true,
+        damageType: "electricity",
+        sourceLabel: "Tazicor",
+        sourceType: null,
+        player: null,
+        mine: true,
+      })),
+    },
+  ],
+};
+
 /** mission-history.json: oldest first, items as [name index, count] pairs. */
 function historyFile(summaries: SeedSummary[]) {
   const names: string[] = [];
@@ -293,6 +320,7 @@ test.describe("Missions view", () => {
     harness = await launchElectronTestHarness("wfh-missions-view-e2e-", {
       userDataFiles: {
         "mission-history.json": historyFile(SUMMARIES),
+        "damage-cap-history.json": DAMAGE_CAP_HISTORY,
         "overlay-settings.json": { missionTrackingEnabled: true },
       },
       onPage: (page) => page.clock.setFixedTime(NOW),
@@ -343,6 +371,28 @@ test.describe("Missions view", () => {
     await expect(missionsTile()).toHaveText("61");
     await expect(page.locator("[data-mission-entry]")).toHaveCount(50);
     await page.screenshot({ path: test.info().outputPath("missions-all.png") });
+  });
+
+  test("shows a hit far past the damage cap in full", async () => {
+    await openMissions();
+    await page.locator("[data-missions-capped-toggle]").click();
+    const lists = page.locator("[data-damage-cap-hits]");
+    await expect(lists).toHaveCount(2);
+    for (const list of await lists.all()) {
+      const cells = [list.getByText("687,581,000T"), list.getByText("×320,179,853,737")];
+      for (const cell of [list, ...cells]) {
+        await expect(cell).toBeVisible();
+        expect(await cell.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      }
+      // The rows share their columns, so a short multiple still ends on the same edge.
+      const edges = await list
+        .locator("li > span:last-child")
+        .evaluateAll((spans) =>
+          spans.map((span) => Math.round(span.getBoundingClientRect().right)),
+        );
+      expect(new Set(edges).size).toBe(1);
+    }
+    await page.screenshot({ path: test.info().outputPath("missions-damage-cap.png") });
   });
 
   test("shows a hosted mission's pace and only the time of a joined one", async () => {
