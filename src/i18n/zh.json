@@ -1601,7 +1601,7 @@
   "settings.damageCapSeconds": "最后一次命中后伤害上限卡片的显示时间（秒）",
   "settings.damageCapSecondsHint": "0 表示一直显示到任务结束",
   "settings.damageCapOnlyMine": "只显示我的触顶命中",
-  "settings.damageCapOnlyMineHint": "仅限主机：作为主机时，游戏也会记录小队成员的命中。关闭后将显示玩家名称。",
+  "settings.damageCapOnlyMineHint": "小队成员的命中来自主机的日志：你担任主机时来自你的日志，否则来自与你分享的好友。关闭后将显示玩家名称。",
   "settings.killPaceOverlay": "实时每分钟击杀数（单人或担任主机时）",
   "settings.killPaceAlwaysShown": "在所有任务中显示实时每分钟击杀",
   "settings.killPaceAlwaysShownHint": "包括间谍、刺杀等默认不显示的模式。没有击杀数据时仍会隐藏：即作为客户端且没有好友的应用共享数据时。",

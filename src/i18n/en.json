@@ -1613,7 +1613,7 @@
   "settings.damageCapSeconds": "Damage cap card after the last hit (seconds)",
   "settings.damageCapSecondsHint": "0 keeps it up until the end of the mission",
   "settings.damageCapOnlyMine": "Show only my capped hits",
-  "settings.damageCapOnlyMineHint": "Host only: as host, the game also logs your squad's hits. Off, they show with the player's name.",
+  "settings.damageCapOnlyMineHint": "Your squad's hits come from the host's log: yours when you host, or that of a friend who shares it. Off, they show with the player's name.",
   "settings.killPaceOverlay": "Live kills per minute, solo or as host",
   "settings.killPaceAlwaysShown": "Show the live KPM in every mission",
   "settings.killPaceAlwaysShownHint": "Also in modes that leave it out, such as Spy or Assassination. It stays hidden when there are no kills to read: as a client, unless a friend's app shares them.",

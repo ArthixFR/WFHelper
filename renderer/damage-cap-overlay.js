@@ -111,7 +111,7 @@ function render() {
       name.className = "hit-player-name";
       name.textContent = hit.player;
       player.append(name);
-      if (hit.shared) {
+      if (hit.sharedBy) {
         // Inside the field, so it takes the colour, size and place given to the name.
         const mark = document.createElement("i");
         mark.className = "shared-mark";
@@ -155,7 +155,7 @@ function previewPayload() {
         sourceLabel: "Nova Prime",
         player: "Teammate",
         mine: false,
-        shared: true,
+        sharedBy: "Teammate",
       },
       { at: now - 2, base: 344416000000, damageType: "electricity", sourceLabel: "Nautilus Prime" },
     ],

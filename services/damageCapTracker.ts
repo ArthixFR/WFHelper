@@ -66,11 +66,17 @@ function shortString(value: unknown, max: number): string | null {
   return typeof value === "string" && value.length > 0 && value.length <= max ? value : null;
 }
 
+/** The first test versions only marked a friend's own hits as shared. */
+function reviveSharedBy(record: Record<string, unknown>): string | null {
+  return shortString(record.shared === true ? record.player : record.sharedBy, MAX_PLAYER_CHARS);
+}
+
 function reviveHit(raw: unknown): DamageCapHit | null {
   const record = asRecord(raw);
   if (!record || !finite(record.at) || !finite(record.base)) return null;
   const sourceLabel = shortString(record.sourceLabel, MAX_LABEL_CHARS);
   if (!sourceLabel) return null;
+  const sharedBy = reviveSharedBy(record);
   return {
     at: record.at,
     base: record.base,
@@ -82,7 +88,7 @@ function reviveHit(raw: unknown): DamageCapHit | null {
     player: shortString(record.player, MAX_PLAYER_CHARS),
     // Hits saved before the owner was tracked were the player's own or unknown.
     mine: typeof record.mine === "boolean" ? record.mine : null,
-    ...(record.shared === true ? { shared: true } : {}),
+    ...(sharedBy ? { sharedBy } : {}),
     ...(Number.isInteger(record.times) && (record.times as number) > 1
       ? { times: record.times as number }
       : {}),
@@ -139,7 +145,7 @@ function compacted(hits: readonly DamageCapHit[], single: number): DamageCapHit[
       exact.push(hit);
       continue;
     }
-    const key = [hit.sourceLabel, hit.player, hit.mine, hit.shared].join("\u0000");
+    const key = [hit.sourceLabel, hit.player, hit.mine, hit.sharedBy].join("\u0000");
     const newer = folded.get(key);
     folded.set(
       key,
@@ -268,7 +274,7 @@ export function createDamageCapTracker(deps: DamageCapTrackerDeps = {}) {
         sourceType: hit.sourceType,
         player: owner.player ? owner.player.slice(0, MAX_PLAYER_CHARS) : null,
         mine: owner.mine,
-        ...(owner.from ? { shared: true } : {}),
+        ...(owner.from ? { sharedBy: owner.from } : {}),
       };
       if (hit.target && entry.player) {
         recent.push({ entry, target: hit.target, from: owner.from, at: entry.at });

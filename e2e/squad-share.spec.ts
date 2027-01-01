@@ -193,6 +193,16 @@ test("a friend's app shows the host's kills and both players' capped hits", asyn
     expect(gap).toBeGreaterThan(3);
     expect(gap).toBeLessThan(7);
     await expect(hostCap.locator("#count")).toHaveText("Capped hits: 3");
+
+    // A third player has no app: what the host's log has of them goes on to the guest too.
+    fs.appendFileSync(host.log, member("Stranger", 3) + squadHit(232, "Stranger"));
+    fs.appendFileSync(guest.log, member("Stranger", 3));
+    for (const cap of [hostCap, guestCap]) {
+      await expect(cap.locator("#count")).toHaveText("Capped hits: 4");
+      await expect(cap.locator(".hit-player-name").first()).toHaveText("Stranger");
+    }
+    await expect(hostCap.locator("#hits li").first().locator(".shared-mark")).toHaveCount(0);
+    await expect(guestCap.locator("#hits li").first().locator(".shared-mark")).toHaveCount(1);
     await guestCap.screenshot({ path: test.info().outputPath("share-damage-cap.png") });
 
     // The mission ends for both. The guest's history has it without kills, as for any client.

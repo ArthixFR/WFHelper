@@ -628,7 +628,7 @@
   "settings.damageCapSeconds": "Schadensobergrenze-Karte nach dem letzten Treffer (Sekunden)",
   "settings.damageCapSecondsHint": "0 lässt sie bis zum Missionsende stehen",
   "settings.damageCapOnlyMine": "Nur meine gedeckelten Treffer anzeigen",
-  "settings.damageCapOnlyMineHint": "Nur als Host: Als Host protokolliert das Spiel auch die Treffer des Trupps. Aus: Sie werden mit dem Spielernamen angezeigt.",
+  "settings.damageCapOnlyMineHint": "Die Treffer des Trupps stammen aus dem Protokoll des Hosts: aus deinem, wenn du hostest, oder aus dem eines Freundes, der es teilt. Aus: Sie werden mit dem Spielernamen angezeigt.",
   "settings.killPaceOverlay": "Tötungen pro Minute live, solo oder als Host",
   "settings.killPaceAlwaysShown": "Live-KPM in jeder Mission anzeigen",
   "settings.killPaceAlwaysShownHint": "Auch in Modi, in denen sie sonst fehlt, etwa Spionage oder Attentat. Ohne lesbare Tötungen bleibt sie ausgeblendet: als Client, sofern nicht die App eines Freundes sie teilt.",
