@@ -174,7 +174,13 @@ describe("mission stats", () => {
         stats: { ...STATS, curve: { ...STATS.curve, kills: new Array<number>(500).fill(1) } },
       }),
     );
-    const [curve, bad] = recentSummaries(2);
+    const pause = { fromSec: 10, toSec: 30 };
+    const pauses = [{ fromSec: 30, toSec: 10 }, pause, { fromSec: 40, toSec: null }];
+    appendSummary(
+      summary("pauses", 3_000, [], { stats: { ...STATS, pauses } as unknown as typeof STATS }),
+    );
+    const [paused, curve, bad] = recentSummaries(3);
+    expect(paused.stats).toEqual({ ...STATS, pauses: [pause] });
     expect(bad).not.toHaveProperty("stats");
     expect(curve.stats).toEqual({ ...STATS, curve: null });
   });

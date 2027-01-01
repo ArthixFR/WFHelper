@@ -1,3 +1,4 @@
+import { pausedSecIn } from "../../config/shared/missionPauses.js";
 import type {
   MissionRunStats,
   MissionStepKey,
@@ -60,26 +61,31 @@ export function killsPerMinute(kills: number | null, seconds: number): number | 
   return kills === null || seconds <= 0 ? null : (kills * 60) / seconds;
 }
 
-/** The kill curve as rates. A short last bucket joins the one before it, since a
- *  second or two would read as a spike or a stall. */
+/** Seconds of play in a stretch of the mission, without its pauses. */
+export function playedSec(stats: MissionRunStats, fromSec: number, toSec: number): number {
+  return toSec - fromSec - pausedSecIn(stats.pauses ?? [], fromSec, toSec);
+}
+
+/** The kill curve as rates. A bucket cut short, by the end or by a pause, joins the one
+ *  before it, since a second or two would read as a spike or a stall. */
 export function missionRatePoints(stats: MissionRunStats): MissionRate[] {
   const { curve } = stats;
   if (!curve) return [];
-  const spans = curve.kills.map((kills, i) => ({
-    fromSec: curve.fromSec + i * curve.bucketSec,
-    toSec: Math.min(curve.toSec, curve.fromSec + (i + 1) * curve.bucketSec),
-    kills,
-  }));
-  const last = spans[spans.length - 1];
-  const previous = spans[spans.length - 2];
-  if (last && previous && last.toSec - last.fromSec < curve.bucketSec / 2) {
-    previous.toSec = last.toSec;
-    previous.kills += last.kills;
-    spans.pop();
-  }
+  const spans: Omit<MissionRate, "perMinute">[] = [];
+  curve.kills.forEach((kills, i) => {
+    const fromSec = curve.fromSec + i * curve.bucketSec;
+    const toSec = Math.min(curve.toSec, fromSec + curve.bucketSec);
+    const previous = spans[spans.length - 1];
+    if (previous && playedSec(stats, fromSec, toSec) < curve.bucketSec / 2) {
+      previous.toSec = toSec;
+      previous.kills += kills;
+    } else {
+      spans.push({ fromSec, toSec, kills });
+    }
+  });
   return spans.map((span) => ({
     ...span,
-    perMinute: killsPerMinute(span.kills, span.toSec - span.fromSec) ?? 0,
+    perMinute: killsPerMinute(span.kills, playedSec(stats, span.fromSec, span.toSec)) ?? 0,
   }));
 }
 

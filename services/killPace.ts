@@ -1,3 +1,6 @@
+import { pausedSecIn } from "../config/shared/missionPauses";
+import type { MissionPause } from "../config/shared/missionStatsTypes";
+
 export interface KillSample {
   t: number;
   kills: number;
@@ -5,7 +8,8 @@ export interface KillSample {
 
 interface KillPace {
   kills: number;
-  /** Over the last minute; null at the start and once the readings are older than that. */
+  /** Over the last minute of play; null at the start and once the readings are older than
+   *  that. */
   recentKpm: number | null;
   /** Over the whole mission so far, as the mission history counts it. */
   averageKpm: number | null;
@@ -72,20 +76,34 @@ function perMinute(kills: number, seconds: number): number | null {
   return seconds >= MIN_SPAN_SEC ? (kills / seconds) * 60 : null;
 }
 
-/** The pace at `nowSec` on the log's clock. The last minute ends on the last reading: a kill
- *  only shows at the next spawn, so counting on would read every lull as a slower squad. */
+/** When the game had run for `seconds` less than at `t`. */
+function playedBefore(t: number, seconds: number, pauses: readonly MissionPause[]): number {
+  let from = t - seconds;
+  for (let i = pauses.length - 1; i >= 0 && pauses[i].toSec > from; i -= 1) {
+    from -= pausedSecIn([pauses[i]], -Infinity, t);
+  }
+  return from;
+}
+
+/** The pace at `nowSec` on the log's clock, without the pauses. The last minute ends on the
+ *  last reading: a kill only shows at the next spawn, so counting on would read every lull
+ *  as a slower squad. */
 export function killPaceAt(
   samples: readonly KillSample[],
   startSec: number,
   nowSec: number,
+  pauses: readonly MissionPause[] = [],
 ): KillPace | null {
   const last = samples[samples.length - 1];
   if (!last) return null;
-  const from = Math.max(samples[0].t, last.t - WINDOW_SEC);
-  const current = nowSec - last.t <= WINDOW_SEC;
+  const played = (from: number, to: number) => to - from - pausedSecIn(pauses, from, to);
+  const from = Math.max(samples[0].t, playedBefore(last.t, WINDOW_SEC, pauses));
+  const current = played(last.t, nowSec) <= WINDOW_SEC;
   return {
     kills: last.kills,
-    recentKpm: current ? perMinute(last.kills - killsAt(samples, from), last.t - from) : null,
-    averageKpm: perMinute(last.kills, Math.max(nowSec, last.t) - startSec),
+    recentKpm: current
+      ? perMinute(last.kills - killsAt(samples, from), played(from, last.t))
+      : null,
+    averageKpm: perMinute(last.kills, played(startSec, Math.max(nowSec, last.t))),
   };
 }

@@ -3213,7 +3213,7 @@
   "missions.damageCap.missionCount": "{count} missions",
   "missions.stats.killsHint": "Squad kills, estimated from the enemy counters in EE.log. The end screen can differ by a few.",
   "missions.stats.kpm": "KPM",
-  "missions.stats.kpmHint": "Squad kills per minute over the whole mission.",
+  "missions.stats.kpmHint": "Squad kills per minute over the whole mission, without the pauses to pick relics.",
   "missions.stats.kpmChart": "Kills per minute",
   "missions.stats.kpmDetail": "{from} to {to}: {kpm} KPM",
   "missions.stats.waveChart": "Time per wave",

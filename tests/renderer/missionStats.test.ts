@@ -7,6 +7,7 @@ import {
   missionPhases,
   missionRatePoints,
   missionZones,
+  playedSec,
   slowestWave,
   waveKills,
   waveTimeLabel,
@@ -45,6 +46,20 @@ describe("mission stats for display", () => {
     );
     expect(bars).toHaveLength(2);
     expect(bars[1]).toMatchObject({ fromSec: 10, toSec: 21, kills: 11, perMinute: 60 });
+  });
+
+  it("rates a mission and its buckets without the pauses", () => {
+    const run = {
+      ...stats({ fromSec: 0, toSec: 50, bucketSec: 10, kills: [10, 5, 0, 1, 10] }),
+      pauses: [{ fromSec: 15, toSec: 38 }],
+    };
+    expect(playedSec(run, 0, run.durationSec)).toBe(77);
+    expect(playedSec(stats(null), 0, 100)).toBe(100);
+    expect(missionRatePoints(run)).toEqual([
+      { fromSec: 0, toSec: 10, kills: 10, perMinute: 60 },
+      { fromSec: 10, toSec: 40, kills: 6, perMinute: (6 * 60) / 7 },
+      { fromSec: 40, toSec: 50, kills: 10, perMinute: 60 },
+    ]);
   });
 
   it("cuts the mission at its steps and ends on the extraction", () => {

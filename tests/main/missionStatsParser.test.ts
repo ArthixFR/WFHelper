@@ -813,6 +813,65 @@ describe("the mission going on", () => {
     expect(follow(start)).toMatchObject({ pace: null });
   });
 
+  const choice = (t: number, text: string) =>
+    at(t, `Script [Info]: ProjectionRewardChoice.lua: ${text}`);
+  const opens = (t: number, screen: string) =>
+    at(t, `Sys [Info]: Created /Lotus/Interface/${screen}.swf`);
+  /** An endless fissure at a steady 120 KPM up to its first relic screen. */
+  const fissure = [
+    mission(90),
+    started(100, "MT_SURVIVAL"),
+    ...Array.from({ length: 31 }, (_, i) => agent(100 + i * 2, i * 4, 0)),
+  ];
+  const picksRelic = [
+    choice(160, "Pause countdown done"),
+    choice(160.02, "Relic rewards initialized"),
+    choice(175.4, "Relic reward screen shut down"),
+    opens(175.45, "ThemedProjectionManager"),
+    choice(190.5, "Relic rewards initialized"),
+  ];
+
+  it("leaves the relic choice of an endless fissure out of the pace", () => {
+    const pace = { kills: 120, recentKpm: 120, averageKpm: 120 };
+    expect(follow([...fissure, ...picksRelic])?.pace).toEqual(pace);
+    // The game runs on from the first spawn, a second before the last screen closes.
+    const resumed = [
+      ...fissure,
+      ...picksRelic,
+      agent(194, 120, 0),
+      choice(195.5, "Relic reward screen shut down"),
+      agent(204, 140, 0),
+    ];
+    expect(follow(resumed)?.pace).toEqual({ kills: 140, recentKpm: 120, averageKpm: 120 });
+    const [run] = parse([...resumed, eom(214)]);
+    expect(run.stats).toMatchObject({ durationSec: 114, pauses: [{ fromSec: 60, toSec: 94 }] });
+  });
+
+  it("counts the choice to go on between two relic screens of a defense as paused", () => {
+    const [run] = parse([
+      mission(0),
+      started(10, "MT_DEFENSE"),
+      choice(100, "Pause countdown done"),
+      choice(115, "Relic reward screen shut down"),
+      opens(115.5, "DefenseReward"),
+      opens(119, "ThemedProjectionManager"),
+      choice(135, "Relic reward screen shut down"),
+      eom(200),
+    ]);
+    expect(run.stats.pauses).toEqual([{ fromSec: 90, toSec: 125 }]);
+  });
+
+  it("sees no pause in a fissure with a single relic, which runs on behind the screen", () => {
+    const [run] = parse([
+      mission(0),
+      started(10, "MT_CAPTURE"),
+      choice(100, "Relic rewards initialized"),
+      choice(115, "Relic reward screen shut down"),
+      eom(130),
+    ]);
+    expect(run.stats).not.toHaveProperty("pauses");
+  });
+
   it("ends with the mission, and the next one has its own id", () => {
     const first = [started(10, "MT_SURVIVAL"), agent(20, 0, 0), eom(300)];
     expect(follow(first)).toBeNull();

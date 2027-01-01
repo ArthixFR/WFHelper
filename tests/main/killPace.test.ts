@@ -42,6 +42,40 @@ describe("live kill pace", () => {
     expect(killPaceAt(samples, 0, 121)).toMatchObject({ recentKpm: null, kills: 240 });
   });
 
+  it("stands still while the squad picks its relics", () => {
+    const before = steady(240, 120);
+    const pause = { fromSec: 120, toSec: Infinity };
+    const paused = { kills: 480, recentKpm: 240, averageKpm: 240 };
+    expect(killPaceAt(before, 0, 200, [pause])).toEqual(paused);
+
+    pause.toSec = 155;
+    const after = steady(240, 30, 155).map(({ t, kills }) => ({ t, kills: kills + 480 }));
+    expect(killPaceAt([...before, ...after], 0, 185, [pause])).toEqual({
+      kills: 600,
+      recentKpm: 240,
+      averageKpm: 240,
+    });
+    // A minute of play after the last reading, and not of waiting.
+    expect(killPaceAt(before, 0, 215, [pause])).toMatchObject({ recentKpm: 240 });
+    expect(killPaceAt(before, 0, 216, [pause])).toMatchObject({ recentKpm: null });
+  });
+
+  it("looks back past several pauses for its minute", () => {
+    const samples = [
+      { t: 0, kills: 0 },
+      { t: 100, kills: 100 },
+      { t: 130, kills: 100 },
+      { t: 150, kills: 140 },
+      { t: 180, kills: 140 },
+      { t: 200, kills: 180 },
+    ];
+    const pauses = [
+      { fromSec: 100, toSec: 130 },
+      { fromSec: 150, toSec: 180 },
+    ];
+    expect(killPaceAt(samples, 0, 200, pauses)).toMatchObject({ recentKpm: 100 });
+  });
+
   it("shows where killing is the point, and in a Netracell only while its cell charges", () => {
     for (const type of ["MT_SURVIVAL", "MT_DEFENSE", "MT_ENDLESS_EXTERMINATION", "MT_RACKET"]) {
       expect(isFighting(type, false), type).toBe(true);

@@ -38,6 +38,7 @@ const RESULT: ResultMessage = {
     steps: [{ key: "hive", atSec: 40, index: 1 }],
     objectives: [{ key: "waves", count: 3 }],
     relics: [],
+    pauses: [{ fromSec: 30.5, toSec: 61 }],
   },
 };
 const HIT = {

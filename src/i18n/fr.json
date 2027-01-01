@@ -3014,7 +3014,7 @@
   "missions.damageCap.missionCount": "{count} missions",
   "missions.stats.killsHint": "Éliminations de l'escouade, estimées d'après les compteurs d'ennemis de l'EE.log. L'écran de fin peut différer de quelques-unes.",
   "missions.stats.kpm": "KPM",
-  "missions.stats.kpmHint": "Éliminations par minute de l'escouade, sur toute la mission.",
+  "missions.stats.kpmHint": "Éliminations par minute de l'escouade, sur toute la mission, hors pauses de choix des reliques.",
   "missions.stats.kpmChart": "Éliminations par minute",
   "missions.stats.kpmDetail": "{from} à {to} : {kpm} KPM",
   "missions.stats.waveChart": "Temps par vague",

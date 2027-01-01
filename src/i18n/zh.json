@@ -3193,7 +3193,7 @@
   "missions.damageCap.missionCount": "{count} 个任务",
   "missions.stats.killsHint": "小队击杀数，根据 EE.log 中的敌人计数估算，可能与结算界面相差几个。",
   "missions.stats.kpm": "每分钟击杀",
-  "missions.stats.kpmHint": "整个任务中小队的每分钟击杀数。",
+  "missions.stats.kpmHint": "整个任务中小队的每分钟击杀数，不含选择遗物时的暂停。",
   "missions.stats.kpmChart": "每分钟击杀数",
   "missions.stats.kpmDetail": "{from} 至 {to}：每分钟 {kpm} 次击杀",
   "missions.stats.waveChart": "每波用时",

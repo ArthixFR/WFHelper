@@ -99,6 +99,13 @@ export interface MissionKillCurve {
   kills: number[];
 }
 
+/** A stretch the game stood still for, as while the squad picks its next relic. */
+export interface MissionPause {
+  /** Seconds into the mission. */
+  fromSec: number;
+  toSec: number;
+}
+
 /** One mission's pace, read from EE.log. */
 export interface MissionRunStats {
   durationSec: number;
@@ -111,6 +118,9 @@ export interface MissionRunStats {
   steps: MissionStep[];
   objectives: MissionObjective[];
   relics: MissionRelic[];
+  /** Left out of the kills per minute; missing without any, and from the missions recorded
+   *  before they were kept. */
+  pauses?: MissionPause[];
   /** The friend who hosted and whose app sent all of this but the relics. */
   sharedBy?: string;
 }

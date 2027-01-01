@@ -6,6 +6,7 @@ import {
   MISSION_STEP_KEYS,
   type MissionKillCurve,
   type MissionObjective,
+  type MissionPause,
   type MissionRelic,
   type MissionRunStats,
   type MissionStep,
@@ -76,6 +77,13 @@ function reviveRelic(raw: unknown): MissionRelic | null {
   };
 }
 
+function revivePause(raw: unknown): MissionPause | null {
+  const record = asRecord(raw);
+  if (!record || !isAmount(record.fromSec) || !isAmount(record.toSec)) return null;
+  const { fromSec, toSec } = record;
+  return toSec > fromSec ? { fromSec, toSec } : null;
+}
+
 function reviveList<T>(raw: unknown, max: number, revive: (entry: unknown) => T | null): T[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -89,6 +97,7 @@ export function reviveMissionStats(raw: unknown): MissionRunStats | null {
   const record = asRecord(raw);
   if (!record) return null;
   const { durationSec, kills, curve, waves, steps, objectives, relics, sharedBy } = record;
+  const pauses = reviveList(record.pauses, MISSION_STATS_MAX_RELICS, revivePause);
   if (!isAmount(durationSec)) return null;
   if (kills !== null && !isCount(kills)) return null;
   return {
@@ -99,6 +108,7 @@ export function reviveMissionStats(raw: unknown): MissionRunStats | null {
     steps: reviveList(steps, MAX_STEPS, reviveStep),
     objectives: reviveObjectives(objectives),
     relics: reviveList(relics, MISSION_STATS_MAX_RELICS, reviveRelic),
+    ...(pauses.length > 0 ? { pauses } : {}),
     ...(typeof sharedBy === "string" && sharedBy.length <= MAX_PLAYER_CHARS ? { sharedBy } : {}),
   };
 }

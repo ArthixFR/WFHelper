@@ -12,6 +12,7 @@
     missionPhases,
     missionRatePoints,
     missionZones,
+    playedSec,
     slowestWave,
     waveKills,
     waveTimeLabel,
@@ -89,14 +90,14 @@
     waves: WAVE_KEYS,
   };
 
-  const perMinute = $derived(killsPerMinute(stats.kills, stats.durationSec));
+  const perMinute = $derived(killsPerMinute(stats.kills, playedSec(stats, 0, stats.durationSec)));
   const rates = $derived(missionRatePoints(stats));
   const curve = $derived(stats.curve);
   const curveAverage = $derived(
     curve
       ? (killsPerMinute(
           curve.kills.reduce((sum, kills) => sum + kills, 0),
-          curve.toSec - curve.fromSec,
+          playedSec(stats, curve.fromSec, curve.toSec),
         ) ?? 0)
       : 0,
   );

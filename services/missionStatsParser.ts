@@ -22,6 +22,7 @@ import {
 } from "./arbiRunParser";
 import { createEndlessRotationParser } from "./endlessRotationParser";
 import { isFighting, killPaceAt, killsAt, type KillSample, type LiveMission } from "./killPace";
+import { createMissionPauses } from "./missionPauses";
 import { createMissionRounds, type RoundSpan } from "./missionRounds";
 import { createMissionSteps } from "./missionSteps";
 
@@ -98,6 +99,7 @@ interface RunState {
   waves: RoundSpan[];
   rounds: ReturnType<typeof createMissionRounds>;
   steps: ReturnType<typeof createMissionSteps>;
+  pauses: ReturnType<typeof createMissionPauses>;
   /** Last wave the squad cleared, those before a late join or takeover included. */
   wavesCleared: number;
   openLoopWave: number | null;
@@ -151,6 +153,7 @@ export function createMissionStatsParser() {
       waves: [],
       rounds: createMissionRounds(missionType),
       steps: createMissionSteps(missionType),
+      pauses: createMissionPauses(),
       wavesCleared: 0,
       openLoopWave: null,
       payouts: 0,
@@ -169,6 +172,7 @@ export function createMissionStatsParser() {
       hostWhileLoading = true;
       return;
     }
+    run.pauses.spawned(t);
     const [live, before, paused, monitored, allies] = [2, 3, 5, 6, 7].map((i) => Number(match[i]));
     // Nothing spawned before the first reading, so it was host from the start.
     if (run.samples.length === 0 && before === 0) addSample(run, run.startSec, 0);
@@ -247,6 +251,10 @@ export function createMissionStatsParser() {
       closeWave(r, r.succeededSec);
     }
     const last = r.samples[r.samples.length - 1];
+    const pauses = r.pauses.all().map(({ fromSec, toSec }) => ({
+      fromSec: round1(fromSec - r.startSec),
+      toSec: round1(Math.min(t, toSec) - r.startSec),
+    }));
     return {
       missionType: r.missionType,
       node: r.node,
@@ -263,6 +271,7 @@ export function createMissionStatsParser() {
         ],
         // With neither, the relic never opened: too little reactant.
         relics: r.relics.filter((relic) => relic.item !== null || relic.openedAfterSec !== null),
+        ...(pauses.length > 0 ? { pauses } : {}),
       },
     };
   }
@@ -327,6 +336,7 @@ export function createMissionStatsParser() {
     if (restarted) restartCounters(run, Number(restarted[1]));
     else if (run.missionType === "MT_PURIFY" && SALVAGE_CLEARED.test(line)) settleKills(run, t);
     if (!replayed && SAFE_OPENED.test(line)) run.safes += 1;
+    if (!replayed) run.pauses.feedLine(line, t);
     relicLine(run, line, t);
     run.rounds.feedLine(line, t);
     run.steps.feedLine(line, round1(t - run.startSec));
@@ -367,7 +377,7 @@ export function createMissionStatsParser() {
     return {
       id: run.id,
       missionType: run.missionType,
-      pace: killPaceAt(run.samples, run.startSec, lastSec),
+      pace: killPaceAt(run.samples, run.startSec, lastSec, run.pauses.all()),
       fighting: isFighting(run.missionType, run.steps.inCell()),
     };
   }
