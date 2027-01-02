@@ -115,16 +115,30 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # vX.Y.Z-beta.N is a pre-release, which only the app's beta channel offers.
+          # Any other spelling would reach everyone, or sort above the stable release.
+          $isBeta = $env:GITHUB_REF_NAME -cmatch '^v\d+\.\d+\.\d+-beta\.\d+$'
+          if (-not $isBeta -and $env:GITHUB_REF_NAME -match 'alpha|beta|rc') {
+            throw "Tag betas as vX.Y.Z-beta.N, not $env:GITHUB_REF_NAME"
+          }
+          $prerelease = @()
+          if ($isBeta) { $prerelease = @("--prerelease") }
+
           gh release view "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" *> $null
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Release $env:GITHUB_REF_NAME already exists"
+            if ($isBeta) {
+              gh release edit "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --prerelease
+              if ($LASTEXITCODE -ne 0) { throw "Failed to mark $env:GITHUB_REF_NAME as a pre-release" }
+            }
           } else {
             # Draft: paste the changelog, then Publish.
             gh release create "$env:GITHUB_REF_NAME" `
               --repo "$env:GITHUB_REPOSITORY" `
               --title "$env:GITHUB_REF_NAME" `
               --draft `
-              --generate-notes
+              --generate-notes `
+              @prerelease
             if ($LASTEXITCODE -ne 0) { throw "Failed to create release $env:GITHUB_REF_NAME" }
             Write-Host "Created draft release $env:GITHUB_REF_NAME"
           }

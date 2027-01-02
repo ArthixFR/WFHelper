@@ -105,6 +105,12 @@ real profile as a routine step.
 
 ## Release checks
 
+The tag decides the update channel. `vX.Y.Z-fr` is a full release for everyone.
+`vX.Y.Z-beta.N` is a GitHub pre-release that only the app's beta channel offers;
+give it the version of the stable release it leads to, so that
+`2.2.14-beta.2` < `2.2.14-fr` and beta users move on to the stable version. Push
+the branch first: the release job waits for green CI on the tagged commit.
+
 Before release files are uploaded, the packaged app test runs on Windows and
 Linux. It checks that the models and libraries load and that the first-run
 screen renders. Installing, updating, migrating and rolling back need separate

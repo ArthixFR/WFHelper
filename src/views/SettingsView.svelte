@@ -77,6 +77,7 @@
   import { inventoryData } from "../stores/data.js";
   import type { InventorySource, OverlaySettings, OverlayWindowKey } from "../types/ipc.js";
   import type { InventoryExportError } from "../../config/shared/inventorySource.js";
+  import { isBetaVersion, type UpdateChannel } from "../../config/shared/updateChannel.js";
   import {
     DEFAULT_SOURCE_CHANNELS,
     ROUTABLE_NOTIFICATION_SOURCES,
@@ -338,6 +339,7 @@
     "blockThirdPartyInjection",
     "keepRunningOnClose",
     "warframeLifecycleEnabled",
+    "updateChannel",
     "warframeUiScale",
     "warframeUiScaleAuto",
     "hotkeyEnabled",
@@ -739,6 +741,18 @@
     void save();
   }
 
+  const onBetaBuild = isBetaVersion(import.meta.env.VITE_APP_VERSION || "");
+
+  $: updateChannelOptions = [
+    { value: "stable" as const, label: $tr("settings.updateChannelStable") },
+    { value: "beta" as const, label: $tr("settings.updateChannelBeta") },
+  ];
+
+  function selectUpdateChannel(channel: UpdateChannel): void {
+    form.updateChannel = channel;
+    autoSave();
+  }
+
   function captureAccelerator(e: KeyboardEvent): string | undefined {
     const key = e.key;
     if (key === "Escape") return undefined;
@@ -871,6 +885,20 @@
                   />
                 </SettingsRow>
               {/if}
+              <SettingsRow
+                as="div"
+                label={$tr("settings.updateChannel")}
+                hint={onBetaBuild && form.updateChannel === "stable"
+                  ? $tr("settings.updateChannelBetaKept")
+                  : $tr("settings.updateChannelHint")}
+                dataSetting="update-channel"
+              >
+                <SegmentedControl
+                  value={form.updateChannel}
+                  options={updateChannelOptions}
+                  onChange={selectUpdateChannel}
+                />
+              </SettingsRow>
               <SettingsRow label={$tr("settings.autoFocusSearch")}>
                 <input
                   type="checkbox"

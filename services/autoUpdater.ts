@@ -7,9 +7,11 @@ import { autoUpdater } from "electron-updater";
 import type { UpdateInfo, ProgressInfo, UpdateDownloadedEvent } from "electron-updater";
 
 import { markQuitting } from "./appLifecycle";
+import { fetchNewestRelease, type PublishedRelease } from "./betaReleases";
 import { withScope } from "./logger";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import { APP_UPDATE_STATUS } from "../config/shared/ipcChannels";
+import type { UpdateChannel } from "../config/shared/updateChannel";
 
 const log = withScope("autoUpdater");
 
@@ -26,6 +28,9 @@ let checkPromise: Promise<{ ok: boolean; source: string; state: UpdateState }> |
 let disabledReason: string | null = null;
 let startupCheckTimer: ReturnType<typeof setTimeout> | null = null;
 let periodicCheckTimer: ReturnType<typeof setInterval> | null = null;
+let updateChannel: UpdateChannel = "stable";
+/** The release the beta channel points the updater at; null on the packaged GitHub feed. */
+let pinnedRelease: PublishedRelease | null = null;
 
 interface UpdateState {
   status: string;
@@ -92,11 +97,13 @@ function normalizeReleaseNotes(notes: UpdateInfo["releaseNotes"]): string | null
 }
 
 function toInfoPatch(info: UpdateInfo): Partial<UpdateState> {
+  // A pinned release is read straight from its files, which carry no name or notes.
+  const pinned = pinnedRelease?.version === info?.version ? pinnedRelease : null;
   return {
     version: info?.version || null,
-    releaseName: info?.releaseName || null,
+    releaseName: info?.releaseName || pinned?.name || null,
     releaseDate: info?.releaseDate || null,
-    releaseNotes: normalizeReleaseNotes(info?.releaseNotes),
+    releaseNotes: normalizeReleaseNotes(info?.releaseNotes) ?? pinned?.notes ?? null,
   };
 }
 
@@ -154,13 +161,45 @@ function readUpdateConfig(): UpdateConfig | null {
   }
 }
 
-function getPublicGithubFeedUrl(): string | null {
+function getPublicGithubRepo(): { owner: string; repo: string } | null {
   const config = readUpdateConfig();
   if (!config || config.provider !== "github" || !config.owner || !config.repo) return null;
 
   const host = config.host || "github.com";
   if (host !== "github.com") return null;
-  return `https://github.com/${config.owner}/${config.repo}/releases.atom`;
+  return { owner: config.owner, repo: config.repo };
+}
+
+function getPublicGithubFeedUrl(): string | null {
+  const source = getPublicGithubRepo();
+  return source ? `https://github.com/${source.owner}/${source.repo}/releases.atom` : null;
+}
+
+/** Points the updater at the release the channel offers. Stable keeps the packaged feed,
+ *  whose "latest release" never is a pre-release. */
+async function selectFeed(): Promise<void> {
+  const source = getPublicGithubRepo();
+  if (!source) return;
+
+  if (updateChannel === "beta") {
+    const updateFile = process.platform === "linux" ? "latest-linux.yml" : "latest.yml";
+    const release = await fetchNewestRelease(source.owner, source.repo, updateFile);
+    if (release) {
+      log.info(`Beta channel: newest release is ${release.tag}`);
+      pinnedRelease = release;
+      autoUpdater.setFeedURL({
+        provider: "generic",
+        url: `https://github.com/${source.owner}/${source.repo}/releases/download/${release.tag}`,
+        // GitHub's file storage rejects multi-range requests.
+        useMultipleRangeRequest: false,
+      });
+      return;
+    }
+  }
+
+  if (!pinnedRelease) return;
+  pinnedRelease = null;
+  autoUpdater.setFeedURL({ provider: "github", ...source });
 }
 
 function probeFeed(url: string): Promise<FeedProbeResult> {
@@ -326,6 +365,7 @@ export async function checkForUpdates(
 
   checkPromise = (async () => {
     try {
+      await selectFeed();
       await autoUpdater.checkForUpdates();
       return { ok: true, source, state: updateState };
     } catch (err) {
@@ -338,6 +378,19 @@ export async function checkForUpdates(
   })();
 
   return checkPromise;
+}
+
+/** Applies the channel setting. A change made while the app runs checks again at once, so
+ *  an update from the channel just left is not offered any longer. */
+export function setUpdateChannel(channel: UpdateChannel): void {
+  if (channel === updateChannel) return;
+  updateChannel = channel;
+  log.info(`Update channel: ${channel}`);
+  if (!initialized || !shouldEnableAutoUpdater()) return;
+  // A download the user asked for runs to its end.
+  if (updateState.status === "downloading" || updateState.status === "installing") return;
+  // A check already running may have started on the previous channel.
+  void Promise.resolve(checkPromise).then(() => checkForUpdates("channel"));
 }
 
 export function getUpdateState(): UpdateState {
