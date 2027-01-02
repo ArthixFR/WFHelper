@@ -16,6 +16,9 @@ import type { SortedItem } from "./rewardScannerMatch";
 import type { RewardReader } from "./rewardScannerSlotScan";
 import { REFERENCE_WARFRAME_UI_SCALE } from "../config/runtime/overlaySettings";
 
+import { captureScreenFast } from "./screenCapture";
+import { selectedRewardCard } from "./rewardPick";
+
 export { captureSourceMeta } from "./screenCapture";
 export { resetFrameDedup };
 
@@ -98,4 +101,13 @@ export async function scanRewardsDetailed(
     // Windows OCR does not exist off-Windows; pin the cross-platform onnx reader.
     reader: process.platform === "win32" ? scanOptions?.reader : "onnx",
   });
+}
+
+/** Which of the `count` cards on screen is selected now; null when the capture cannot tell. */
+export async function readSelectedRewardCard(
+  count: number,
+  warframeUiScale: number,
+): Promise<number | null> {
+  const capture = await captureScreenFast(null);
+  return capture ? selectedRewardCard(capture.image, warframeUiScale, count) : null;
 }

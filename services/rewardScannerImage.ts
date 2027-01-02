@@ -348,7 +348,7 @@ interface AspectScale {
   scaleY: number;
 }
 
-function aspectScaleFor(nativeImage: NativeImage): AspectScale {
+export function aspectScaleFor(nativeImage: NativeImage): AspectScale {
   if (!nativeImage || typeof nativeImage.getSize !== "function") {
     return { scaleX: 1, scaleY: 1 };
   }
