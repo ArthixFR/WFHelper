@@ -2,10 +2,12 @@
 
 export {
   RELIC_ICON_PATHS,
+  RELIC_QUALITY_LABEL_KEY,
   RELIC_QUALITY_SHORT_KEY,
   QUALITY_MODES,
   fissureTierClass,
   highestOwnedQuality,
+  relicTierIcon,
 } from "./relic/relicConstants.js";
 
 export {

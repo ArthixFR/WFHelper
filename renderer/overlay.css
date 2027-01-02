@@ -61,7 +61,8 @@ body {
 /* The reward card ends with its content: the window never shrinks below its default height,
    and hidden fields or a hidden footer would leave an empty band under the cards. Past the
    window's height the card list scrolls as before. */
-body:not(.planner-mode) #panel {
+body:not(.planner-mode) #panel,
+body.plan-only #panel {
   height: auto;
   max-height: 100%;
 }
@@ -181,6 +182,151 @@ body:not(.planner-mode) #panel {
 
 #planner-grid.is-hidden {
   display: none;
+}
+
+/* The relic plan: what to open now, then the rest. */
+#plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px 6px;
+  overflow-y: auto;
+  min-height: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+#plan-list.is-hidden {
+  display: none;
+}
+
+.planner-mode:has(#header > :not(.is-hidden)) #plan-list {
+  padding-top: 30px;
+}
+
+.planner-mode:has(#header > :not(.is-hidden)) #plan-list:not(.is-hidden) + #planner-grid {
+  padding-top: 6px;
+}
+
+.open-title,
+.open-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.open-fissure {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display, "Rajdhani", "Segoe UI", system-ui, sans-serif);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.open-opened,
+.open-count,
+.open-more,
+.open-empty {
+  color: var(--muted);
+}
+
+.open-news {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+.open-news-took {
+  color: var(--success, #4ade80);
+  font-weight: 600;
+}
+
+.open-news-none {
+  font-weight: 600;
+}
+
+.open-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in oklab, var(--border) 88%, transparent);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--surface) 94%, transparent);
+}
+
+.open-first {
+  border-color: color-mix(in oklab, var(--accent) 84%, white 16%);
+  background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+}
+
+.open-name {
+  font-family: var(--font-display, "Rajdhani", "Segoe UI", system-ui, sans-serif);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.open-first .open-name {
+  color: var(--accent-bright);
+}
+
+.open-chance {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.open-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.open-part {
+  padding: 0 5px;
+  border: 1px solid color-mix(in oklab, var(--accent) 50%, transparent);
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--accent-bright);
+  font-size: 12px;
+}
+
+.open-part.open-friend {
+  border-color: color-mix(in oklab, var(--info, #60a5fa) 50%, transparent);
+  background: color-mix(in oklab, var(--info, #60a5fa) 14%, transparent);
+  color: color-mix(in oklab, var(--info, #60a5fa) 70%, white);
+}
+
+.open-legend {
+  display: flex;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.open-key::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.open-key.open-key-friend::before {
+  background: var(--info, #60a5fa);
+}
+
+.open-friend-next {
+  color: color-mix(in oklab, var(--info, #60a5fa) 70%, white);
+}
+
+.open-friend-owned {
+  color: var(--text);
+}
+
+.open-friend-missing {
+  color: var(--danger, #f87171);
 }
 
 #planner-hint {

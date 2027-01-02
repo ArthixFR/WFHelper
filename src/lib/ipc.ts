@@ -1,4 +1,5 @@
 import type { IpcEventMap, IpcInvokeMap, IpcSendMap } from "../types/ipc.js";
+import type { RelicPlanPush } from "../../config/shared/relicPlan.js";
 import type { RelicOverlayFilterPush } from "../../config/shared/relicPlannerView.js";
 import type { Translator } from "./i18n.js";
 
@@ -111,6 +112,8 @@ const eventApiMap: Record<
     ),
   "damage-cap-updated": (cb) =>
     window.api.onDamageCapUpdated(cb as (payload: IpcEventMap["damage-cap-updated"]) => void),
+  "relic-plan-state": (cb) =>
+    window.api.onRelicPlanState(cb as (state: IpcEventMap["relic-plan-state"]) => void),
   "squad-share-updated": (cb) =>
     window.api.onSquadShareUpdated(cb as (state: IpcEventMap["squad-share-updated"]) => void),
   "warframe-ui-scale-updated": (cb) =>
@@ -157,6 +160,7 @@ const sendApiMap: Record<SendChannel, (...args: never[]) => void> = {
   "game-locale-updated": (locale: string) => window.api.updateGameLocale(locale),
   "overlay:push-relic-filters": (filters: RelicOverlayFilterPush) =>
     window.api.pushRelicFilters(filters),
+  "relic-plan:set": (plan: RelicPlanPush) => window.api.setRelicPlan(plan),
   "open-external": (url: string) => window.api.openExternal(url),
 };
 

@@ -7,12 +7,13 @@
     fissureTierClass,
     QUALITY_MODES,
     RELIC_ICON_PATHS,
+    RELIC_QUALITY_LABEL_KEY,
     RELIC_QUALITY_SHORT_KEY,
   } from "../../lib/relic.js";
   import { itemMarksFor, sharedPartMasteryResolver } from "../../lib/parentMastery.js";
   import { itemDb, foundryData } from "../../stores/data.js";
   import { masteryData } from "../../stores/mastery.js";
-  import { tr, type MessageKey } from "../../lib/i18n.js";
+  import { tr } from "../../lib/i18n.js";
   import type { RelicGroup, RelicQuality, RelicReward } from "../../types/relics.js";
   import type { RelicQualityMode } from "../../stores/relics.js";
 
@@ -37,12 +38,6 @@
   export let openRelic: (group: RelicGroup) => void;
 
   const RELIC_QUALITY_COLUMNS = QUALITY_MODES;
-  const RELIC_QUALITY_LABEL_KEY: Record<RelicQuality, MessageKey> = {
-    intact: "relics.quality.intact",
-    exceptional: "relics.quality.exceptional",
-    flawless: "relics.quality.flawless",
-    radiant: "relics.quality.radiant",
-  };
   $: RELIC_QUALITY_LABEL = {
     intact: $tr(RELIC_QUALITY_LABEL_KEY.intact),
     exceptional: $tr(RELIC_QUALITY_LABEL_KEY.exceptional),

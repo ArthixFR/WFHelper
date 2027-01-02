@@ -39,6 +39,8 @@ const overflow = (t: number) =>
   line(t, "Sys [Error]: GOT NEGATIVE AMOUNT DAMAGE IN PROCESS TEXT: -2147445632") +
   line(t, "Sys [Error]: From source SentinelAvatar1618 and object TazronWeapon") +
   line(t, "Sys [Info]: To affected entity InfestedRunner1999Avatar1694");
+const LAVOS_ROOT = "/Lotus/Powersuits/Alchemist/LavosPrime";
+const CEDO_ROOT = "/Lotus/Weapons/Tenno/LongGuns/PrimeCedo/PrimeCedoWeapon";
 const mission = (t: number, load: string) =>
   line(t, `Script [Info]: ThemedSquadOverlay.lua: Mission name: Zabala (Eris)`) +
   line(t, load) +
@@ -436,6 +438,99 @@ test("a guest gets the host's payouts, then the arbitration and Profit-Taker run
       "Shared by HostTenno",
     );
     await page.screenshot({ path: test.info().outputPath("share-pt-list.png") });
+  } finally {
+    for (const { harness } of apps) await closeElectronTestHarness(harness);
+    await testnet.destroy();
+  }
+});
+
+test("friends see each other's relic plan, and what their own relics give each other", async () => {
+  const testnet = await createTestnet(3);
+  const apps: PlayerApp[] = [];
+  const projections = "/Lotus/Types/Game/Projections/";
+  const launch = async (name: string, root: string, relics: string[]): Promise<PlayerApp> => {
+    const log = test.info().outputPath(`EE-${name}.log`);
+    fs.writeFileSync(log, line(0.1, "Sys [Diag]: Build Label: test") + login(name));
+    const harness = await launchElectronTestHarness(`wfh-share-plan-${name}-`, {
+      env: {
+        WFHELPER_EE_LOG: log,
+        WFHELPER_SQUAD_BOOTSTRAP: `127.0.0.1:${testnet.bootstrap[0].port}`,
+      },
+      inventory: {
+        Suits: [],
+        LevelKeys: relics.map((relic) => ({ ItemType: projections + relic, ItemCount: 3 })),
+      },
+      storage: {
+        wf_relics_page: "plan",
+        wf_relic_plan: JSON.stringify({ goals: [{ root, count: 1 }], share: true }),
+      },
+    });
+    const app = { harness, log };
+    apps.push(app);
+    return app;
+  };
+  try {
+    const [host, guest] = await Promise.all([
+      // Meso V17: Lavos Blueprint. Axi D6: Lavos Chassis and Cedo Barrel. Lith G14: Lavos Chassis.
+      launch("HostTenno", LAVOS_ROOT, ["T2VoidProjectionCitrinePrimeBBronze"]),
+      launch("GuestTenno", CEDO_ROOT, [
+        "T4VoidProjectionVorunaPrimeBBronze",
+        "T1VoidProjectionGyrePrimeDBronze",
+      ]),
+    ]);
+    const codes: string[] = [];
+    for (const { harness } of [host, guest]) {
+      await harness.page.evaluate(() => window.api.setSquadShareEnabled(true));
+      const code = () => harness.page.evaluate(async () => (await window.api.getSquadShare()).code);
+      await expect.poll(code).toMatch(/^WFH1-/);
+      codes.push((await code())!);
+    }
+    await host.harness.page.evaluate((code) => window.api.addSquadFriend(code), codes[1]);
+    await guest.harness.page.evaluate((code) => window.api.addSquadFriend(code), codes[0]);
+    fs.appendFileSync(host.log, member("HostTenno", 1) + member("GuestTenno", 2));
+    fs.appendFileSync(
+      guest.log,
+      line(2, "Net [Info]: JoinSquadSessionCallback. Session id=6a5f, host name=HostTenno") +
+        member("GuestTenno", 1) +
+        member("HostTenno", 2) +
+        line(3, "    activeMissionTag=VoidT6"),
+    );
+
+    const { page } = guest.harness;
+    await page.locator('#sidebar [data-view="relics"]').click();
+    const friend = page.locator('[data-relic-plan-friend="HostTenno"]');
+    await expect(friend).toContainText("Lavos Chassis", { timeout: 30_000 });
+    await expect(friend).not.toContainText("Cedo");
+    // The Omnia fissure takes both: the relic for the guest first, the one for the host last.
+    const current = page.locator("[data-relic-plan-current]");
+    await expect(current).toHaveAttribute("data-relic-plan-current", "Axi D6");
+    await expect(current).toContainText("Lavos Chassis · HostTenno");
+    await expect(page.locator("[data-relic-plan-then]")).toHaveAttribute(
+      "data-relic-plan-then",
+      "Lith G14",
+    );
+    await page.screenshot({ path: test.info().outputPath("share-plan.png") });
+
+    fs.appendFileSync(
+      guest.log,
+      line(4, "Script [Info]: ThemedProjectionManager.lua: LoadingCompleteEnd"),
+    );
+    const overlay = await overlayWindow(guest.harness, "mode=planner");
+    await expect(overlay.locator(".open-fissure")).toHaveText("Omnia with HostTenno");
+    await expect(overlay.locator(".open-first")).toContainText("Axi D6");
+    await expect(overlay.locator(".open-first .open-friend")).toHaveText("Lavos Chassis");
+    await expect(overlay.locator(".open-legend")).toHaveText("for youfor HostTenno");
+    await expect(overlay.locator(".open-friend-next")).toHaveText(
+      "HostTenno opens Meso V17: you have none",
+    );
+    await overlay.screenshot({ path: test.info().outputPath("share-plan-overlay.png") });
+
+    // Taken back at once, on both the tab and the relic screen.
+    await host.harness.page.locator('#sidebar [data-view="relics"]').click();
+    await host.harness.page.locator("[data-relic-plan-share]").uncheck();
+    await expect(friend).toHaveCount(0);
+    await expect(overlay.locator(".open-fissure")).toHaveText("Omnia");
+    await expect(page.locator("[data-relic-plan-then]")).toHaveCount(0);
   } finally {
     for (const { harness } of apps) await closeElectronTestHarness(harness);
     await testnet.destroy();

@@ -24,6 +24,7 @@ test.describe("Feature tour", () => {
         wf_inventory_tab: "resources",
         wf_mastery_view_tab: "roadmap",
         wf_mastery_roadmap_filter: ROADMAP_FILTER,
+        wf_relics_page: "plan",
         wf_relics_tab: "Axi",
         wf_market_tab: "buy",
         wf_rivens_tab: "finder",
@@ -138,6 +139,7 @@ test.describe("Feature tour", () => {
           inventory: localStorage.getItem("wf_inventory_tab"),
           mastery: localStorage.getItem("wf_mastery_view_tab"),
           roadmap: localStorage.getItem("wf_mastery_roadmap_filter"),
+          relicsPage: localStorage.getItem("wf_relics_page"),
           relics: localStorage.getItem("wf_relics_tab"),
           market: localStorage.getItem("wf_market_tab"),
           rivens: localStorage.getItem("wf_rivens_tab"),
@@ -148,6 +150,7 @@ test.describe("Feature tour", () => {
         inventory: "resources",
         mastery: "roadmap",
         roadmap: ROADMAP_FILTER,
+        relicsPage: "plan",
         relics: "Axi",
         market: "buy",
         rivens: "finder",
@@ -160,6 +163,7 @@ test.describe("Feature tour", () => {
       "true",
     );
     await page.locator('#sidebar [data-view="relics"]').click();
+    await page.locator('[data-relic-view="catalog"]').click();
     await expect(page.locator('[data-relic-tier-tabs] [data-tour-tab="Axi"]')).toHaveAttribute(
       "data-active",
       "true",

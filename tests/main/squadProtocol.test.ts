@@ -67,6 +67,26 @@ describe("squad protocol", () => {
     }
   });
 
+  it("takes a relic plan, or the end of one, and nothing but game items in it", () => {
+    const item = "/Lotus/Types/Recipes/Weapons/WeaponParts/CedoPrimeBarrel";
+    const plan = { parts: [{ item, need: 2 }], relics: [{ relic: item, count: 4 }] };
+    expect(read({ type: "relic-plan", plan: { ...plan, inventory: [1] } })).toEqual({
+      type: "relic-plan",
+      plan,
+    });
+    expect(read({ type: "relic-plan", plan: null })).toEqual({ type: "relic-plan", plan: null });
+    for (const wrong of [
+      undefined,
+      { parts: [] },
+      { ...plan, parts: [{ item: "C:/Lotus", need: 1 }] },
+      { ...plan, parts: [{ item, need: 1.5 }] },
+      { ...plan, relics: [{ relic: `${item}"><img`, count: 1 }] },
+      { ...plan, relics: Array.from({ length: 101 }, () => ({ relic: item, count: 1 })) },
+    ]) {
+      expect(read({ type: "relic-plan", plan: wrong })).toBeNull();
+    }
+  });
+
   it("keeps only the fields it knows", () => {
     const pace = { ...MISSION.pace, note: "hi" };
     expect(read({ ...MISSION, pace, command: "rm" })).toEqual(MISSION);

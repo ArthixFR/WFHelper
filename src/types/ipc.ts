@@ -52,6 +52,7 @@ import type {
 } from "../../config/shared/popoutTypes.js";
 import type { RelicDatabase } from "./relics.js";
 import type { RelicDataInfo } from "../../config/shared/relicDataInfo.js";
+import type { RelicPlanPush, RelicPlanState } from "../../config/shared/relicPlan.js";
 import type { RelicOverlayFilterPush } from "../../config/shared/relicPlannerView.js";
 import type { WorldState } from "./world.js";
 import type { HelperStatus } from "../../config/shared/apiHelperTypes.js";
@@ -784,6 +785,19 @@ export interface IpcInvokeMap {
     args: [];
     return: DamageCapState;
   };
+  getRelicPlanState: {
+    args: [];
+    return: RelicPlanState;
+  };
+  /** `picked` is the uniqueName of the reward taken; null for none of use. */
+  correctRelicOpening: {
+    args: [id: number, picked: string | null];
+    return: RelicPlanState;
+  };
+  forgetRelicOpening: {
+    args: [id: number];
+    return: RelicPlanState;
+  };
   getSquadShare: {
     args: [];
     return: SquadShareState;
@@ -1056,6 +1070,7 @@ export interface IpcEventMap {
   "pt-run-saved": PtRunRecord;
   "mission-rewards-updated": MissionRewardsPayload;
   "damage-cap-updated": DamageCapState;
+  "relic-plan-state": RelicPlanState;
   "squad-share-updated": SquadShareState;
   "warframe-ui-scale-updated": number | null;
   "riven-similar-auctions": boolean;
@@ -1077,5 +1092,6 @@ export interface IpcSendMap {
   "overlay-locale-updated": [locale: string];
   "game-locale-updated": [locale: string];
   "overlay:push-relic-filters": [filters: RelicOverlayFilterPush];
+  "relic-plan:set": [plan: RelicPlanPush];
   "open-external": [url: string];
 }

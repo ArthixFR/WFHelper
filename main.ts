@@ -125,6 +125,7 @@ import * as tradeWorkflow from "./ipc/tradeWorkflow";
 import * as tradeWorkbenchIpc from "./ipc/tradeWorkbenchIpc";
 import * as tradeLedgerIpc from "./ipc/tradeLedgerIpc";
 import * as popoutIpc from "./ipc/popoutIpc";
+import * as relicPlanIpc from "./ipc/relicPlanIpc";
 import * as squadShareIpc from "./ipc/squadShareIpc";
 import * as trayIpc from "./ipc/trayIpc";
 import { isQuitting, markQuitting, shouldHideOnClose } from "./services/appLifecycle";
@@ -555,10 +556,12 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
   popoutIpc.register();
   inventorySelectionIpc.register();
   missionRewardsIpc.register();
+  relicPlanIpc.register();
   squadShareIpc.register();
   // Arbitration runs take their Vitus from mission tracking: rewards read after the
   // run was saved here, those read before it when it saves, and past ones at start.
   missionRewardsIpc.setSummaryListener((summary) => {
+    relicPlanIpc.onMissionRewards(summary.items);
     for (const run of arbiRunTracker.applyTrackedVitus([summary])) {
       popoutIpc.broadcastToRenderers(ARBI_RUN_SAVED, run);
       arbiOverlayIpc.refreshArbiSummary(run);
@@ -689,7 +692,10 @@ function initGameMonitoring(profileStage: ProfileStage): void {
     onRewardScreenClose: (stalenessMs) => rewardOverlayIpc.notifyRewardScreenClosed(stalenessMs),
     onRelicSelectionOpen: () => overlayIpc.onRelicSelectionTrigger("eelog"),
     onRelicSelectionClose: () => overlayIpc.onRelicSelectionClose(),
-    onActiveMissionTag: (tag) => rewardOverlayIpc.setActiveMissionTag(tag),
+    onActiveMissionTag: (tag) => {
+      rewardOverlayIpc.setActiveMissionTag(tag);
+      relicPlanIpc.onFissureChanged();
+    },
     onInGameMessage: (playerName) => void messageNotificationIpc.notifyInGameMessage(playerName),
     onTradeConfirmed: (trade) => tradeWorkflow.handleConfirmedTrade(trade),
     onRivenSessionOpen: () => rivenOverlayIpc.onRivenSessionOpen(),

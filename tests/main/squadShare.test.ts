@@ -89,7 +89,16 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
   const onArbitrationRun = vi.fn<(run: SharedArbiRun, from: string) => void>();
   const onPayout = vi.fn<(payout: SharedPayout, from: string) => void>();
   const onProfitTakerRun = vi.fn<(run: SharedPtRun, from: string, listed: boolean) => void>();
-  share.init({ onChange, onHits, onResult, onPayout, onArbitrationRun, onProfitTakerRun });
+  const onRelicPlans = vi.fn();
+  share.init({
+    onChange,
+    onHits,
+    onResult,
+    onPayout,
+    onArbitrationRun,
+    onProfitTakerRun,
+    onRelicPlans,
+  });
   const feed = (...lines: string[]) => lines.forEach((line) => share.onLines([line]));
   const connect = (friend: { key: string }) =>
     emit({ type: "status", key: friend.key, status: "connected" });
@@ -106,6 +115,7 @@ function setup(overrides: Partial<SquadShareConfig> = {}) {
     onPayout,
     onArbitrationRun,
     onProfitTakerRun,
+    onRelicPlans,
     feed,
     connect,
     drop,
@@ -483,6 +493,44 @@ describe("sharing with friends", () => {
       ["bossip", true],
       ["bossip", false],
     ]);
+  });
+
+  it("keeps every linked friend's copy of the relic plan as it stands", () => {
+    const { share, link, connect, drop } = inBossipsSquad();
+    const plan = { parts: [{ item: "/Lotus/Part", need: 1 }], relics: [] };
+    const sent = () => link.send.mock.calls.filter(([, { type }]) => type === "relic-plan");
+    share.publishRelicPlan(null);
+    expect(sent()).toEqual([]);
+    share.publishRelicPlan(plan);
+    share.publishRelicPlan({ ...plan });
+    expect(sent().map(([key]) => key)).toEqual([BOSSIP.key, KAI.key]);
+    // Their app may have started over in between.
+    drop(KAI);
+    connect(KAI);
+    expect(sent()).toHaveLength(3);
+    expect(sent()[2]).toEqual([KAI.key, { type: "relic-plan", plan }]);
+    share.publishRelicPlan(null);
+    expect(sent().slice(3)).toEqual([
+      [BOSSIP.key, { type: "relic-plan", plan: null }],
+      [KAI.key, { type: "relic-plan", plan: null }],
+    ]);
+  });
+
+  it("shows a friend's relic plan while they are in the squad, host or not", () => {
+    const { share, receive, feed, onRelicPlans, drop } = inBossipsSquad();
+    const plan = { parts: [], relics: [{ relic: "/Lotus/Relic", count: 2 }] };
+    receive(KAI, { type: "relic-plan", plan });
+    expect(onRelicPlans).toHaveBeenCalled();
+    expect(share.friendRelicPlans()).toEqual([{ name: "Kai", plan }]);
+    receive(KAI, { type: "relic-plan", plan: null });
+    expect(share.friendRelicPlans()).toEqual([]);
+    receive(KAI, { type: "relic-plan", plan });
+    drop(KAI, "offline");
+    expect(share.friendRelicPlans()).toEqual([]);
+    receive(BOSSIP, { type: "relic-plan", plan });
+    expect(share.friendRelicPlans()).toHaveLength(1);
+    feed(LEAVE);
+    expect(share.friendRelicPlans()).toEqual([]);
   });
 
   it("sends nothing once it is turned off", () => {

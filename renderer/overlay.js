@@ -443,6 +443,7 @@ function resetSlots() {
 
 function resetPlannerRows() {
   plannerPayload = null;
+  renderRelicPlan(null);
   const container = plannerGridElement();
   container.innerHTML = "";
 }
@@ -690,17 +691,168 @@ function plannerBannerMessage(payload, era, rows) {
   };
 }
 
+const PLAN_QUALITY_KEYS = {
+  intact: "relics.quality.intact",
+  exceptional: "relics.quality.exceptional",
+  flawless: "relics.quality.flawless",
+  radiant: "relics.quality.radiant",
+};
+const PLAN_FISSURE_KEYS = {
+  Lith: "relics.tier.lith",
+  Meso: "relics.tier.meso",
+  Neo: "relics.tier.neo",
+  Axi: "relics.tier.axi",
+  Omnia: "relics.tier.omnia",
+};
+
+function planListElement() {
+  return document.getElementById("plan-list");
+}
+
+function planText(className, text, tag = "span") {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+/** What the last relic gave and where that leads, in one or two lines. */
+function planNews(plan) {
+  if (!plan.last) return null;
+  const news = document.createElement("div");
+  news.className = "open-news";
+  const { took, relic } = plan.last;
+  news.appendChild(
+    planText(
+      took ? "open-news-took" : "open-news-none",
+      took
+        ? t("overlay.plan.took", { part: took })
+        : relic
+          ? t("overlay.plan.nothingIn", { name: relic })
+          : t("overlay.plan.nothing"),
+    ),
+  );
+  const next = plan.rows[0];
+  if (next) {
+    const again = next.relic === relic;
+    news.appendChild(
+      planText(
+        "open-news-next",
+        again
+          ? t("overlay.plan.again", { name: next.relic, count: next.left })
+          : t("overlay.plan.goTo", { name: next.relic }),
+      ),
+    );
+  }
+  return news;
+}
+
+function planRow(row, first, severalFriends) {
+  const card = document.createElement("div");
+  card.className = first ? "open-row open-first" : "open-row";
+  const head = document.createElement("div");
+  head.className = "open-head";
+  head.append(
+    planText("open-name", row.relic),
+    planText("open-count", `${t(PLAN_QUALITY_KEYS[row.quality])} ×${row.left}`),
+    planText("open-chance", formatPlanChance(row.chance)),
+  );
+  const parts = document.createElement("div");
+  parts.className = "open-parts";
+  for (const part of row.parts) {
+    const forFriend = part.friends.length > 0;
+    const names = forFriend && severalFriends ? ` · ${part.friends.join(", ")}` : "";
+    parts.appendChild(
+      planText(forFriend ? "open-part open-friend" : "open-part", `${part.label}${names}`),
+    );
+  }
+  card.append(head, parts);
+  return card;
+}
+
+function formatPlanChance(chance) {
+  const percent = Number(chance) * 100;
+  return percent > 0 && percent < 1 ? "< 1%" : `${Math.round(percent)}%`;
+}
+
+/** The relic plan: what to open now, then the rest, over the usual ranking. */
+function renderRelicPlan(plan) {
+  const list = planListElement();
+  list.replaceChildren();
+  list.classList.toggle("is-hidden", !plan);
+  // Alone in the window, the panel is only as tall as its list.
+  document.body.classList.toggle("plan-only", (plan?.rows.length ?? 0) > 0);
+  if (!plan) return false;
+
+  const head = document.createElement("div");
+  head.className = "open-title";
+  const fissure = plan.fissure ? t(PLAN_FISSURE_KEYS[plan.fissure]) : t("overlay.plan.title");
+  const names = plan.friends.map((friend) => friend.name).join(", ");
+  head.appendChild(
+    planText("open-fissure", names ? t("overlay.plan.with", { era: fissure, names }) : fissure),
+  );
+  if (plan.opened > 0) {
+    head.appendChild(planText("open-opened", t("overlay.plan.opened", { count: plan.opened })));
+  }
+  list.appendChild(head);
+  const news = planNews(plan);
+  if (news) list.appendChild(news);
+
+  const severalFriends = plan.friends.length > 1;
+  for (const [index, row] of plan.rows.entries()) {
+    list.appendChild(planRow(row, index === 0, severalFriends));
+  }
+  if (plan.rows.length === 0) {
+    list.appendChild(planText("open-empty", t("overlay.plan.empty", { era: fissure })));
+  } else if (plan.more > 0) {
+    list.appendChild(planText("open-more", t("overlay.plan.more", { count: plan.more })));
+  }
+
+  // With several friends, each of their parts already carries a name.
+  const forFriend = plan.rows.some((row) => row.parts.some((part) => part.friends.length > 0));
+  if (forFriend && !severalFriends) {
+    const legend = document.createElement("div");
+    legend.className = "open-legend";
+    legend.append(
+      planText("open-key", t("overlay.plan.forYou")),
+      planText(
+        "open-key open-key-friend",
+        t("overlay.plan.forFriend", { friend: plan.friends[0].name }),
+      ),
+    );
+    list.appendChild(legend);
+  }
+  for (const friend of plan.friends) {
+    if (!friend.relic) continue;
+    const line = planText(
+      "open-friend-next",
+      t("overlay.plan.friendOpens", { friend: friend.name, name: friend.relic }),
+      "div",
+    );
+    line.append(
+      " ",
+      friend.owned > 0
+        ? planText("open-friend-owned", t("overlay.plan.youHave", { count: friend.owned }))
+        : planText("open-friend-missing", t("overlay.plan.youLack")),
+    );
+    list.appendChild(line);
+  }
+  return plan.rows.length > 0;
+}
+
 function renderPlannerRows(payload) {
   plannerPayload = payload;
   const era = String(payload?.era || "").trim();
   const rows = plannerRows();
+  const planned = renderRelicPlan(payload?.plan ?? null);
 
   hideScanning();
   document.getElementById("slots-grid").classList.add("is-hidden");
-  plannerGridElement().classList.remove("is-hidden");
+  // With a relic to open, the ranking of the others would only compete with it.
+  plannerGridElement().classList.toggle("is-hidden", planned);
   const errorBanner = document.getElementById("error-banner");
   bannerMessage = plannerBannerMessage(payload, era, rows);
-  errorBanner.classList.toggle("visible", rows.length === 0);
+  errorBanner.classList.toggle("visible", rows.length === 0 && !planned);
   errorBanner.classList.toggle("info", rows.length === 0 && !era);
   renderErrorBanner();
 
@@ -853,6 +1005,7 @@ function renderDynamicText() {
   renderErrorBanner();
   for (let i = 0; i < SLOTS; i += 1) renderSlot(i);
   updateBestPick();
+  renderRelicPlan(plannerPayload?.plan ?? null);
   renderPlannerCards();
   renderPlannerHint();
   updateDragHint();

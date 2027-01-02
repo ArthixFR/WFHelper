@@ -9,6 +9,7 @@ import { assertMainRendererSender, handleAuthorized } from "./ipcSecurity";
 import { addSharedPayout } from "./lootRotationOverlayIpc";
 import { addSharedStats } from "./missionRewardsIpc";
 import { broadcastToRenderers } from "./popoutIpc";
+import * as relicPlanIpc from "./relicPlanIpc";
 import { normalizeErrorMessage } from "../config/shared/errors";
 import {
   SQUAD_SHARE_ADD_FRIEND,
@@ -169,6 +170,7 @@ export function register(): void {
     onPayout: addSharedPayout,
     onArbitrationRun: addSharedRun,
     onProfitTakerRun: addSharedPtRun,
+    onRelicPlans: relicPlanIpc.onFriendPlans,
   });
   setFinishedListener(({ missionType, endedAt, stats }) => {
     // Only the host's log has the kills, and a friend's are not this player's to pass on.

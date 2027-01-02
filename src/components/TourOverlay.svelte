@@ -19,6 +19,7 @@
   const TOUR_TAB_STORAGE_KEYS = [
     "wf_inventory_tab",
     "wf_mastery_view_tab",
+    "wf_relics_page",
     "wf_relics_tab",
     "wf_market_tab",
     "wf_rivens_tab",
@@ -111,6 +112,7 @@
       target: '[data-tour="relic-filters"]',
       text: $tr("tour.step10.body"),
       interactive: true,
+      prepare: () => prepareTab("wf_relics_page", "catalog", "[data-relic-view-tabs]"),
     },
     {
       view: "market",
@@ -251,6 +253,8 @@
         '[data-tour="mastery-view-tabs"]',
         saved.wf_mastery_view_tab === "roadmap" ? "roadmap" : "collection",
       );
+    } else if ($currentView === "relics") {
+      selectTourTab("[data-relic-view-tabs]", saved.wf_relics_page === "plan" ? "plan" : "catalog");
     } else if ($currentView === "rivens") {
       const rivenTab =
         saved.wf_rivens_tab === "finder"

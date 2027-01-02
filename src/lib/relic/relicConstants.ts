@@ -17,6 +17,13 @@ export const RELIC_QUALITY_SHORT_KEY: Record<RelicQuality, MessageKey> = {
   radiant: "relics.qualityShort.radiant",
 };
 
+export const RELIC_QUALITY_LABEL_KEY: Record<RelicQuality, MessageKey> = {
+  intact: "relics.quality.intact",
+  exceptional: "relics.quality.exceptional",
+  flawless: "relics.quality.flawless",
+  radiant: "relics.quality.radiant",
+};
+
 export function fissureTierClass(tier: string = ""): string {
   const t = tier.toLowerCase();
   if (t.includes("lith")) return "lith";
@@ -26,4 +33,8 @@ export function fissureTierClass(tier: string = ""): string {
   if (t.includes("requiem")) return "requiem";
   if (t.includes("omnia")) return "omnia";
   return "default";
+}
+
+export function relicTierIcon(tier: string): string {
+  return RELIC_ICON_PATHS[fissureTierClass(tier)] ?? RELIC_ICON_PATHS.default;
 }

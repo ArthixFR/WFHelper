@@ -10,6 +10,7 @@ import {
   onAuthorized,
 } from "./ipcSecurity";
 import { createOverlayScanController } from "./overlay/scan";
+import { createRewardWatch, type WatchedCard } from "./overlay/rewardWatch";
 import { createRelicSelectionController } from "./overlay/relicSelection";
 import {
   canRaiseOverlayWindows,
@@ -32,15 +33,19 @@ import * as relicService from "../services/relicService";
 import {
   captureSourceMeta,
   detectRelicSelectionEra,
+  readSelectedRewardCard,
   scanRewardsDetailed,
 } from "../services/rewardScanner";
+import { resolveWarframeUiScale } from "../services/eeLogPath";
 import { fetchPriceBySlug, getCachedPriceBySlug } from "../services/wfmStatsPrice";
 import * as warframeStatus from "../services/warframeStatus";
 import {
   isRelicRecommendationOverlayEnabled,
   isRelicRewardsOverlayEnabled,
   overlaysStartInteractive,
+  REFERENCE_WARFRAME_UI_SCALE,
 } from "../config/runtime/overlaySettings";
+import type { RelicPlanOverlay } from "../config/shared/relicPlan";
 import {
   OVERLAY_CLOSE,
   OVERLAY_GET_PRICE,
@@ -183,9 +188,36 @@ registerZOrderSubscriber({
   },
 });
 
+/** The relic plan registers itself here: it needs these windows, not the other way round. */
+interface RelicPlanSource {
+  overlayPlan: (era: string | null) => RelicPlanOverlay | null;
+  isActive: () => boolean;
+  onOpened: (cards: readonly WatchedCard[], selected: number | null) => void;
+}
+
+let relicPlanSource: RelicPlanSource | null = null;
+
+export function setRelicPlanSource(source: RelicPlanSource): void {
+  relicPlanSource = source;
+}
+
+function gameUiScale(): number {
+  const fromGame =
+    ctx.overlaySettings.warframeUiScaleAuto !== false ? resolveWarframeUiScale() : null;
+  return fromGame ?? (Number(ctx.overlaySettings.warframeUiScale) || REFERENCE_WARFRAME_UI_SCALE);
+}
+
+const rewardWatch = createRewardWatch({
+  log,
+  isWanted: () => relicPlanSource?.isActive() === true,
+  readSelected: (count) => readSelectedRewardCard(count, gameUiScale()),
+  onDone: (cards, selected) => relicPlanSource?.onOpened(cards, selected),
+});
+
 let scanController = createOverlayScanController({
   log,
   rewardScanner,
+  watch: rewardWatch,
   ctx,
   windows: rewardWindowsController,
   warframeStatus,
@@ -201,7 +233,13 @@ const relicSelectionController = createRelicSelectionController({
   warframeStatus,
   fs,
   cacheFilePath: PRICE_CACHE_FILE,
+  relicPlan: (era) => relicPlanSource?.overlayPlan(era) ?? null,
 });
+
+/** The relic screen is up and its plan moved on. */
+export function refreshRelicPlan(): void {
+  if (plannerWindowsController.isOverlayWindowVisible()) relicSelectionController.refreshPlan();
+}
 
 export function configureOverlaySettingsPersistence(persist: () => boolean): void {
   persistOverlaySettings = persist;
@@ -221,6 +259,9 @@ export function onRelicRewardTrigger(
 ): void {
   if (!isRelicRewardsOverlayEnabled(ctx.overlaySettings)) {
     log.info(`[OverlayRoute] reward overlay disabled; source=${source}`);
+    if (source === "eelog" && relicPlanSource?.isActive()) {
+      void scanController.scanForWatch(stalenessMs);
+    }
     return;
   }
   log.info(`[OverlayRoute] trigger=reward source=${source}`);

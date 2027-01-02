@@ -239,6 +239,13 @@ export const DAMAGE_CAP_INTERACTION = "damage-cap-interaction";
 export const DAMAGE_CAP_GET = "damage-cap:get";
 export const DAMAGE_CAP_UPDATED = "damage-cap-updated";
 
+/** The Plan tab's goals to main, and what main saw of them in game. */
+export const RELIC_PLAN_SET = "relic-plan:set";
+export const RELIC_PLAN_GET_STATE = "relic-plan:get-state";
+export const RELIC_PLAN_CORRECT = "relic-plan:correct";
+export const RELIC_PLAN_FORGET = "relic-plan:forget";
+export const RELIC_PLAN_STATE = "relic-plan-state";
+
 export const SQUAD_SHARE_GET = "squad-share:get";
 export const SQUAD_SHARE_SET_ENABLED = "squad-share:set-enabled";
 export const SQUAD_SHARE_SET_SHOW_HITS = "squad-share:set-show-hits";

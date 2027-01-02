@@ -5,6 +5,7 @@ import type {
   UpdateRivenAuctionPayload,
 } from "./ipc.js";
 import type { WfmStatus } from "./market.js";
+import type { RelicPlanPush } from "../../config/shared/relicPlan.js";
 import type { RelicOverlayFilterPush } from "../../config/shared/relicPlannerView.js";
 
 export interface PreloadAPI {
@@ -341,6 +342,15 @@ export interface PreloadAPI {
   onDamageCapUpdated: (
     callback: (payload: IpcEventMap["damage-cap-updated"]) => void,
   ) => () => void;
+  setRelicPlan: (plan: RelicPlanPush) => void;
+  getRelicPlanState: () => Promise<IpcInvokeMap["getRelicPlanState"]["return"]>;
+  correctRelicOpening: (
+    ...args: IpcInvokeMap["correctRelicOpening"]["args"]
+  ) => Promise<IpcInvokeMap["correctRelicOpening"]["return"]>;
+  forgetRelicOpening: (
+    ...args: IpcInvokeMap["forgetRelicOpening"]["args"]
+  ) => Promise<IpcInvokeMap["forgetRelicOpening"]["return"]>;
+  onRelicPlanState: (callback: (state: IpcEventMap["relic-plan-state"]) => void) => () => void;
   getSquadShare: () => Promise<IpcInvokeMap["getSquadShare"]["return"]>;
   setSquadShareEnabled: (
     enabled: IpcInvokeMap["setSquadShareEnabled"]["args"][0],

@@ -24,6 +24,7 @@ import {
   type MissionMessage,
   type ResultMessage,
   type SharedHit,
+  type SharedRelicPlan,
   type SquadMessage,
 } from "./squadProtocol";
 import {
@@ -76,6 +77,13 @@ interface Listeners {
   onArbitrationRun: (run: SharedArbiRun, from: string) => void;
   /** `listed` tells that the host's log had this player in it. */
   onProfitTakerRun: (run: SharedPtRun, from: string, listed: boolean) => void;
+  /** A friend's relic plan came, changed or went. */
+  onRelicPlans: () => void;
+}
+
+interface FriendRelicPlan {
+  name: string;
+  plan: SharedRelicPlan;
 }
 
 export function createSquadShare({ store, createLink, now = Date.now }: SquadShareDeps) {
@@ -96,6 +104,11 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
   /** What each friend gets once, even between two links: the last message of each kind,
    *  and the friends it still has to reach. */
   const owed = new Map<SquadMessage["type"], { make: () => SquadMessage; to: string[] }>();
+  /** This player's relic plan, and the friends whose app has it as it stands. */
+  let relicPlan: SharedRelicPlan | null = null;
+  const planSentTo = new Set<string>();
+  const planKnownTo = new Set<string>();
+  const friendPlans = new Map<string, SharedRelicPlan>();
 
   function current(): SquadShareConfig {
     config ??= store.load();
@@ -172,6 +185,8 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       statuses.delete(key);
       lostAt.delete(key);
       missions.delete(key);
+      planSentTo.delete(key);
+      friendPlans.delete(key);
     }
     // Without a friend there is nobody to be found by, so nothing goes on the network.
     if (keys.length === 0) stopLink();
@@ -200,13 +215,18 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       if (event.status === "connected" || event.status === "offline") lostAt.delete(friend.key);
       else if (statuses.get(friend.key) === "connected") lostAt.set(friend.key, now());
       statuses.set(friend.key, event.status);
+      // A link that came back may be to an app that was restarted.
+      planSentTo.delete(friend.key);
       if (event.status === "connected") {
         flushHits();
         flushOwed();
+        flushRelicPlan();
       }
+      if (event.status === "offline") friendPlans.delete(friend.key);
       if (inSquad(friend)) {
         log.info(`[SquadShare] ${friend.name}: ${event.status}`);
         changed();
+        listeners?.onRelicPlans();
       }
     } else if (inSquad(friend)) {
       onMessage(friend, event.message);
@@ -231,6 +251,10 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
       const self = squad.self()?.toLowerCase();
       const listed = message.run.players.some((name) => name.toLowerCase() === self);
       listeners?.onProfitTakerRun(message.run, friend.name, listed);
+    } else if (message.type === "relic-plan") {
+      if (message.plan) friendPlans.set(friend.key, message.plan);
+      else friendPlans.delete(friend.key);
+      listeners?.onRelicPlans();
     } else {
       missions.delete(friend.key);
     }
@@ -290,6 +314,19 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     }
   }
 
+  /** To the linked friends whose app does not have it as it stands. */
+  function flushRelicPlan(): void {
+    for (const { key } of linkedFriends()) {
+      if (planSentTo.has(key)) continue;
+      planSentTo.add(key);
+      // An app that was never told of a plan has none to take back.
+      if (!relicPlan && !planKnownTo.has(key)) continue;
+      if (relicPlan) planKnownTo.add(key);
+      else planKnownTo.delete(key);
+      link.send(key, { type: "relic-plan", plan: relicPlan });
+    }
+  }
+
   function owe(type: SquadMessage["type"], make: () => SquadMessage): void {
     owed.set(type, { make, to: nearFriends().map(({ key }) => key) });
     flushOwed();
@@ -300,7 +337,9 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     const name = squad.self();
     if (isPlayerName(name) && name !== current().playerName) update({ playerName: name });
     syncWanted();
+    flushRelicPlan();
     changed();
+    listeners?.onRelicPlans();
   }
 
   return {
@@ -433,6 +472,22 @@ export function createSquadShare({ store, createLink, now = Date.now }: SquadSha
     /** A Profit-Taker this player hosted is over. */
     publishProfitTakerRun(run: SharedPtRun): void {
       owe("profit-taker-run", () => ({ type: "profit-taker-run", run }));
+    },
+
+    /** What this player looks for in relics; null while they keep it to themselves. */
+    publishRelicPlan(plan: SharedRelicPlan | null): void {
+      if (JSON.stringify(plan) === JSON.stringify(relicPlan)) return;
+      relicPlan = plan;
+      planSentTo.clear();
+      flushRelicPlan();
+    },
+
+    /** The plans of the friends in the squad. */
+    friendRelicPlans(): FriendRelicPlan[] {
+      return nearFriends().flatMap(({ key, name }) => {
+        const plan = friendPlans.get(key);
+        return plan ? [{ name, plan }] : [];
+      });
     },
 
     /** A hit of this player's, or one of `player`'s that only the host's log has. */

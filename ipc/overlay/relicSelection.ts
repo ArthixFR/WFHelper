@@ -12,6 +12,7 @@ import {
   type RelicPlannerFilters,
   type RelicQuality,
 } from "../../config/shared/relicPlannerView";
+import type { RelicPlanOverlay } from "../../config/shared/relicPlan";
 import { relicGroupMatchesSearch } from "../../config/shared/relicSearch";
 import { sortRelicRewards } from "../../config/shared/relicRewardOrder";
 import { mainMessage } from "../overlayI18n";
@@ -173,6 +174,8 @@ type OverlayRecommendationControllerOptions = {
   };
   fs: typeof import("node:fs");
   cacheFilePath: string;
+  /** The relic plan for an era, when the player follows one. */
+  relicPlan?: (era: string | null) => RelicPlanOverlay | null;
   eraStartDelayMs?: number;
 };
 
@@ -218,7 +221,7 @@ function qualityCountsRow(): OwnedCountRow {
   };
 }
 
-function parseOwnedRelicCounts(
+export function parseOwnedRelicCounts(
   inventoryData: Record<string, unknown> | null,
   byUniqueName: Record<string, { groupKey: string; quality: keyof OwnedCountRow }>,
 ): Record<string, OwnedCountRow> {
@@ -499,6 +502,7 @@ export function createRelicSelectionController(options: OverlayRecommendationCon
   const { log, ctx, windows, relicService, rewardScanner, wfmStatsPrice, fs, cacheFilePath } =
     options;
   const eraStartDelayMs = options.eraStartDelayMs ?? ERA_DETECTION_START_DELAY_MS;
+  const relicPlan = options.relicPlan ?? (() => null);
 
   let inFlight = false;
   let activeScanToken = 0;
@@ -514,6 +518,12 @@ export function createRelicSelectionController(options: OverlayRecommendationCon
   let activeMissionTierSetAt = 0;
   let logMissionTier: string | null = null;
   let overlayRowSignatures: string[] = [];
+  /** What the overlay was last sent, to send again when the plan moves on. */
+  let lastSent: {
+    era: string | null;
+    rows: ReadonlyArray<{ label: string }>;
+    [key: string]: unknown;
+  } | null = null;
   let scanDismissBaselineMs = 0;
   let cache: {
     key: string;
@@ -687,10 +697,36 @@ export function createRelicSelectionController(options: OverlayRecommendationCon
     }));
   }
 
-  function rememberOverlayRows(rows: readonly Pick<RecommendationRow, "label">[]): void {
-    overlayRowSignatures = rows
-      .map((row) => overlayRowSignature(row.label))
+  function rememberOverlayRows(
+    rows: readonly Pick<RecommendationRow, "label">[],
+    plan: RelicPlanOverlay | null = null,
+  ): void {
+    const qualities = searchQualityLabels();
+    const planned = (plan?.rows ?? []).map(
+      (row) => `${row.relic} ${qualities[row.quality] ?? QUALITY_LABEL[row.quality]}`,
+    );
+    overlayRowSignatures = [...rows.map((row) => row.label), ...planned]
+      .map(overlayRowSignature)
       .filter((signature): signature is string => signature !== null);
+  }
+
+  /** The ranked rows, and over them the relic plan when the player follows one. */
+  function sendRows(
+    rows: ReadonlyArray<{ label: string }>,
+    payload: { era: string | null; [key: string]: unknown },
+  ): void {
+    const plan = relicPlan(payload.era);
+    rememberOverlayRows(rows, plan);
+    lastSent = { ...payload, rows };
+    windows.sendOverlayEvent(RELIC_RECOMMENDATIONS, { ...lastSent, plan });
+  }
+
+  /** The plan moved on while the overlay may be up. */
+  function refreshPlan(): void {
+    if (!lastSent) return;
+    const plan = relicPlan(lastSent.era);
+    rememberOverlayRows(lastSent.rows, plan);
+    windows.sendOverlayEvent(RELIC_RECOMMENDATIONS, { ...lastSent, plan });
   }
 
   function rejectSelfRead(detection: EraDetection | null): EraDetection | null {
@@ -713,11 +749,9 @@ export function createRelicSelectionController(options: OverlayRecommendationCon
       const { rows, totalOwnedCount } = buildRecommendations(era);
       if (scanToken !== activeScanToken) return;
 
-      rememberOverlayRows(rows);
-      windows.sendOverlayEvent(RELIC_RECOMMENDATIONS, {
+      sendRows(rows, {
         source,
         era,
-        rows,
         totalOwnedCount,
         ocrUnavailable: eraOcrUnavailable(),
         detection: {
@@ -898,11 +932,9 @@ export function createRelicSelectionController(options: OverlayRecommendationCon
         return;
       }
 
-      rememberOverlayRows(rows);
-      windows.sendOverlayEvent(RELIC_RECOMMENDATIONS, {
+      sendRows(rows, {
         source,
         era: effectiveEra,
-        rows,
         totalOwnedCount,
         ocrUnavailable: eraOcrUnavailable(),
         detection: {
@@ -1044,6 +1076,7 @@ export function createRelicSelectionController(options: OverlayRecommendationCon
     if (activeMissionTier) {
       log.info(`[RelicSelection] activeMissionTier cleared (menu closed)`);
     }
+    lastSent = null;
     // The EE.log tag only fires on mission load, so logMissionTier outlives a picker close.
     activeMissionTier = null;
     activeMissionTierSetAt = 0;
@@ -1076,6 +1109,7 @@ export function createRelicSelectionController(options: OverlayRecommendationCon
     onRelicSelectionTrigger,
     suppressReopenForClose,
     setDesktopFilters,
+    refreshPlan,
     resetMissionTier,
     setActiveMissionTag,
     getSnapshotPrice,

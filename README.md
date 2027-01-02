@@ -22,7 +22,9 @@ In the app:
 
 - Inventory: your whole account with platinum prices, order books and an
   equipment tab for weapons and frames
-- Relics: the relics you own with their contents, drop sources and rewards
+- Relics: the relics you own with their contents, drop sources and rewards, and a
+  plan: pick the Prime sets you want and it lists which relics to open, with the
+  odds, the parts no relic of yours holds and what they cost
 - Foundry: crafting requirements down to every component
 - Mastery: what you have not mastered yet, and a roadmap that gives the next step
   for each item and the rank you can reach. Filter it by source (easy, relics,
@@ -55,7 +57,9 @@ In-game overlays (Warframe in Borderless mode):
 
 - Relic rewards: prices every reward when your squad's relics crack. You choose
   what makes a reward the best pick
-- Relic planner: ranks the relics you own on the relic selection screen
+- Relic planner: ranks the relics you own on the relic selection screen, or shows
+  your relic plan there: the relic to open now, until its part drops, then the
+  next. Friends in your squad can share theirs
 - Riven scanner: reads the rolls, compares old and new stats, shows each stat's
   roll range and follows your roll plan
 - Mission loot: what the mission can drop, then each rotation as it pays out

@@ -8,7 +8,8 @@
     showVaultedBadges,
   } from "../stores/preferences.js";
   import { activeItem, openRelicDetailed } from "../stores/modals.js";
-  import { relicDb } from "../stores/relics.js";
+  import { relicDb, relicOwnedCounts } from "../stores/relics.js";
+  import { ownedRelicsHolding } from "../lib/relic/relicPlan.js";
   import {
     itemDb,
     wfmItems,
@@ -356,6 +357,9 @@
               {#each components as comp}
                 {@const needed = comp.itemCount || 1}
                 {@const ownedCount = comp.built ?? comp.ownedCount ?? 0}
+                {@const heldRelics = $inventoryData
+                  ? ownedRelicsHolding($relicDb, $relicOwnedCounts, comp.uniqueName)
+                  : null}
                 {@const countClass =
                   ownedCount >= needed
                     ? "text-success"
@@ -372,8 +376,29 @@
                   on:click={() => selectComponent(comp)}
                 >
                   <span class="comp-name">{itemLabel(comp) || $tr("common.unknown")}</span>
+                  {#if heldRelics}
+                    <span
+                      class="comp-relics ml-auto"
+                      class:none={heldRelics.copies === 0}
+                      class:missing={heldRelics.copies === 0 &&
+                        ownedCount < needed &&
+                        !comp.blueprintHeld}
+                      title={heldRelics.relics
+                        .map(({ group, count }) => `${group.name} ×${count}`)
+                        .join("\n")}
+                      data-component-relics={heldRelics.copies}
+                      >{heldRelics.copies === 0
+                        ? $tr("detail.relicsNone")
+                        : heldRelics.copies === 1
+                          ? $tr("detail.relicsOne")
+                          : $tr("mastery.roadmap.relicCount", { count: heldRelics.copies })}</span
+                    >
+                  {/if}
                   {#if !$foundryProducts.has(itemKey) && needsPartBlueprint(comp.uniqueName, componentPartState(comp), $itemDb || {}, $foundryProducts)}
-                    <BlueprintMark label={$tr("common.blueprint")} class="ml-auto" />
+                    <BlueprintMark
+                      label={$tr("common.blueprint")}
+                      class={heldRelics ? "" : "ml-auto"}
+                    />
                   {/if}
                   <span
                     class="comp-count {countClass}"

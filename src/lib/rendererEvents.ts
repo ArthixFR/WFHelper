@@ -15,6 +15,8 @@ import { masteryData } from "../stores/mastery.js";
 import { applyClosedWfmListing } from "../stores/market.js";
 import { addNotificationEntry, loadNotificationHistory } from "../stores/notifications.js";
 import { detectedWarframeUiScale, overlaySettings } from "../stores/overlaySettings.js";
+import { isSecondaryWindow } from "../stores/popout.js";
+import { startRelicPlanSync } from "../stores/relicPlan.js";
 import { addToast } from "../stores/toasts.js";
 import { applyUpdateState } from "../stores/updates.js";
 
@@ -124,6 +126,8 @@ export function initRendererEvents(): () => void {
         })
         .catch((err) => console.warn("[Mastery] getMasteryProgress failed:", err));
     }),
+
+    startRelicPlanSync(!isSecondaryWindow),
 
     on("relic-db-updated", () => {
       refreshRelicDatabase().catch((err) => console.warn("[Relics] refresh failed:", err));

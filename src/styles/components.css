@@ -907,6 +907,37 @@
   .order-modal-header {
     padding-bottom: 0.75rem;
   }
+  /* Relics held for a part, in an item's component list. */
+  .comp-relics {
+    flex: none;
+    border: 1px solid var(--success-dim);
+    border-radius: 999px;
+    background: var(--success-bg);
+    padding: 0 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--success);
+    white-space: nowrap;
+  }
+  .comp-relics.none {
+    border-color: var(--border-subtle);
+    background: transparent;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+  .comp-relics.missing {
+    border-color: var(--danger-dim);
+    color: var(--danger);
+  }
+  /* A part named in the relic plan; the colour comes from its utility classes. */
+  .plan-chip {
+    display: inline-block;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: var(--radius-sm);
+    padding: 0.05rem 0.4rem;
+    line-height: 1.4;
+  }
   .detail-img-wrap {
     width: var(--detail-image-wrap);
     height: var(--detail-image-wrap);

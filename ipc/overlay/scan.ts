@@ -19,6 +19,7 @@ import { computeMasteryProgress } from "../../services/masteryHelper";
 import { getWindowsOcrHealth } from "../../services/ocrServer";
 import { getLinuxCaptureFailure } from "../../services/linuxStreamCapture";
 import { sleep } from "../../services/sleep";
+import type { RewardWatch } from "./rewardWatch";
 
 const SCAN_RETRY_WINDOW_MS = 5_000;
 const SCAN_RETRY_INTERVAL_MS = 450;
@@ -115,6 +116,8 @@ type OverlayScanControllerOptions = {
     currentInventoryData?: InventoryData;
     activeFissureTier?: string | null;
   };
+  /** Follows the screen to its end, for the relic plan. */
+  watch?: RewardWatch;
   windows: {
     setAnchorMeta: (meta: Record<string, unknown> | null) => void;
     getAnchorMeta: () => Record<string, unknown> | null;
@@ -332,12 +335,14 @@ function chooseBetterScanResult(
 }
 
 export function createOverlayScanController(options: OverlayScanControllerOptions) {
-  const { log, rewardScanner, ctx, windows, warframeStatus } = options;
+  const { log, rewardScanner, ctx, windows, warframeStatus, watch } = options;
 
   let rewardScanInFlight = false;
   let eelogTriggerAt = 0;
   let rewardUiSignalLoggedAt = 0;
   let rewardScreenClosedAt = 0;
+  /** The reward overlay is off: the cards are read for the watch alone. */
+  let quietScan = false;
 
   // "ProjectionRewardChoice.lua: Missing icon data!" fires while the reward
   // cards render. Logged only: a tester log then shows how late the game drew them.
@@ -371,6 +376,8 @@ export function createOverlayScanController(options: OverlayScanControllerOption
     if (!eelogTriggerAt || stalenessMs > REWARD_CLOSE_STALE_MAX_MS) return;
     if (rewardScreenClosedAt) return;
     rewardScreenClosedAt = Date.now();
+    watch?.onScreenClosed();
+    if (quietScan) return;
     if (rewardScanInFlight) return; // success path shortens its own delay
     const delay = Math.max(
       REWARD_CLOSE_GRACE_MS,
@@ -502,6 +509,40 @@ export function createOverlayScanController(options: OverlayScanControllerOption
     };
   }
 
+  function reportToWatch(result: RewardScanResult | null): void {
+    if (!watch) return;
+    const items = (result?.items ?? []).slice(0, MAX_REWARD_ITEMS) as RewardItem[];
+    if (items.length > 0) {
+      watch.onCardsRead(
+        items.map((item) => {
+          const name = typeof item.name === "string" ? item.name : "";
+          const uniqueName = resolveRewardUniqueName(item);
+          return { uniqueName, name, ...itemDatabase.localizedNameFields(uniqueName, name) };
+        }),
+      );
+    } else if (result?.notRewardScreen) watch.onNotAScreen();
+    else watch.onCardsUnreadable();
+  }
+
+  /** Reads the cards without showing anything. */
+  async function scanForWatch(stalenessMs = 0): Promise<void> {
+    if (!watch || rewardScanInFlight || !ctx.overlaySettings.autoTriggerEnabled) return;
+    rewardScanInFlight = true;
+    quietScan = true;
+    eelogTriggerAt = Date.now() - stalenessMs;
+    rewardScreenClosedAt = 0;
+    watch.onScreenOpened();
+    try {
+      await sleep(Math.max(0, eelogTriggerAt + EELOG_REWARD_SCAN_DELAY_MS - Date.now()));
+      reportToWatch(await runRewardScanWithRetries("eelog"));
+    } catch (err) {
+      log.warn("[Trigger] quiet reward scan failed:", normalizeErrorMessage(err));
+      reportToWatch(null);
+    } finally {
+      rewardScanInFlight = false;
+    }
+  }
+
   async function dispatchRewardScan(source: string, stalenessMs = 0): Promise<void> {
     if (rewardScanInFlight) {
       log.info(`[Trigger] scan already running, ignored duplicate trigger (${source})`);
@@ -509,11 +550,14 @@ export function createOverlayScanController(options: OverlayScanControllerOption
     }
 
     rewardScanInFlight = true;
+    quietScan = false;
+    let reported = false;
     // Backdate by the log flush lag so the auto-hide tracks when the reward
     // screen actually appeared, not when the line finally reached us.
     if (source === "eelog") {
       eelogTriggerAt = Date.now() - stalenessMs;
       rewardScreenClosedAt = 0;
+      watch?.onScreenOpened();
     }
 
     try {
@@ -552,6 +596,10 @@ export function createOverlayScanController(options: OverlayScanControllerOption
       }
 
       const result = await runRewardScanWithRetries(source);
+      if (source === "eelog") {
+        reported = true;
+        reportToWatch(result);
+      }
       const items = Array.isArray(result?.items)
         ? enrichRewardItems(
             result.items.slice(0, MAX_REWARD_ITEMS),
@@ -635,6 +683,8 @@ export function createOverlayScanController(options: OverlayScanControllerOption
       windows.scheduleOverlayAutoHide(OVERLAY_AUTO_HIDE_FAILURE_MS);
     } finally {
       rewardScanInFlight = false;
+      // The game was not there to be read: the watch still has to know.
+      if (source === "eelog" && !reported) reportToWatch(null);
     }
   }
 
@@ -659,6 +709,7 @@ export function createOverlayScanController(options: OverlayScanControllerOption
 
   return {
     dispatchRewardScan,
+    scanForWatch,
     onRelicRewardTrigger,
     notifyRewardUiReady,
     notifyRewardScreenClosed,

@@ -40,6 +40,11 @@ const MISSION_TYPE = /^MT_[A-Z0-9_]{1,40}$/;
 const DAMAGE_TYPE = /^DT_[A-Z_]{1,32}$/;
 /** A game path, or only its last segment. */
 const WEAPON = /^[\w/]{1,200}$/;
+/** A part or a relic, by its game path. */
+const ITEM = /^\/Lotus\/[\w/]{1,180}$/;
+/** A plan shares what it can open now, not everything it holds. */
+export const MAX_SHARED_PARTS = 200;
+export const MAX_SHARED_RELICS = 100;
 /** An enemy as the logs of the whole squad name it: "InfestedRunner1999Avatar211". */
 const TARGET = /^\w{1,100}$/;
 
@@ -68,6 +73,13 @@ export interface SharedHit {
   damageType: string | null;
   sourceType: string | null;
   target: string | null;
+}
+
+/** What a friend looks for in relics, and the relics they would open for it. */
+export interface SharedRelicPlan {
+  parts: Array<{ item: string; need: number }>;
+  /** Intact path of each relic, all refinements counted, best first. */
+  relics: Array<{ relic: string; count: number }>;
 }
 
 interface HelloMessage {
@@ -130,6 +142,12 @@ interface ProfitTakerRunMessage {
   run: SharedPtRun;
 }
 
+/** The sender's relic plan; null once they stop sharing it. */
+interface RelicPlanMessage {
+  type: "relic-plan";
+  plan: SharedRelicPlan | null;
+}
+
 export type SquadMessage =
   | MissionMessage
   | MissionOverMessage
@@ -138,7 +156,8 @@ export type SquadMessage =
   | ResultMessage
   | PayoutMessage
   | ArbitrationRunMessage
-  | ProfitTakerRunMessage;
+  | ProfitTakerRunMessage
+  | RelicPlanMessage;
 
 /** From a later version of the app, which knows more kinds of messages. */
 interface UnknownMessage {
@@ -228,6 +247,20 @@ function readPayout(raw: unknown): SharedPayout {
   };
 }
 
+function readRelicPlan(raw: unknown): SharedRelicPlan {
+  const plan = record(raw);
+  return {
+    parts: list(plan.parts, MAX_SHARED_PARTS, (entry) => {
+      const part = record(entry);
+      return { item: text(part.item, ITEM), need: count(part.need) };
+    }),
+    relics: list(plan.relics, MAX_SHARED_RELICS, (entry) => {
+      const held = record(entry);
+      return { relic: text(held.relic, ITEM), count: count(held.count) };
+    }),
+  };
+}
+
 function readMessage(raw: unknown): IncomingMessage {
   const message = record(raw);
   switch (message.type) {
@@ -262,6 +295,8 @@ function readMessage(raw: unknown): IncomingMessage {
       return { type: "arbitration-run", run: readSharedArbiRun(message.run) };
     case "profit-taker-run":
       return { type: "profit-taker-run", run: readSharedPtRun(message.run) };
+    case "relic-plan":
+      return { type: "relic-plan", plan: orNull(message.plan, readRelicPlan) };
     default:
       if (typeof message.type !== "string") throw new InvalidMessage();
       return { type: "unknown" };
