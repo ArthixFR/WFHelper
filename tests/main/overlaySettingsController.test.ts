@@ -478,6 +478,18 @@ describe("overlay settings controller", () => {
     ).toBe(true);
   });
 
+  it("keeps the update channel to a known value", () => {
+    const { controller } = buildController();
+
+    expect(controller.normalizeOverlaySettings({}).updateChannel).toBe("stable");
+    expect(controller.normalizeOverlaySettings({ updateChannel: "beta" }).updateChannel).toBe(
+      "beta",
+    );
+    expect(controller.normalizeOverlaySettings({ updateChannel: "nightly" }).updateChannel).toBe(
+      "stable",
+    );
+  });
+
   it("keeps tray mode and the injection guard at their opposite defaults", () => {
     const { controller } = buildController();
 

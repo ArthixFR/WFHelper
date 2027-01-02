@@ -216,7 +216,9 @@ does not run that backend. The app has no crash reporting or telemetry. Each
 backend request leaves a record of its route, status, timing and item slug in
 Cloudflare and Grafana, and the backend keeps an anonymous count of daily active
 users. The installed app checks for updates when it starts and every 6 hours;
-you choose when to download and install one.
+you choose when to download and install one. Settings > General has an update
+channel: Stable only offers full releases, Beta also offers the
+[pre-releases](https://github.com/ArthixFR/WFHelper/releases).
 
 Sharing with friends is off until you turn it on and add a friend. It then links
 your PC and your friend's directly, encrypted, while you are in the same squad:

@@ -514,6 +514,7 @@ function initTrackersAndSettings(profileStage: ProfileStage): void {
   ptRunTracker.setPtTrackingEnabled(ctx.overlaySettings.arbiTrackingEnabled !== false);
   trayIpc.configureTray(revealMainWindow);
   if (ctx.overlaySettings.keepRunningOnClose === true) trayIpc.createTray();
+  autoUpdater.setUpdateChannel(ctx.overlaySettings.updateChannel);
   setOcrDebugDumpsEnabled(ctx.overlaySettings.ocrDebugImagesEnabled !== false);
   wfmPresence.setOptions({
     autoIngameEnabled: ctx.overlaySettings.wfmAutoIngameEnabled === true,

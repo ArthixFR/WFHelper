@@ -68,6 +68,7 @@ vi.mock("electron", () => ({
     on: (event: string, listener: (...args: unknown[]) => void) =>
       state.appListeners.set(event, listener),
     getAppPath: () => "D:/app",
+    getVersion: () => "0.0.0",
   },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => null },
   screen: {},

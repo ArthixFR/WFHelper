@@ -25,6 +25,7 @@ import { broadcastToRenderers } from "./popoutIpc";
 import { returnFocusToWarframe } from "./overlay/zOrder";
 import { getTradeNotificationPlacementRect, hideTradeNotification } from "./tradeNotificationIpc";
 import { writeFileAtomicSync } from "../services/atomicFile";
+import { setUpdateChannel } from "../services/autoUpdater";
 import { userDataPath } from "../services/userDataPath";
 import { asRecord } from "../config/shared/objectValidation";
 import { withScope } from "../services/logger";
@@ -62,6 +63,7 @@ import {
   type OverlayWindowKey,
 } from "../config/runtime/overlaySettings";
 import { clampNumber } from "../config/shared/numeric";
+import { defaultUpdateChannel } from "../config/shared/updateChannel";
 import {
   OVERLAY_THEME_VARS,
   OVERLAY_GET_SETTINGS,
@@ -355,7 +357,10 @@ const settingsController = createOverlaySettingsController({
   globalShortcut: overlayHotkeyBackend,
   ctx,
   settingsFile: OVERLAY_SETTINGS_FILE,
-  defaults: OVERLAY_SETTINGS_DEFAULTS,
+  defaults: {
+    ...OVERLAY_SETTINGS_DEFAULTS,
+    updateChannel: defaultUpdateChannel(app.getVersion()),
+  },
   onRelicRewardTrigger,
   onToggleOverlayInteractionMode: toggleOverlayInteractionMode,
   onRivenRescanTrigger: rivenOverlayIpc.onRivenManualRescan,
@@ -586,6 +591,7 @@ function register(): void {
       missionRewards.setTrackingEnabled(settings.missionTrackingEnabled === true);
       if (settings.keepRunningOnClose === true) createTray();
       else destroyTray();
+      setUpdateChannel(settings.updateChannel);
       setOcrDebugDumpsEnabled(settings.ocrDebugImagesEnabled !== false);
       inventorySync.apply("settings");
       checkAdversaryVendorsSoon();

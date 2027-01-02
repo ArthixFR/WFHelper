@@ -3,6 +3,7 @@ import { WFM_AWAY_IDLE_MINUTES_DEFAULT } from "../shared/wfm";
 import type { RewardOverlayLayout } from "../shared/rewardOverlayLayout";
 import { DEFAULT_REWARD_BEST_PICK, type RewardBestPickRule } from "../shared/rewardBestPick";
 import type { OverlayLayout, OverlayLayoutKind } from "../shared/overlayLayout";
+import type { UpdateChannel } from "../shared/updateChannel";
 
 interface CycleAlerts {
   earth: boolean;
@@ -161,6 +162,8 @@ export interface OverlaySettings {
    *  alerts, notifications and EE.log watching keep running. */
   keepRunningOnClose: boolean;
   warframeLifecycleEnabled: boolean;
+  /** Which GitHub releases the app offers as updates; a beta build defaults to "beta". */
+  updateChannel: UpdateChannel;
   /** Warframe's in-game interface scale, used to align reward OCR crops. */
   warframeUiScale: number;
   /** Prefer the EE.cfg-detected scale; off makes the manual slider authoritative. */
@@ -276,6 +279,7 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   // alive in the tray unannounced reads as one that failed to exit.
   keepRunningOnClose: false,
   warframeLifecycleEnabled: false,
+  updateChannel: "stable",
   warframeUiScale: REFERENCE_WARFRAME_UI_SCALE,
   warframeUiScaleAuto: true,
   uiScale: 1,

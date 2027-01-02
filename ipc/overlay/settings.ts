@@ -6,6 +6,7 @@ import { normalizeRewardOverlayLayout } from "../../config/shared/rewardOverlayL
 import { normalizeRewardBestPick } from "../../config/shared/rewardBestPick";
 import { normalizeWfmAwayIdleMinutes, normalizeWfmHoldMinutes } from "../../config/shared/wfm";
 import { asRecord } from "../../config/shared/objectValidation";
+import { UPDATE_CHANNELS } from "../../config/shared/updateChannel";
 import {
   isKillPaceOverlayEnabled,
   isScalableOverlayWindow,
@@ -359,6 +360,7 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
       blockThirdPartyInjection: booleanSetting("blockThirdPartyInjection"),
       keepRunningOnClose: booleanSetting("keepRunningOnClose"),
       warframeLifecycleEnabled: booleanSetting("warframeLifecycleEnabled"),
+      updateChannel: oneOf(UPDATE_CHANNELS, candidate.updateChannel, defaults.updateChannel),
       warframeUiScale: normalizeWarframeUiScale(
         candidate.warframeUiScale,
         defaults.warframeUiScale,
